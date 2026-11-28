@@ -27,6 +27,8 @@ The shipped content is limited to:
   `jpeg-js` are bundled into `dist/cli.js`);
 - the three runtime JSON schemas and every built-in bus definition copied from
   `ipcraft-spec/`;
+- the three HDL TextMate grammars and two language configurations under
+  `syntaxes/` (VHDL, Verilog, SystemVerilog);
 - the extension icon, concept resource, and walkthrough Markdown used by VS
   Code.
 

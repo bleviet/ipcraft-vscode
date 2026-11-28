@@ -1,0 +1,178 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "VHDL",
+  "scopeName": "source.vhdl",
+  "patterns": [
+    {
+      "name": "comment.line.double-dash.vhdl",
+      "match": "--.*$"
+    },
+    {
+      "name": "comment.block.vhdl",
+      "begin": "/\\*",
+      "end": "\\*/"
+    },
+    {
+      "name": "constant.numeric.bit-string.vhdl",
+      "match": "(?i)\\b(?:\\d+)?(?:[us]?[box]|[us]?d)\"[^\"\\n]*\""
+    },
+    {
+      "name": "string.quoted.double.vhdl",
+      "begin": "\"",
+      "end": "\"(?!\")|$",
+      "patterns": [
+        {
+          "name": "constant.character.escape.vhdl",
+          "match": "\"\""
+        }
+      ]
+    },
+    {
+      "name": "string.quoted.single.vhdl",
+      "match": "(?<![\\w)\\]])'.'"
+    },
+    {
+      "match": "(?<=[\\w)\\]])'([A-Za-z]\\w*)",
+      "captures": {
+        "1": {
+          "name": "entity.other.attribute-name.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(entity)\\s+([a-z]\\w*)\\s+(is)\\b",
+      "captures": {
+        "1": {
+          "name": "keyword.other.vhdl"
+        },
+        "2": {
+          "name": "entity.name.type.entity.vhdl"
+        },
+        "3": {
+          "name": "keyword.other.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(architecture)\\s+([a-z]\\w*)\\s+(of)\\s+([a-z]\\w*)\\s+(is)\\b",
+      "captures": {
+        "1": {
+          "name": "keyword.other.vhdl"
+        },
+        "2": {
+          "name": "entity.name.type.architecture.vhdl"
+        },
+        "3": {
+          "name": "keyword.other.vhdl"
+        },
+        "4": {
+          "name": "entity.name.type.entity.vhdl"
+        },
+        "5": {
+          "name": "keyword.other.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(package)\\s+(?:(body)\\s+)?(?!is\\b)([a-z]\\w*)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.vhdl"
+        },
+        "2": {
+          "name": "keyword.other.vhdl"
+        },
+        "3": {
+          "name": "entity.name.type.package.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(component)\\s+(?!is\\b)([a-z]\\w*)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.vhdl"
+        },
+        "2": {
+          "name": "entity.name.type.component.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(function|procedure)\\s+([a-z]\\w*)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.vhdl"
+        },
+        "2": {
+          "name": "entity.name.function.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(type|subtype)\\s+([a-z]\\w*)\\s+(is)\\b",
+      "captures": {
+        "1": {
+          "name": "keyword.other.vhdl"
+        },
+        "2": {
+          "name": "entity.name.type.vhdl"
+        },
+        "3": {
+          "name": "keyword.other.vhdl"
+        }
+      }
+    },
+    {
+      "name": "constant.numeric.vhdl",
+      "match": "\\b\\d[\\d_]*#[0-9a-fA-F_]+(?:\\.[0-9a-fA-F_]+)?#(?:[eE][+-]?\\d+)?"
+    },
+    {
+      "match": "(?i)\\b(\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:e[+-]?\\d+)?)\\s*(fs|ps|ns|us|ms|sec|min|hr)\\b",
+      "captures": {
+        "1": {
+          "name": "constant.numeric.vhdl"
+        },
+        "2": {
+          "name": "keyword.other.unit.vhdl"
+        }
+      }
+    },
+    {
+      "name": "constant.numeric.vhdl",
+      "match": "(?i)\\b\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:e[+-]?\\d+)?"
+    },
+    {
+      "name": "keyword.control.vhdl",
+      "match": "(?i)\\b(?:if|then|else|elsif|case|when|select|loop|for|while|generate|begin|end|process|block|wait|until|return|exit|next|with|after)\\b"
+    },
+    {
+      "name": "keyword.operator.word.vhdl",
+      "match": "(?i)\\b(?:and|or|nand|nor|xor|xnor|not|mod|rem|abs|sll|srl|sla|sra|rol|ror)\\b"
+    },
+    {
+      "name": "storage.modifier.vhdl",
+      "match": "(?i)\\b(?:signal|variable|constant|shared|file|in|out|inout|buffer|linkage)\\b"
+    },
+    {
+      "name": "keyword.other.vhdl",
+      "match": "(?i)\\b(?:access|alias|all|architecture|array|assert|assume|assume_guarantee|attribute|body|bus|component|configuration|context|cover|default|disconnect|downto|entity|fairness|force|function|generic|group|guarded|impure|inertial|is|label|library|literal|map|new|of|on|open|others|package|parameter|port|postponed|procedure|property|protected|pure|range|record|register|reject|release|report|restrict|restrict_guarantee|sequence|severity|strong|subtype|to|transport|type|unaffected|units|use|vmode|vprop|vunit)\\b"
+    },
+    {
+      "name": "constant.language.vhdl",
+      "match": "(?i)\\b(?:true|false|null)\\b"
+    },
+    {
+      "name": "support.type.vhdl",
+      "match": "(?i)\\b(?:std_logic|std_ulogic|std_logic_vector|std_ulogic_vector|signed|unsigned|integer|natural|positive|boolean|bit|bit_vector|string|character|real|time|severity_level|line|text|unresolved_signed|unresolved_unsigned|unresolved_ulogic|unresolved_std_ulogic|unresolved_std_ulogic_vector|u_signed|u_unsigned|boolean_vector|integer_vector|real_vector|time_vector)\\b"
+    },
+    {
+      "name": "support.function.vhdl",
+      "match": "(?i)\\b(?:rising_edge|falling_edge|to_integer|to_unsigned|to_signed|resize|shift_left|shift_right|rotate_left|rotate_right|to_stdlogicvector|to_stdulogicvector|to_bitvector|to_01|is_x|to_string|to_hstring|conv_integer|conv_std_logic_vector|now)\\b"
+    },
+    {
+      "name": "keyword.operator.vhdl",
+      "match": "\\?\\?|\\?(?:=|/=|<=|>=|<|>)|<>|<=|:=|=>|\\*\\*|/=|>=|[=<>+\\-*/&]"
+    }
+  ]
+}

@@ -37,6 +37,7 @@ const allowedPatterns = [
   /^extension\/dist\/resources\/resvg\.wasm$/,
   /^extension\/dist\/resources\/schemas\/[A-Za-z0-9._-]+\.json$/,
   /^extension\/dist\/templates\/[A-Za-z0-9._-]+\.j2$/,
+  /^extension\/syntaxes\/(vhdl\.tmLanguage|verilog\.tmLanguage|systemverilog\.tmLanguage|vhdl\.language-configuration|verilog\.language-configuration)\.json$/,
   /^extension\/media\/walkthrough\/[A-Za-z0-9._/-]+\.md$/,
 ];
 
@@ -76,6 +77,7 @@ addRequiredTree('src/generator/templates', 'extension/dist/templates');
 addRequiredTree('src/generator/packs', 'extension/dist/packs');
 addRequiredTree('ipcraft-spec/bus_definitions', 'extension/dist/resources/bus_definitions');
 addRequiredTree('media/walkthrough', 'extension/media/walkthrough');
+addRequiredTree('syntaxes', 'extension/syntaxes');
 for (const schema of [
   'bus_definition.schema.json',
   'data_inspector.schema.json',

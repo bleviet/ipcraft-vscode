@@ -62,6 +62,7 @@ Generated from the real editor UI by `npm run docs:screenshots` — see [Automat
 
 ## Features
 
+- **HDL Syntax Highlighting** — VHDL, Verilog, and SystemVerilog files are highlighted out of the box, with comment toggling and bracket matching
 - **Visual Editors** — compose interfaces, ports, parameters, clocks, and resets
   on a block-diagram IP Core canvas; create and rearrange address blocks,
   registers, arrays, and bit fields in the Memory Map editor. Both editors sync
