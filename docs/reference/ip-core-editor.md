@@ -108,10 +108,38 @@ The Inspector changes with the selection:
 | Clock or reset | Name and relationships |
 | Port | Name, direction, and width |
 | Parameter | Name, type, and default value |
+| Core symbol | Vendor, library, name, version scheme, version, author, description, and source files |
 | Bus interface | Name, mode, prefix, clock, reset, memory map, widths, and array count |
+| Streaming bus interface | Also the packet format |
 | Expanded bus signal | Signal width override |
 
 Widths may be numbers, parameter names, or supported arithmetic expressions.
+
+### Version scheme
+
+Select the core symbol to edit its identity. **Version scheme** above the
+**Version** field says how the version text is structured:
+
+| Version scheme | Version | Example |
+|---|---|---|
+| Free text (the default) | Any non-empty text | `2026.11-rc1` |
+| MAJOR.MINOR | Two numbers | `1.4` |
+| MAJOR.MINOR.PATCH | Three numbers | `1.4.2` |
+| MAJOR.FEATURE.MINOR.PATCH | Four numbers | `1.0.4.2` |
+
+Each number is from 0 to 255. Changing the scheme never rewrites the version;
+a version that no longer fits is flagged under the field. A numeric scheme lets
+a register hold the version with a `$version` reference; see
+[Versioning Register Sets](../how-to/versioning-register-sets.md).
+
+### Packet format
+
+A streaming bus interface (AXI4-Stream, Avalon-ST) has a **Packet format**
+section. **Format** lists the packet formats in the workspace that fit the
+interface, and **Open format** opens the `*.pkt.yml` file. While such an
+interface is selected, a details row below the core symbol shows the bit
+layout of the format. See
+[Stream Packet Formats](../how-to/describing-stream-packet-formats.md).
 
 ## Keyboard commands
 

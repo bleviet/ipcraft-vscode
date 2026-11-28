@@ -69,6 +69,8 @@ Generated from the real editor UI by `npm run docs:screenshots` — see [Automat
   changes to readable YAML while preserving comments and numeric formatting
   ([Create Your First IP Core](docs/how-to/create-your-first-ip-core.md),
   [Memory-Mapped Registers](docs/tutorials/memory-mapped-registers.md))
+- **Register-Set Versioning** — give the IP core a version scheme, let a register hold the version with a `$version` reference (with optional CRC), and record the register layout of every released version in the memory map ([guide](docs/how-to/versioning-register-sets.md))
+- **Stream Packet Formats** — describe the fields and beats of an AXI4-Stream or Avalon-ST interface in a `*.pkt.yml` file, assign it in the IP Core editor, and see the bit layout below the core symbol ([guide](docs/how-to/describing-stream-packet-formats.md))
 - **Data Inspector** — decode literals and captured CSV data against registers, then transform and combine values in a visual workspace ([guide](docs/how-to/use-data-inspector.md))
 - **System Viewer** — open a Vivado `write_bd_tcl` script or `.bd` file, a Platform Designer `.qsys` system, or a Platform Designer system script as a read-only diagram with hierarchy, address map, and problems, offline and without a vendor tool ([guide](docs/how-to/view-a-system-design.md))
 - **Custom Interfaces** — define conduit (custom) bus interfaces with user-named signals, stored as reusable `.busdef.yml` files ([guide](docs/how-to/defining-a-custom-interface.md))

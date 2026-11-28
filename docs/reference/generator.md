@@ -105,6 +105,30 @@ Use a full interface identity when possible, such as
 `ipcraft:busif:axi4_lite:1.0`. IPCraft normalizes supported short names before
 choosing templates.
 
+### Registered AXI4-Lite writes (VHDL)
+
+The VHDL register bank `<name>_regs` has the generic `G_REG_WRITE`:
+
+| `G_REG_WRITE` | Register write | Used by |
+|---|---|---|
+| `false` (the default of the bank) | In the cycle of `wr_en` | The Avalon-MM wrapper, and your own wrappers unless you set it |
+| `true` | One cycle after `wr_en`, from one registered write select per register (`wr_sel_q`) | The generated AXI4-Lite wrapper |
+
+The AXI4-Lite wrapper registers the write enable (`wr_en_q`) and sets
+`G_REG_WRITE => true`. Each register enable then comes from a single select
+flip-flop instead of an address decoder, which lets the bank close timing at
+high clock rates (400 MHz in the reference build). `BVALID` comes with the
+register write, two cycles later than with an unregistered write.
+
+The address, data and strobe latches of the wrapper (`awaddr_int`,
+`wdata_latch`, `wstrb_latch`) stay stable until the B handshake. A core that
+runs at such clock rates can relax the paths from them with a scoped
+multicycle constraint.
+
+A wrapper of your own that sets `G_REG_WRITE => true` must hold `wr_addr`,
+`wr_data` and `wr_strb` stable until the register write and must account for
+the extra cycle.
+
 ## Template data
 
 Templates use Nunjucks and have a `.j2` suffix. IPCraft searches the selected

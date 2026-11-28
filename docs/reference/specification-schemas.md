@@ -132,6 +132,7 @@ busInterfaces:
 | `portWidthOverrides` | Signal-specific width changes |
 | `endianness` | Data byte order; for Avalon-ST, `big` places the first symbol in the most-significant data bits |
 | `conduitPorts` | Inline signals for a custom interface |
+| `packetFormatRef` | Packet format of a streaming interface, as `<file>#<format name>` with the path relative to the `.ip.yml`. Needs `apiVersion: "1.3"`. See [Stream Packet Formats](../how-to/describing-stream-packet-formats.md) |
 
 ## Minimal memory map
 
@@ -194,6 +195,27 @@ uses the highest bit first: `"[7:4]"` covers four bits.
 | `resetValue` | Reset value limited to the field width, or a `$version` reference |
 | `enumeratedValues` | Names for known numeric values |
 | `monitorChangeOf` | Field whose changes set this event field |
+
+### Vendor extension keys
+
+A register or a bit field may carry keys that start with `x-`, for data that
+your own tools or templates need:
+
+```yaml
+registers:
+  - name: STATUS
+    offset: 0x04
+    x-readSideEffect: clears-irq
+    fields:
+      - { name: READY, bits: "[0]", access: read-only, x-driverName: rdy }
+```
+
+IPCraft does not interpret these keys. The Memory Map editor writes them back
+unchanged, and they are not part of the register-set layout hash, so changing
+one does not count as a layout change. Templates read them from the
+`extensions` object of each register and field in `memory_maps`, for example
+`reg.extensions['x-readSideEffect']`; see
+[Template data](generator.md#template-data).
 
 ### Version references
 
@@ -309,6 +331,9 @@ editing, install the Red Hat YAML extension and associate the schemas:
   }
 }
 ```
+
+Packet format files (`*.pkt.yml`, `*.pktmap.yml`) need no association: IPCraft
+registers their schemas with the YAML extension itself.
 
 ## Schema and type changes
 

@@ -69,6 +69,7 @@ nav:
           - IP Core editor: reference/ip-core-editor.md
           - Memory-mapped registers: tutorials/memory-mapped-registers.md
           - Custom interfaces: how-to/defining-a-custom-interface.md
+          - Stream packet formats: how-to/describing-stream-packet-formats.md
           - Vivado interface catalog: concepts/vivado-interface-catalog.md
           - Functions in port widths: how-to/using-arithmetic-functions-in-port-widths.md
       - Import existing designs: how-to/importing-an-existing-design.md

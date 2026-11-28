@@ -25,11 +25,19 @@ in visual editors: a block-diagram canvas for the IP core and tables with a bit
 layout for the memory map. Every visual edit is written back to the YAML and
 keeps your comments and number formats, such as hexadecimal addresses.
 
+Two optional parts build on these files. A register can hold the version of
+the core through a `$version` reference, and the memory map can record the
+register layout of every released version, so software can tell which layout
+a piece of hardware has. A streaming interface can name a packet format
+(`*.pkt.yml`) that describes the fields of the data it carries.
+
 Read more:
 
 - [Creating your first IP core](../how-to/create-your-first-ip-core.md)
 - [Memory-mapped registers](../tutorials/memory-mapped-registers.md)
 - [IP Core editor](../reference/ip-core-editor.md)
+- [Versioning register sets](../how-to/versioning-register-sets.md)
+- [Stream packet formats](../how-to/describing-stream-packet-formats.md)
 
 ## 2. Formats: in and out of the specification
 
@@ -85,7 +93,9 @@ The System Viewer opens a Vivado block design script or a Platform Designer
 system as a read-only diagram. It reads the files as text, so it needs no
 vendor tool or license. You can walk the hierarchy, isolate a few blocks, find
 unconnected pins, and see clock and reset domains with their crossings.
-Definitions from your `.ip.yml` and HDL files fill in the pins of the blocks.
+Definitions from your `.ip.yml` and HDL files fill in the pins of the blocks,
+and a Vivado block design container shows the content of the Tcl script that
+generates it.
 
 Read more: [Viewing a system design](../how-to/view-a-system-design.md)
 

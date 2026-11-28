@@ -29,6 +29,12 @@ settings.
 | `*.ipci.yml` | Data Inspector |
 | Vivado block design `.tcl` or `.bd`, Platform Designer `.qsys` or system `.tcl` | Text editor; press `Ctrl+Shift+V` (`Cmd+Shift+V` on macOS) for the System Viewer |
 | `_hw.tcl`, `component.xml`, VHDL, Verilog, and SystemVerilog files | Text editor; `Ctrl+Shift+V` shows a read-only IP core preview that you can save as an `.ip.yml` |
+| `*.pkt.yml`, `*.pktmap.yml` | Text editor, with hover and error checking; see [Stream packet formats](../how-to/describing-stream-packet-formats.md) |
+
+VHDL (`.vhd`, `.vhdl`, `.vho`, `.vht`), Verilog (`.v`, `.vh`, `.vl`) and
+SystemVerilog (`.sv`, `.svh`) files are highlighted without another extension,
+with comment toggling and bracket matching. If you have another HDL extension
+installed, it keeps working and may take over the highlighting.
 
 To see the YAML behind a visual editor, run **IPCraft: Open as Text Editor**.
 **IPCraft: Open as Visual Editor** switches back.

@@ -2390,6 +2390,7 @@
   </header>
 
   <nav class="page-rail" aria-label="On this page">
+    <a href="#whats-new" data-rail-target="whats-new"><span class="rail-label">What's new</span><span class="rail-dot"></span></a>
     <a href="#overview" data-rail-target="overview"><span class="rail-label">Overview</span><span class="rail-dot"></span></a>
     <a href="#editors" data-rail-target="editors"><span class="rail-label">Editors</span><span class="rail-dot"></span></a>
     <a href="#system-viewer" data-rail-target="system-viewer"><span class="rail-label">System Viewer</span><span class="rail-dot"></span></a>
@@ -2490,6 +2491,78 @@
           </div>
           <a href="#cli">See the CLI <span aria-hidden="true">&rarr;</span></a>
         </div>
+      </div>
+    </section>
+
+    <!-- What's new -->
+    <section class="block wrap" id="whats-new">
+      <p class="marker reveal" style="--c: var(--chart-3)"><span>What's new</span></p>
+      <div class="split reveal">
+        <h2>New since v1.6.2.</h2>
+        <div class="split-side">
+          <p>Versioned register sets, packet formats for streaming interfaces, block design containers in the system
+            viewer, and HDL syntax highlighting out of the box.</p>
+          <a class="more" href="https://github.com/bleviet/ipcraft-vscode/blob/main/CHANGELOG.md">Read the release notes <span aria-hidden="true">&rarr;</span></a>
+        </div>
+      </div>
+
+      <div class="tri-grid" style="margin-top: 3.5rem">
+        <article class="card reveal">
+          <div class="pad">
+            <h3>A version register that fills itself</h3>
+            <p>Give the core a version scheme and set a reset value to <code>$version</code>, or to one component
+              such as <code>$version.major</code>. The generated HDL, <code>component.xml</code>, and datasheet hold
+              the version as a read-only constant, and <code>$version.crc8</code> or <code>$version.crc16</code> lets
+              a driver check it. A version bump never edits the memory map.</p>
+            <a class="more" href="how-to/versioning-register-sets/#put-the-version-in-a-register">Put the version in a register <span aria-hidden="true">&rarr;</span></a>
+          </div>
+        </article>
+        <article class="card reveal" style="--i: 1">
+          <div class="pad">
+            <h3>A history of every released register layout</h3>
+            <p>The memory map records each released version with the register layout it shipped with. Before
+              generating, IPCraft asks whether a changed layout is a new version, and
+              <code>ipcraft generate --register-set-policy</code> does the same in CI. Templates read the recorded
+              layouts, so one driver can serve several hardware versions.</p>
+            <a class="more" href="how-to/versioning-register-sets/#record-a-version-history">Record a version history <span aria-hidden="true">&rarr;</span></a>
+          </div>
+        </article>
+        <article class="card reveal" style="--i: 2">
+          <div class="pad">
+            <h3>Packet formats for streaming interfaces</h3>
+            <p>Describe the fields and beats of an AXI4-Stream or Avalon-ST interface in a <code>*.pkt.yml</code> file
+              and assign it in the IP Core editor. Click the interface to see the bit layout below the core symbol;
+              hover and error checking work in the YAML text editor.</p>
+            <a class="more" href="how-to/describing-stream-packet-formats/">Describe a packet format <span aria-hidden="true">&rarr;</span></a>
+          </div>
+        </article>
+        <article class="card reveal">
+          <div class="pad">
+            <h3>Block design containers show their content</h3>
+            <p>The system viewer reads a Vivado block design container from the Tcl script that generates it and shows
+              it as a hierarchy level, also in exported images and <code>ipcraft render</code>. <b>Assign Tcl&hellip;</b>
+              picks the script when IPCraft cannot decide. Large workspaces open faster, and the Details panel is
+              easier to read.</p>
+            <a class="more" href="how-to/view-a-system-design/#block-design-containers">Read about containers <span aria-hidden="true">&rarr;</span></a>
+          </div>
+        </article>
+        <article class="card reveal" style="--i: 1">
+          <div class="pad">
+            <h3>HDL syntax highlighting, built in</h3>
+            <p>VHDL, Verilog, and SystemVerilog files are highlighted without another extension, with comment toggling
+              and bracket matching. An HDL extension you already use keeps working.</p>
+            <a class="more" href="introduction/install/#the-files-ipcraft-opens">See the files IPCraft opens <span aria-hidden="true">&rarr;</span></a>
+          </div>
+        </article>
+        <article class="card reveal" style="--i: 2">
+          <div class="pad">
+            <h3>Register writes that close timing at 400 MHz</h3>
+            <p>The generated VHDL AXI4-Lite wrapper registers its write path, so every register enable comes from a
+              single flip-flop. Memory maps also keep your own <code>x-</code> keys on registers and bit fields and
+              pass them to scaffold-pack templates.</p>
+            <a class="more" href="reference/generator/#registered-axi4-lite-writes-vhdl">Read the generator reference <span aria-hidden="true">&rarr;</span></a>
+          </div>
+        </article>
       </div>
     </section>
 
@@ -2883,7 +2956,8 @@
           <div class="pad">
             <h3>Knows your workspace</h3>
             <p>Definitions in your <code>.ip.yml</code> and HDL files fill in pins, directions, and interface types,
-              with a link to where each block is defined. Blocks defined elsewhere stay visible as black boxes.</p>
+              with a link to where each block is defined. A Vivado block design container opens as a hierarchy level,
+              read from the Tcl script that generates it. Blocks defined elsewhere stay visible as black boxes.</p>
           </div>
         </article>
       </div>
@@ -3220,6 +3294,7 @@
         <h4>Docs &amp; Project</h4>
         <ul>
           <li><a href="introduction/what-is-ipcraft/">Documentation</a></li>
+          <li><a href="#whats-new">What's new</a></li>
           <li><a href="reference/command-line/">Command line reference</a></li>
           <li><a href="https://github.com/bleviet/ipcraft-vscode">GitHub</a></li>
           <li><a href="https://github.com/bleviet/ipcraft-vscode/issues">Issues</a></li>
@@ -3368,7 +3443,7 @@
     });
 
     // Scroll-spy for the desktop section rail and navbar active state
-    const trackedIds = ['overview', 'editors', 'system-viewer', 'compare', 'resources', 'data-inspector', 'capabilities'];
+    const trackedIds = ['whats-new', 'overview', 'editors', 'system-viewer', 'compare', 'resources', 'data-inspector', 'capabilities'];
     const railLinks = Array.from(document.querySelectorAll('[data-rail-target]'));
     const navLinks = Array.from(document.querySelectorAll('[data-nav-target]'));
 
