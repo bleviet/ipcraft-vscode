@@ -37,8 +37,9 @@ and one register.
 
 1. Select the first register in the outline, press `e`, type `VERSION`, and
    press `Enter`.
-2. Double-click the register description in the header strip, click into the
-   input, type `IP version`, and press `Enter`.
+2. Double-click the starter description (`Control register`) in the header
+   strip, click into the input, select all (`Ctrl+A` / `Cmd+A`), replace it with
+   `IP version`, and press `Enter`.
 3. Edit the first bit field in the fields table (press `e` to edit, `Tab` to
    move between columns):
 
@@ -63,8 +64,8 @@ Together, `MAJOR=1` and `MINOR=0` give `VERSION` a reset value of `0x00000100`.
 1. Select `VERSION` in the outline and press `o` to add a new register after it
    (IPCraft assigns offset `0x04` automatically).
 2. Press `e`, type `LED_PATTERN`, and press `Enter`.
-3. Select `LED_PATTERN`, double-click *No description* in the header strip, type
-   `LED output pattern`, and press `Enter`.
+3. Select `LED_PATTERN`, double-click *No description* in the header strip,
+   click into the input, type `LED output pattern`, and press `Enter`.
 4. Move focus into the fields table (press `ArrowRight`) and press `o` to add a
    field:
 

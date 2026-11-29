@@ -24,7 +24,7 @@ Continue from your project at the end of Part 6.
 ## 1. Add the `EVENTS` register (offset `0x08`)
 
 1. Open `led_controller_avmm.mm.yml` in the **Memory Map editor**. (Hiding the
-   sidebar with `Ctrl+B` gives the fields table more horizontal space.)
+   sidebar with `Ctrl+B` / `Cmd+B` gives the fields table more horizontal space.)
 2. Select `LED_PATTERN` in the outline and press `o` to insert a new register
    at offset `0x08`.
 3. Press `e`, rename it to `EVENTS`, and press `Enter`.
@@ -88,7 +88,9 @@ register in YAML looks like:
    choices are stored in VS Code settings, not in `.ip.yml`).
 3. Click **Scaffold Project (RTL + EDA packaging + Testbench)** and select
    **DE10-Nano**.
-4. In the **staging review** panel, inspect the actions for the two protected
+4. In the **staging review** panel, managed generated files (including the
+   updated RTL, testbench manifest, and `docs/led_controller_avmm_datasheet.md`)
+   default to **Overwrite**. Inspect the actions for the two protected
    (`managed: false`) files (hover a row to see its action choices):
 
     - **`rtl/led_controller_avmm_core.vhd`** — defaults to **Keep**. Leave it on

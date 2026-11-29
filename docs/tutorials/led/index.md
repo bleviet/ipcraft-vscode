@@ -24,7 +24,7 @@ straight into any part.
 | 6 | [Verify in simulation](06-verify-in-simulation.md) | `examples/tutorial/led/06-verify-in-simulation/` | GHDL, Python 3.10+, `cocotb`, `pytest` |
 | 7 | [Grow the design](07-grow-the-design.md) | `examples/tutorial/led/07-grow-the-design/` | VS Code + IPCraft (GHDL/cocotb optional to re-simulate) |
 | 8 | [Into a system](08-into-a-system.md) | `examples/tutorial/led/08-into-a-system/` | VS Code + IPCraft |
-| 9 | [Build with Quartus](09-build-with-quartus.md) | `examples/tutorial/led/09-build-with-quartus/` | Quartus Prime 24.x+ (or Docker), RISC-V GCC for Nios V software |
+| 9 | [Build with Quartus](09-build-with-quartus.md) | `examples/tutorial/led/09-build-with-quartus/` | Quartus Prime 24.x+ (or Docker); `make`, CMake, and RISC-V GCC for Nios V software |
 | 10 | [On the board](10-on-the-board.md) | `examples/tutorial/led/10-on-the-board/` | DE10-Nano board with USB-Blaster II, Quartus Prime + System Console |
 
 ## How the checkpoints work

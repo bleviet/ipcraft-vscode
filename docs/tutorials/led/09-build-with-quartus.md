@@ -35,7 +35,7 @@ Checkpoint 09 adds three areas on top of Part 8:
   `qsys-generate`, `niosv-bsp`, `niosv-app` on `PATH`, or `QUARTUS_ROOTDIR`
   set; tested with Quartus Prime Lite 25.1std). Alternatively, the Makefile can
   run inside a local Docker image (`USE_DOCKER=1`).
-- For `make software`: the Nios V RISC-V GNU toolchain
+- For `make software`: CMake, GNU `make`, and the Nios V RISC-V GNU toolchain
   (`riscv32-unknown-elf-gcc` on `PATH`).
 
 ## 1. Inspect the board top level and Makefile

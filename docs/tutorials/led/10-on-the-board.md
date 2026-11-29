@@ -30,8 +30,8 @@ System Console scripts under `altera/debug/` on top of Part 9:
   `jtagconfig`; device index `2` is the Cyclone V FPGA)
 - Intel/Altera Quartus Prime 24.x or newer (with `quartus_sh`, `quartus_pgm`,
   `system-console`, `niosv-download`, and `juart-terminal`)
-- Nios V RISC-V GNU toolchain (`riscv32-unknown-elf-gcc`) on `PATH` for the
-  firmware download
+- CMake, GNU `make`, and the Nios V RISC-V GNU toolchain
+  (`riscv32-unknown-elf-gcc`) on `PATH` for the firmware build and download
 - VS Code with the IPCraft extension (for the Data Inspector step)
 
 > **No board attached?** You can still inspect `led_avmm_system_debug.tcl`,
@@ -44,7 +44,8 @@ System Console scripts under `altera/debug/` on top of Part 9:
 Open `altera/qsys/led_avmm_system_debug.tcl`. It is identical to
 `led_avmm_system.tcl`, except that it instantiates an `altera_jtag_avalon_master`
 (`jtag_debug_master`) as a second Avalon-MM master connected to
-`led_ctrl.S_AVMM` (also at base address `0x00010010`):
+`led_ctrl.S_AVMM` (at base address `0x00010010`), `onchip_mem.s1`, and
+`sysid.control_slave`:
 
 ```tcl
 add_instance jtag_debug_master altera_jtag_avalon_master
@@ -204,8 +205,9 @@ For more on decoding captured hardware values, see
 
 ## 6. Run the Nios V LED animation
 
-1. Split the integrated terminal (`Ctrl+Shift+5`) so you have two terminal
-   panes side by side, both in `altera/quartus/`.
+1. Split the integrated terminal (`Ctrl+Shift+5` / `Cmd+\`, or **Terminal:
+   Split Terminal**) so you have two terminal panes side by side, both in
+   `altera/quartus/`.
 2. In the right pane, start the JTAG UART console first so you capture the
    earliest log lines:
 

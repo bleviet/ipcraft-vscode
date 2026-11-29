@@ -38,9 +38,18 @@ the toolbar at the top of the editor:
 3. IPCraft computes every output in memory and opens the **staging review**
    overlay before writing anything to disk.
 4. Review the list of new files across `rtl/`, `tb/`, `altera/`, `docs/`, and
-   `.vscode/settings.json`, then click **Create Files**.
+   `.vscode/settings.json` (18 new files with the default `includeDocs` setting),
+   then click **Create Files**.
 
-> **CLI alternative:** You can run the same generation from a terminal with:
+    With the Quartus target enabled, IPCraft also runs a Quartus
+    project-creation step after writing the files. If Quartus is not installed,
+    IPCraft shows a notice (`Quartus project TCL written. Run manually to create
+    the .qpf: quartus_sh -t led_controller_avmm_project.tcl`) — this is expected
+    and can be ignored until Part 9. If Quartus is installed, extra Quartus
+    project files (such as `altera/build/`) are created alongside the generated
+    scripts.
+
+> **CLI alternative:** You can run headless generation from a terminal with:
 >
 > ```bash
 > ipcraft generate led_controller_avmm.ip.yml \
@@ -51,8 +60,10 @@ the toolbar at the top of the editor:
 >   --quartus-device 5CSEBA6U23I7
 > ```
 >
-> Note that the CLI writes the generated files on disk without editing
-> `scaffold_pack` or `fileSets` in `led_controller_avmm.ip.yml`.
+> Note that the CLI writes 17 files (it omits the optional
+> `docs/led_controller_avmm_datasheet.md` that VS Code's `ipcraft.generate.includeDocs`
+> setting enables by default) and does not edit `scaffold_pack` or `fileSets` in
+> `led_controller_avmm.ip.yml`.
 
 ## 3. Explore the generated project
 
@@ -79,6 +90,7 @@ led-controller/
 │   ├── led_controller_avmm.sdc          # Clock timing constraints
 │   └── test.qsys                        # Smoke-test Platform Designer wrapper
 ├── docs/
+│   ├── led_controller_avmm_datasheet.md # Generated IP datasheet (VS Code default)
 │   └── led_controller_avmm_registers.md # Register reference table (managed: false)
 └── .vscode/
     └── settings.json                    # Configures VS Code Testing view for tb/

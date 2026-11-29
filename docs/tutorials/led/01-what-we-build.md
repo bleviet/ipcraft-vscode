@@ -92,8 +92,8 @@ future regeneration.
 - **Part 6 (simulation):** GHDL (`--std=08`) and Python 3.10+ with `cocotb` and
   `pytest`.
 - **Part 9 (FPGA & software build):** Intel/Altera Quartus Prime Lite 24.x or
-  newer (tested with 25.1std) and the Nios V RISC-V GNU toolchain
-  (`riscv32-unknown-elf-gcc`) for the software build.
+  newer (tested with 25.1std), GNU `make`, plus CMake and the Nios V RISC-V GNU
+  toolchain (`riscv32-unknown-elf-gcc`) for the software build.
 - **Part 10 (hardware run — optional):** A Terasic DE10-Nano board connected via
   USB-Blaster II. Even without hardware, you can follow the debug system script
   and Data Inspector steps offline.

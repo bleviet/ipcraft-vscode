@@ -32,7 +32,7 @@ Expand `altera/` in the Explorer and open `altera/led_controller_avmm_hw.tcl`.
 IPCraft generated four Platform Designer interfaces directly from your `.ip.yml`:
 
 - `add_interface clk clock end` — 50 MHz clock sink (`clk`)
-- `add_interface reset reset end` — active-high synchronous reset (`reset`,
+- `add_interface reset reset end` — active-high reset (synchronous deassert,
   associated with `clk`)
 - `add_interface S_AVMM avalon end` — Avalon-MM slave (`addressUnits WORDS`,
   ports `avs_address[1:0]`, `avs_read`, `avs_write`, `avs_byteenable[3:0]`,
@@ -48,7 +48,8 @@ marked `TOP_LEVEL_FILE`.
 1. Expand `altera/qsys/` and open `altera/qsys/led_avmm_system.tcl`.
 2. Press `Ctrl+Shift+V` (`Cmd+Shift+V` on macOS), or run **IPCraft: Open as
    System Diagram** from the Command Palette.
-3. Press `Ctrl+B` to hide the sidebar and click **Fit** in the diagram toolbar.
+3. Press `Ctrl+B` (`Cmd+B` on macOS) to hide the sidebar and click **Fit** in
+   the diagram toolbar.
 
 IPCraft parses the `qsys-script` Tcl file statically and draws the entire system
 without invoking Quartus:
