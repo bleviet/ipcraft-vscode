@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as nunjucks from 'nunjucks';
 import { Logger } from '../utils/Logger';
+import { toTclQuotedString } from './resolvers/tclString';
 import {
   snakecase,
   constcase,
@@ -55,8 +56,12 @@ export class TemplateLoader {
       if (type === 's') {
         rendered = String(value ?? '');
       } else if (type === 'X' || type === 'x') {
-        const num = Number(value ?? 0);
-        rendered = Number.isFinite(num) ? Math.trunc(num).toString(16) : '0';
+        if (typeof value === 'bigint') {
+          rendered = value.toString(16);
+        } else {
+          const num = Number(value ?? 0);
+          rendered = Number.isFinite(num) ? Math.trunc(num).toString(16) : '0';
+        }
         if (type === 'X') {
           rendered = rendered.toUpperCase();
         }
@@ -103,13 +108,52 @@ export class TemplateLoader {
     // 0x80000000) overflows it and fails GHDL elaboration with "out of
     // bound expression". A bit-string literal has no such range limit.
     this.env.addFilter('bin', (value: unknown, width: unknown) => {
-      const num = Number(value ?? 0);
       const w = Number(width ?? 0);
-      if (!Number.isFinite(num) || !Number.isFinite(w) || w <= 0) {
+      if (!Number.isFinite(w) || w <= 0) {
+        return '0';
+      }
+      if (typeof value === 'bigint') {
+        const bin = value < BigInt(0) ? BigInt.asUintN(w, value).toString(2) : value.toString(2);
+        return bin.length >= w ? bin.slice(-w) : '0'.repeat(w - bin.length) + bin;
+      }
+      const num = Number(value ?? 0);
+      if (!Number.isFinite(num)) {
         return '0';
       }
       const bin = Math.trunc(num).toString(2);
       return bin.length >= w ? bin.slice(-w) : '0'.repeat(w - bin.length) + bin;
+    });
+
+    // Packs `[value, bitOffset]` pairs (or a single scalar) into an exact unsigned BigInt so
+    // 64-bit+ registers with fields above bit 52 never lose low-bit precision in IEEE-754 Number
+    // arithmetic.
+    this.env.addFilter('pack_bits', (entries: unknown) => {
+      const toBigInt = (v: unknown): bigint => {
+        if (typeof v === 'bigint') {
+          return v;
+        }
+        const n = Number(v ?? 0);
+        return Number.isFinite(n) ? BigInt(Math.trunc(n)) : BigInt(0);
+      };
+      if (!Array.isArray(entries)) {
+        return toBigInt(entries);
+      }
+      return entries.reduce<bigint>((acc, entry) => {
+        if (!Array.isArray(entry) || entry.length < 2) {
+          return acc;
+        }
+        return acc | (toBigInt(entry[0]) << toBigInt(entry[1]));
+      }, BigInt(0));
+    });
+
+    // Formats a single Tcl word: keeps plain safe tokens (e.g. `1.0.0`, `2026.11-rc1`) unquoted
+    // and double-quotes + escapes values containing whitespace or Tcl metacharacters.
+    this.env.addFilter('tcl_word', (value: unknown) => {
+      const text = String(value ?? '');
+      if (text !== '' && /^[A-Za-z0-9._+-]+$/.test(text)) {
+        return text;
+      }
+      return `"${toTclQuotedString(text)}"`;
     });
 
     // Repeats `char` `count` times (clamped to >= 0). Used to build VHDL

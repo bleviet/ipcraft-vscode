@@ -17,7 +17,7 @@ package require qsys
 # -----------------------------------------------------------------------------
 set_module_property DESCRIPTION "{{ description | default('') }}"
 set_module_property NAME {{ entity_name }}
-set_module_property VERSION {{ version | default('1.0') }}
+set_module_property VERSION {{ version | default('1.0') | tcl_word }}
 set_module_property INTERNAL false
 set_module_property OPAQUE_ADDRESS_MAP true
 set_module_property AUTHOR "{{ author | default(vendor, true) }}"

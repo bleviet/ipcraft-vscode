@@ -12,6 +12,8 @@ export interface VersionContext {
   version?: string;
   /** Resolved only: workspace-relative path of the owning `.ip.yml`. */
   ipCorePath?: string;
+  /** Resolved only: `apiVersion` of the owning `.ip.yml` (defaults to `'1.0'` when omitted). */
+  apiVersion?: string;
   /** Ambiguous only: workspace-relative paths of every `.ip.yml` importing the map. */
   candidates?: string[];
 }

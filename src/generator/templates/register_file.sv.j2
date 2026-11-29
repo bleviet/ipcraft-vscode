@@ -289,16 +289,16 @@ module {{ entity_name }}_regs
 {% elif reg.read_source == 'regs' %}
         REG_{{ reg.name | upper }}_ADDR: rd_data_int <= pack_{{ reg.name | lower }}(regs.{{ reg.name | lower }});
 {% elif reg.read_source == 'constant' %}
-{% set const_words = [] %}
+{% set const_entries = [] %}
 {% if reg.fields | length %}
 {% for field in reg.fields %}
-{% set _ = const_words.push(field.reset_value * 2 ** field.offset) %}
+{% set _ = const_entries.push([field.reset_value, field.offset]) %}
 {% endfor %}
 {% else %}
-{% set _ = const_words.push(reg.reset_value) %}
+{% set _ = const_entries.push([reg.reset_value, 0]) %}
 {% endif %}
         // constant: resolved $version, not stored and not a hardware input
-        REG_{{ reg.name | upper }}_ADDR: rd_data_int <= {{ data_width }}'h{{ '%X' | format(const_words | sum) }};
+        REG_{{ reg.name | upper }}_ADDR: rd_data_int <= {{ data_width }}'h{{ '%X' | format(const_entries | pack_bits) }};
 {% endif %}
 {% endif %}
 {% endfor %}

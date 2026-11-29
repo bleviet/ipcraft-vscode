@@ -245,6 +245,57 @@ describe('$version register constants (behavioral)', () => {
   });
 
   describe('bus wrapper of a design whose only register is the version register', () => {
+    it('VHDL: pkg, regs, core, wrapper and top analyze and elaborate without user ports (#340)', async () => {
+      if (guardTier1('ghdl', () => toolOnPath('ghdl'))) {
+        return;
+      }
+
+      const outputDir = path.join(OUTPUT_BASE, 'only-noports-vhdl');
+      fs.rmSync(outputDir, { recursive: true, force: true });
+      fs.mkdirSync(outputDir, { recursive: true });
+      fs.writeFileSync(path.join(outputDir, 'ver_core.ip.yml'), IP_YAML + BUS_YAML);
+      fs.writeFileSync(path.join(outputDir, 'ver_core.mm.yml'), mmYaml('only'));
+
+      const logger = {
+        info: () => {},
+        warn: () => {},
+        error: () => {},
+        debug: () => {},
+      } as unknown as Logger;
+      const scaffolder = new IpCoreScaffolder(
+        logger,
+        new TemplateLoader(logger, GENERATOR_TEMPLATES),
+        devResourceRoots(REPO_ROOT)
+      );
+      const gen = await scaffolder.generateAll(path.join(outputDir, 'ver_core.ip.yml'), outputDir, {
+        targets: [],
+        includeRegs: true,
+        includeTestbench: false,
+        includeVivadoProject: false,
+        includeQuartusProject: false,
+        hdlLanguage: 'vhdl',
+      });
+      expect(gen.success).toBe(true);
+
+      const files = ['pkg', 'regs', 'core', 'axil', ''].map((part) =>
+        path.join(outputDir, `rtl/ver_core${part ? `_${part}` : ''}.vhd`)
+      );
+      const workdir = fs.mkdtempSync(path.join(os.tmpdir(), 'ipcraft-ghdl-version-noports-'));
+      try {
+        for (const args of [
+          ['-a', '--std=08', `--workdir=${workdir}`, ...files],
+          ['-e', '--std=08', `--workdir=${workdir}`, 'ver_core'],
+        ]) {
+          const result = spawnSync('ghdl', args, { encoding: 'utf8', timeout: 60_000 });
+          if (result.status !== 0) {
+            throw new Error(`ghdl ${args[0]} failed:\n${result.stderr || result.stdout}`);
+          }
+        }
+      } finally {
+        fs.rmSync(workdir, { recursive: true, force: true });
+      }
+    });
+
     it('VHDL: pkg, regs, core, wrapper and top analyze and elaborate; the wrapper is not a stub', async () => {
       if (guardTier1('ghdl', () => toolOnPath('ghdl'))) {
         return;
