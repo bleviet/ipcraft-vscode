@@ -34,7 +34,6 @@ interface OutlineTreeNodesProps {
     path: YamlPath
   ) => React.ReactNode;
   startEditing?: (id: string, name: string) => void;
-  onArraySelectorChange?: (arrayPath: YamlPath, selector: string | null) => void;
   onRegisterContextMenu?: (
     blockIndex: number,
     regIndex: number | undefined,
@@ -156,7 +155,6 @@ const OutlineTreeNodes = ({
   renderBaseAddressOrEdit,
   renderArrayDimsOrEdit,
   startEditing,
-  onArraySelectorChange,
   onRegisterContextMenu,
   onBlockContextMenu,
   getDragProps,
@@ -319,7 +317,6 @@ const OutlineTreeNodes = ({
                     renderNameOrEdit={renderNameOrEdit}
                     renderArrayDimsOrEdit={renderArrayDimsOrEdit}
                     startEditing={startEditing}
-                    onArraySelectorChange={onArraySelectorChange}
                     onRegisterContextMenu={onRegisterContextMenu}
                     drag={getDragProps?.(arrayRegisterId(blockIndex, idx))}
                     getDragProps={getDragProps}

@@ -3,10 +3,11 @@ import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import type { NormalizedMemoryMap } from '../../../domain/internal.types';
 import type { OutlineSelection } from './types';
 import { parseOutlineId } from './outlineIds';
-import { OUTLINE_KEYS_BLOCKED_ATTRIBUTE } from './outlineKeyBlocking';
 
 interface UseOutlineKeyboardOptions {
   editingId: string | null;
+  /** A picker outside the tree owns the keyboard (it reads keys from the document): ignore every key. */
+  keysBlocked?: boolean;
   selectedId: string | null;
   rootId: string;
   visibleSelections: OutlineSelection[];
@@ -97,6 +98,7 @@ function hasExpandableChildren(currentId: string, memoryMap: NormalizedMemoryMap
 
 export function useOutlineKeyboard({
   editingId,
+  keysBlocked,
   selectedId,
   rootId,
   visibleSelections,
@@ -109,11 +111,7 @@ export function useOutlineKeyboard({
 }: UseOutlineKeyboardOptions) {
   return useCallback(
     (e: KeyboardEvent) => {
-      if (editingId) {
-        return;
-      }
-      // A control inside the tree (an open picker) owns the keyboard.
-      if (e.target instanceof Element && e.target.closest(`[${OUTLINE_KEYS_BLOCKED_ATTRIBUTE}]`)) {
+      if (editingId || keysBlocked) {
         return;
       }
 
@@ -294,6 +292,7 @@ export function useOutlineKeyboard({
     },
     [
       editingId,
+      keysBlocked,
       memoryMap,
       onRegisterAction,
       onRename,

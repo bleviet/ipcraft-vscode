@@ -1,4 +1,11 @@
-import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { NormalizedMemoryMap, NormalizedRegister } from '../../domain/internal.types';
 import { OutlineHeader } from './outline/index';
 import {
@@ -14,7 +21,9 @@ import { useOutlineKeyboard } from './outline/useOutlineKeyboard';
 import { useOutlineDragReorder } from './outline/useOutlineDragReorder';
 import { useInlineNumberEdit } from './outline/useInlineNumberEdit';
 import OutlineTreeNodes from './outline/OutlineTreeNodes';
-import { useClampedMenuPosition } from '../shared/hooks/useClampedMenuPosition';
+import OutlineContextMenu from './outline/OutlineContextMenu';
+import type { OutlineContextMenuTarget } from './outline/OutlineContextMenu';
+import { useArraySelectorMenu } from './outline/useArraySelectorMenu';
 
 function parseAddressString(val: string): number | null {
   const cleaned = val.trim();
@@ -110,7 +119,7 @@ interface OutlineProps {
     kind?: 'block' | 'ram'
   ) => void;
   onReorder?: (p: OutlineReorder) => void;
-  /** Sets (or, with null, clears) a register array's selector; see ArraySelectorChip. */
+  /** Sets (or, with null, clears) a register array's selector; see useArraySelectorMenu. */
   onArraySelectorChange?: (arrayPath: YamlPath, selector: string | null) => void;
 }
 
@@ -160,42 +169,16 @@ const Outline = React.forwardRef<OutlineHandle, OutlineProps>(
     const [editingBaseId, setEditingBaseId] = useState<string | null>(null);
     const [editingBaseValue, setEditingBaseValue] = useState('');
     const editBaseInputRef = useRef<HTMLInputElement | null>(null);
-    const [outlineContextMenu, setOutlineContextMenu] = useState<{
-      x: number;
-      y: number;
-      blockIndex: number;
-      regIndex?: number;
-      parentRegIndex?: number;
-    } | null>(null);
-
-    const outlineMenuPos = useClampedMenuPosition(
-      outlineContextMenu ? { x: outlineContextMenu.x, y: outlineContextMenu.y } : null
+    const [outlineContextMenu, setOutlineContextMenu] = useState<OutlineContextMenuTarget | null>(
+      null
     );
-
-    useEffect(() => {
-      if (!outlineContextMenu) {
-        return;
-      }
-      const handlePointerDown = (e: PointerEvent) => {
-        if (
-          outlineMenuPos.menuRef.current &&
-          !outlineMenuPos.menuRef.current.contains(e.target as Node)
-        ) {
-          setOutlineContextMenu(null);
-        }
-      };
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          setOutlineContextMenu(null);
-        }
-      };
-      document.addEventListener('pointerdown', handlePointerDown);
-      document.addEventListener('keydown', handleKeyDown);
-      return () => {
-        document.removeEventListener('pointerdown', handlePointerDown);
-        document.removeEventListener('keydown', handleKeyDown);
-      };
-    }, [outlineContextMenu]);
+    const closeContextMenu = useCallback(() => setOutlineContextMenu(null), []);
+    const arraySelectorMenu = useArraySelectorMenu(memoryMap, onArraySelectorChange);
+    // A context menu never opens over a selector picker (Space on a focused kebab can do that).
+    const openContextMenu = (target: OutlineContextMenuTarget) => {
+      arraySelectorMenu.closePicker();
+      setOutlineContextMenu(target);
+    };
 
     useEffect(() => {
       if (!selectedId) {
@@ -470,6 +453,7 @@ const Outline = React.forwardRef<OutlineHandle, OutlineProps>(
 
     const onTreeKeyDown = useOutlineKeyboard({
       editingId: editingId ?? editingBaseId,
+      keysBlocked: arraySelectorMenu.isPickerOpen,
       selectedId,
       rootId,
       visibleSelections,
@@ -555,11 +539,10 @@ const Outline = React.forwardRef<OutlineHandle, OutlineProps>(
                 renderBaseAddressOrEdit={renderBaseAddressOrEdit}
                 renderArrayDimsOrEdit={renderArrayDimsOrEdit}
                 startEditing={startEditing}
-                onArraySelectorChange={onArraySelectorChange}
                 onRegisterContextMenu={
                   onRegisterAction
                     ? (bi, ri, x, y, parentRegIndex) =>
-                        setOutlineContextMenu({
+                        openContextMenu({
                           x,
                           y,
                           blockIndex: bi,
@@ -570,7 +553,7 @@ const Outline = React.forwardRef<OutlineHandle, OutlineProps>(
                 }
                 onBlockContextMenu={
                   onBlockAction
-                    ? (bi, x, y) => setOutlineContextMenu({ x, y, blockIndex: bi })
+                    ? (bi, x, y) => openContextMenu({ x, y, blockIndex: bi })
                     : undefined
                 }
                 getDragProps={getDragProps}
@@ -583,294 +566,15 @@ const Outline = React.forwardRef<OutlineHandle, OutlineProps>(
           <span>{outlineLevelSummary}</span>
         </div>
         {outlineContextMenu && (onRegisterAction ?? onBlockAction) && (
-          <div
-            ref={outlineMenuPos.menuRef}
-            className="fixed z-[200] min-w-[160px] rounded-lg shadow-xl border vscode-border vscode-surface overflow-hidden text-sm py-1"
-            style={{
-              left: (outlineMenuPos.adjusted ?? outlineContextMenu).x,
-              top: (outlineMenuPos.adjusted ?? outlineContextMenu).y,
-            }}
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            {outlineContextMenu.parentRegIndex !== undefined ? (
-              // Inside a register array or flat array context
-              outlineContextMenu.regIndex === undefined ? (
-                // Array element node context menu: only allow to insert register
-                <>
-                  <button
-                    className="w-full text-left px-4 py-2 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                    onClick={() => {
-                      onRegisterAction?.(
-                        outlineContextMenu.blockIndex,
-                        undefined,
-                        'insertAfter',
-                        'register',
-                        outlineContextMenu.parentRegIndex
-                      );
-                      setOutlineContextMenu(null);
-                    }}
-                  >
-                    <span className="codicon codicon-symbol-field text-xs" />
-                    Insert Register
-                  </button>
-                </>
-              ) : (
-                // Child register node context menu: only allow to insert register (above/below) and delete
-                <>
-                  <div className="px-3 py-1 text-xs font-semibold vscode-muted bg-[var(--vscode-editorWidget-background)] uppercase tracking-wider">
-                    Insert Above
-                  </div>
-                  <button
-                    className="w-full text-left px-4 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                    onClick={() => {
-                      onRegisterAction?.(
-                        outlineContextMenu.blockIndex,
-                        outlineContextMenu.regIndex,
-                        'insertBefore',
-                        'register',
-                        outlineContextMenu.parentRegIndex
-                      );
-                      setOutlineContextMenu(null);
-                    }}
-                  >
-                    <span className="codicon codicon-symbol-field text-xs" />
-                    Register
-                  </button>
-
-                  <div className="border-t vscode-border my-1" />
-
-                  <div className="px-3 py-1 text-xs font-semibold vscode-muted bg-[var(--vscode-editorWidget-background)] uppercase tracking-wider">
-                    Insert Below
-                  </div>
-                  <button
-                    className="w-full text-left px-4 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                    onClick={() => {
-                      onRegisterAction?.(
-                        outlineContextMenu.blockIndex,
-                        outlineContextMenu.regIndex,
-                        'insertAfter',
-                        'register',
-                        outlineContextMenu.parentRegIndex
-                      );
-                      setOutlineContextMenu(null);
-                    }}
-                  >
-                    <span className="codicon codicon-symbol-field text-xs" />
-                    Register
-                  </button>
-
-                  <div className="border-t vscode-border my-0.5" />
-
-                  <button
-                    className="w-full text-left px-4 py-2 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                    style={{ color: 'var(--vscode-errorForeground)' }}
-                    onClick={() => {
-                      onRegisterAction?.(
-                        outlineContextMenu.blockIndex,
-                        outlineContextMenu.regIndex,
-                        'delete',
-                        undefined,
-                        outlineContextMenu.parentRegIndex
-                      );
-                      setOutlineContextMenu(null);
-                    }}
-                  >
-                    <span className="codicon codicon-trash text-xs" />
-                    Delete
-                  </button>
-                </>
-              )
-            ) : outlineContextMenu.regIndex === undefined ? (
-              // Address Block context menu
-              <>
-                <div className="px-3 py-1 text-xs font-semibold vscode-muted bg-[var(--vscode-editorWidget-background)] uppercase tracking-wider">
-                  Insert Above
-                </div>
-                <button
-                  className="w-full text-left px-4 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                  onClick={() => {
-                    onBlockAction?.(outlineContextMenu.blockIndex, 'insertBefore', 'block');
-                    setOutlineContextMenu(null);
-                  }}
-                >
-                  <span className="codicon codicon-package text-xs" />
-                  Address Block
-                </button>
-                <button
-                  className="w-full text-left px-4 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                  onClick={() => {
-                    onBlockAction?.(outlineContextMenu.blockIndex, 'insertBefore', 'ram');
-                    setOutlineContextMenu(null);
-                  }}
-                >
-                  <span className="codicon codicon-database text-xs" />
-                  RAM
-                </button>
-
-                <div className="border-t vscode-border my-1" />
-
-                <div className="px-3 py-1 text-xs font-semibold vscode-muted bg-[var(--vscode-editorWidget-background)] uppercase tracking-wider">
-                  Insert Below
-                </div>
-                <button
-                  className="w-full text-left px-4 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                  onClick={() => {
-                    onBlockAction?.(outlineContextMenu.blockIndex, 'insertAfter', 'block');
-                    setOutlineContextMenu(null);
-                  }}
-                >
-                  <span className="codicon codicon-package text-xs" />
-                  Address Block
-                </button>
-                <button
-                  className="w-full text-left px-4 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                  onClick={() => {
-                    onBlockAction?.(outlineContextMenu.blockIndex, 'insertAfter', 'ram');
-                    setOutlineContextMenu(null);
-                  }}
-                >
-                  <span className="codicon codicon-database text-xs" />
-                  RAM
-                </button>
-
-                <div className="border-t vscode-border my-0.5" />
-
-                <button
-                  className="w-full text-left px-4 py-2 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                  style={{ color: 'var(--vscode-errorForeground)' }}
-                  onClick={() => {
-                    onBlockAction?.(outlineContextMenu.blockIndex, 'delete');
-                    setOutlineContextMenu(null);
-                  }}
-                >
-                  <span className="codicon codicon-trash text-xs" />
-                  Delete
-                </button>
-              </>
-            ) : (
-              // Register/RegisterArray context menu
-              <>
-                <div className="px-3 py-1 text-xs font-semibold vscode-muted bg-[var(--vscode-editorWidget-background)] uppercase tracking-wider">
-                  Insert Above
-                </div>
-                <button
-                  className="w-full text-left px-4 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                  onClick={() => {
-                    onRegisterAction?.(
-                      outlineContextMenu.blockIndex,
-                      outlineContextMenu.regIndex,
-                      'insertBefore',
-                      'register'
-                    );
-                    setOutlineContextMenu(null);
-                  }}
-                >
-                  <span className="codicon codicon-symbol-field text-xs" />
-                  Register
-                </button>
-                <button
-                  className="w-full text-left px-4 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                  onClick={() => {
-                    onRegisterAction?.(
-                      outlineContextMenu.blockIndex,
-                      outlineContextMenu.regIndex,
-                      'insertBefore',
-                      'flat-array'
-                    );
-                    setOutlineContextMenu(null);
-                  }}
-                >
-                  <span className="codicon codicon-symbol-array text-xs" />
-                  Flat Array
-                </button>
-                <button
-                  className="w-full text-left px-4 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                  onClick={() => {
-                    onRegisterAction?.(
-                      outlineContextMenu.blockIndex,
-                      outlineContextMenu.regIndex,
-                      'insertBefore',
-                      'array'
-                    );
-                    setOutlineContextMenu(null);
-                  }}
-                >
-                  <span className="codicon codicon-symbol-struct text-xs" />
-                  Nested Array
-                </button>
-
-                <div className="border-t vscode-border my-1" />
-
-                <div className="px-3 py-1 text-xs font-semibold vscode-muted bg-[var(--vscode-editorWidget-background)] uppercase tracking-wider">
-                  Insert Below
-                </div>
-                <button
-                  className="w-full text-left px-4 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                  onClick={() => {
-                    onRegisterAction?.(
-                      outlineContextMenu.blockIndex,
-                      outlineContextMenu.regIndex,
-                      'insertAfter',
-                      'register'
-                    );
-                    setOutlineContextMenu(null);
-                  }}
-                >
-                  <span className="codicon codicon-symbol-field text-xs" />
-                  Register
-                </button>
-                <button
-                  className="w-full text-left px-4 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                  onClick={() => {
-                    onRegisterAction?.(
-                      outlineContextMenu.blockIndex,
-                      outlineContextMenu.regIndex,
-                      'insertAfter',
-                      'flat-array'
-                    );
-                    setOutlineContextMenu(null);
-                  }}
-                >
-                  <span className="codicon codicon-symbol-array text-xs" />
-                  Flat Array
-                </button>
-                <button
-                  className="w-full text-left px-4 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                  onClick={() => {
-                    onRegisterAction?.(
-                      outlineContextMenu.blockIndex,
-                      outlineContextMenu.regIndex,
-                      'insertAfter',
-                      'array'
-                    );
-                    setOutlineContextMenu(null);
-                  }}
-                >
-                  <span className="codicon codicon-symbol-struct text-xs" />
-                  Nested Array
-                </button>
-
-                <div className="border-t vscode-border my-0.5" />
-
-                <button
-                  className="w-full text-left px-4 py-2 flex items-center gap-2 cursor-pointer hover:bg-[var(--vscode-list-hoverBackground)] transition-colors"
-                  style={{ color: 'var(--vscode-errorForeground)' }}
-                  onClick={() => {
-                    onRegisterAction?.(
-                      outlineContextMenu.blockIndex,
-                      outlineContextMenu.regIndex,
-                      'delete'
-                    );
-                    setOutlineContextMenu(null);
-                  }}
-                >
-                  <span className="codicon codicon-trash text-xs" />
-                  Delete
-                </button>
-              </>
-            )}
-          </div>
+          <OutlineContextMenu
+            target={outlineContextMenu}
+            arraySelector={arraySelectorMenu.entriesFor(outlineContextMenu)}
+            onRegisterAction={onRegisterAction}
+            onBlockAction={onBlockAction}
+            onClose={closeContextMenu}
+          />
         )}
+        {arraySelectorMenu.picker}
       </>
     );
   }

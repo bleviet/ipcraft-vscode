@@ -7,13 +7,9 @@ import RegisterNode from './RegisterNode';
 import type { OutlineDragProps, OutlinePreviewMove } from './useOutlineDragReorder';
 import { computeReorderPreview } from '../../utils/reorderPreview';
 import { toArrayElementSelectionObject } from '../../utils/arrayElementSelection';
-import {
-  instanceOffset,
-  isBankedArray,
-  selectorCandidates,
-} from '../../../shared/registerSelector';
+import { instanceOffset, isBankedArray } from '../../../shared/registerSelector';
 import { useRegisterVersionIssues } from '../../hooks/useVersionRefIssuesContext';
-import ArraySelectorChip from './ArraySelectorChip';
+import ArraySelectorMarker from './ArraySelectorMarker';
 import {
   OutlineSelection,
   RegisterArrayNode as RegisterArrayNodeModel,
@@ -43,8 +39,6 @@ interface RegisterArrayNodeProps {
     path: YamlPath
   ) => React.ReactNode;
   startEditing?: (id: string, name: string) => void;
-  /** Sets (or, with null, clears) the array's selector; the commit repacks the container. */
-  onArraySelectorChange?: (arrayPath: YamlPath, selector: string | null) => void;
   onRegisterContextMenu?: (
     blockIndex: number,
     regIndex: number | undefined,
@@ -75,7 +69,6 @@ const RegisterArrayNode = ({
   renderNameOrEdit,
   renderArrayDimsOrEdit,
   startEditing,
-  onArraySelectorChange,
   onRegisterContextMenu,
   drag,
   getDragProps,
@@ -180,18 +173,8 @@ const RegisterArrayNode = ({
           ) : (
             <span>[{arrayNode.count}]</span>
           )}
-          {onArraySelectorChange && ((arrayNode.count ?? 1) > 1 || arrayNode.selector) && (
-            <ArraySelectorChip
-              selector={arrayNode.selector}
-              candidates={selectorCandidates(block, arrayNode.count ?? 1)}
-              issues={selectorIssues}
-              onChange={(selector) =>
-                onArraySelectorChange(
-                  ['addressBlocks', blockIndex, 'registers', regIndex],
-                  selector
-                )
-              }
-            />
+          {arrayNode.selector && (
+            <ArraySelectorMarker selector={arrayNode.selector} issues={selectorIssues} />
           )}
         </span>
         {onRegisterContextMenu && (

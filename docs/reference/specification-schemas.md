@@ -215,18 +215,20 @@ array) and generation refuses a core whose `apiVersion` is older than `1.4`.
 Every register of an instance must end inside the window: its `offset` plus its
 size in bytes is at most `stride`.
 
-In the Memory Map editor, every array row in the Outline shows a selector chip
-next to its count and stride (`+ sel` for an address-indexed array,
-`sel: CHANNEL_SEL.INDEX` for a banked one). Click it and pick a read-write field
-that is wide enough for `count - 1` from a plain register of the same address
-block, or pick `-- none (address-indexed) --` to remove the selector. The editor
-writes the selector and repacks the offsets of the registers of the address
-block in one edit: they are laid out contiguously from offset 0 (gaps between
-registers are closed too), so registers after the array move up when it shrinks
-to one window and back down when you clear the selector. A banked array lists each instance at the same
-address, marked `(sel = n)`. The chip turns red, with the reason as its tooltip,
-when the selector breaks a rule; the same message appears above the array's
-detail view.
+In the Memory Map editor, right-click an array row in the Outline (or use its
+kebab button) to set the selector. The menu offers **Set Selector...** for an
+address-indexed array and **Change Selector...** and **Remove Selector** for a
+banked one. The picker lists the read-write fields that are wide enough for
+`count - 1` in the plain registers of the same address block; when there is none,
+the entry is disabled and says why. The editor writes the selector and repacks
+the offsets of the registers of the address block in one edit: they are laid out
+contiguously from offset 0 (gaps between registers are closed too), so registers
+after the array move up when it shrinks to one window and back down when you
+remove the selector. An address-indexed array shows nothing extra on its row. A
+banked array row shows a marker after its count and stride (`⇄ CHANNEL_SEL.INDEX`)
+and lists each instance at the same address, marked `(sel = n)`. The marker turns
+red, with the reason as its tooltip, when the selector breaks a rule; the same
+message appears above the array's detail view.
 
 ### Bit fields
 

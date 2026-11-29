@@ -50,9 +50,15 @@ the post-insert selection place instances with `instanceOffset`. A gesture that
 changes an array's footprint (`count`, `stride` or `selector`) is one pure
 function, `applyArrayFootprintEdit` (`src/webview/utils/arrayFootprintEdit.ts`):
 it stamps the value, repacks the array's container and returns the new document
-text, which `index.tsx` sends as one update. The Outline's `ArraySelectorChip`
-offers `selectorCandidates` and reports the choice through
-`onArraySelectorChange`.
+text, which `index.tsx` sends as one update. The Outline's row context menu
+(`OutlineContextMenu`, shared by right-click and the kebab button) carries the
+selector entries of a top-level array; `useArraySelectorMenu` decides which rows
+get them, opens the `ArraySelectorPicker` (candidates from
+`selectorCandidates`) and reports the choice through `onArraySelectorChange`.
+The picker is tied to the array's `rowId` and closes for good when that array
+is no longer at its place; while it is open the Outline keyboard is blocked
+(`keysBlocked` of `useOutlineKeyboard`) and opening a context menu closes it.
+A banked array row only shows the read-only `ArraySelectorMarker`.
 
 ### Version references
 
