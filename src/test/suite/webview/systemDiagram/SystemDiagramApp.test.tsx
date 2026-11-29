@@ -3802,7 +3802,9 @@ describe('SystemDiagramApp', () => {
 
       it('crops to the blocks on screen, the ghost among them while it is drawn', async () => {
         await renderGhosts();
-        // The viewport shows the whole level (see the mock store).
+        // Wait for the initial requestAnimationFrame fit so the mock viewport
+        // zooms out to 0.8 and covers the whole level (including /axi_gpio_0).
+        await waitFor(() => expect(mockFitBounds).toHaveBeenCalled());
         expect(exportedView('view').visibleNodeIds).toEqual(
           expect.arrayContaining(['/axi_gpio_0', '/sys_ps7'])
         );
