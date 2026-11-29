@@ -24,24 +24,24 @@ Continue from your generated project at the end of Part 4.
 2. Open `rtl/led_controller_avmm_pkg.vhd` and inspect the aggregate register
    record types (around line 62):
 
-   ```vhdl
-   -- SW -> HW: Registers written by software, read by hardware
-   type t_regs_sw2hw is record
-     led_pattern : t_reg_led_pattern;
-   end record;
+    ```vhdl
+    -- SW -> HW: Registers written by software, read by hardware
+    type t_regs_sw2hw is record
+      led_pattern : t_reg_led_pattern;
+    end record;
 
-   -- HW -> SW: Status registers (RO) + W1C/SC event pulses + hardware-driven value ports
-   type t_regs_hw2sw is record
-     version : t_reg_version;
-   end record;
+    -- HW -> SW: Status registers (RO) + W1C/SC event pulses + hardware-driven value ports
+    type t_regs_hw2sw is record
+      version : t_reg_version;
+    end record;
 
-   constant C_REGS_HW2SW_RESET : t_regs_hw2sw := (
-     version => C_REG_VERSION_RESET
-   );
-   ```
+    constant C_REGS_HW2SW_RESET : t_regs_hw2sw := (
+      version => C_REG_VERSION_RESET
+    );
+    ```
 
-   Software writes to `LED_PATTERN` arrive in `led_controller_avmm_core` through
-   `regs_in.led_pattern.pattern`, which is already an 8-bit `std_logic_vector`.
+    Software writes to `LED_PATTERN` arrive in `led_controller_avmm_core` through
+    `regs_in.led_pattern.pattern`, which is already an 8-bit `std_logic_vector`.
 
 ## 2. Drive the `led` output from `regs_in`
 
@@ -89,15 +89,16 @@ your edits.
 - If you have GHDL installed, you can optionally confirm the RTL compiles
   cleanly before Part 6:
 
-  ```bash
-  ghdl -i --std=08 -frelaxed --workdir=tb/sim_build \
-    rtl/led_controller_avmm_pkg.vhd \
-    rtl/led_controller_avmm_regs.vhd \
-    rtl/led_controller_avmm_core.vhd \
-    rtl/led_controller_avmm_avmm.vhd \
-    rtl/led_controller_avmm.vhd && \
-  ghdl -m --std=08 -frelaxed --workdir=tb/sim_build -Ptb/sim_build led_controller_avmm
-  ```
+    ```bash
+    mkdir -p tb/sim_build && \
+    ghdl -i --std=08 -frelaxed --workdir=tb/sim_build \
+      rtl/led_controller_avmm_pkg.vhd \
+      rtl/led_controller_avmm_regs.vhd \
+      rtl/led_controller_avmm_core.vhd \
+      rtl/led_controller_avmm_avmm.vhd \
+      rtl/led_controller_avmm.vhd && \
+    ghdl -m --std=08 -frelaxed --workdir=tb/sim_build -Ptb/sim_build led_controller_avmm
+    ```
 
 ---
 

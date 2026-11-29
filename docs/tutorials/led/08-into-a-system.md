@@ -98,16 +98,19 @@ Console scripts (Part 10) use to access your registers.
 
 1. Click **Clocks and resets** in the toolbar and switch between the **Clocks**
    and **Resets** tabs:
-   - Every block — including `led_ctrl` and `niosv` — runs in the single 50 MHz
-     `clk_0.out_clk` domain and shares `reset_bridge.out_reset`.
-   - IPCraft reports **zero** clock-domain or reset-domain crossings.
+
+    - Every block — including `led_ctrl` and `niosv` — runs in the single 50 MHz
+      `clk_0.out_clk` domain and shares `reset_bridge.out_reset`.
+    - IPCraft reports **zero** clock-domain or reset-domain crossings.
+
 2. Click **Unconnected pins** in the toolbar:
-   - `led_ctrl` has **zero** unconnected pins: `clk`, `reset`, and `S_AVMM` are
-     wired internally, and its `led` conduit reaches the exported
-     `led_external_connection` port at the top level.
-   - The six vendor IP blocks (`altera_*` / `intel_*`) are marked unchecked
-     because their internal pin definitions live inside Quartus rather than the
-     workspace.
+
+    - `led_ctrl` has **zero** unconnected pins: `clk`, `reset`, and `S_AVMM` are
+      wired internally, and its `led` conduit reaches the exported
+      `led_external_connection` port at the top level.
+    - The six vendor IP blocks (`altera_*` / `intel_*`) are marked unchecked
+      because their internal pin definitions live inside Quartus rather than the
+      workspace.
 
 ## What to check
 

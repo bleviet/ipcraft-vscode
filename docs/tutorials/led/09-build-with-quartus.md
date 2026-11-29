@@ -9,8 +9,10 @@ the System Viewer diagram in IPCraft, and compile the Nios V firmware.
 Open `examples/tutorial/led/09-build-with-quartus/` inside your
 `ipcraft-vscode` checkout. The Quartus project script references the shared
 `examples/common/ip/power_on_reset/power_on_reset_generator.vhd` relative to
-the repository tree, so keep this checkpoint inside `examples/tutorial/led/`
-(or copy `examples/common/` beside it).
+the repository tree (`../../../../../common/...` from `altera/quartus/`), so
+keep this checkpoint inside `examples/tutorial/led/` — or, if copying outside
+the repository, preserve the `<root>/tutorial/led/<checkpoint>` and
+`<root>/common` directory layout.
 
 Checkpoint 09 adds three areas on top of Part 8:
 
@@ -44,15 +46,17 @@ Checkpoint 09 adds three areas on top of Part 8:
    board's `led(7 downto 0)` pins.
 2. Open `altera/quartus/Makefile`. Notice how the default target (`make`) runs
    three stages automatically:
-   - `qsys` — runs `qsys-script` with `--search-path=../altera,$` (finding
-     IPCraft's `led_controller_avmm_hw.tcl`) and `qsys-generate --synthesis=VHDL`
-   - `project` — runs `quartus_sh -t de10_nano_project.tcl` to create the
-     Cyclone V `5CSEBA6U23I7` project and apply DE10-Nano pin assignments
-   - `compile` — runs `quartus_sh --flow compile led_avmm -c de10_nano`
+
+    - `qsys` — runs `qsys-script` with `--search-path=<altera dir>,$` (which
+      resolves `..,$` from `altera/qsys/` to find IPCraft's
+      `altera/led_controller_avmm_hw.tcl`) and `qsys-generate --synthesis=VHDL`
+    - `project` — runs `quartus_sh -t de10_nano_project.tcl` to create the
+      Cyclone V `5CSEBA6U23I7` project and apply DE10-Nano pin assignments
+    - `compile` — runs `quartus_sh --flow compile led_avmm -c de10_nano`
 
 ## 2. Build the FPGA hardware
 
-Open an integrated terminal (`Ctrl+\``), change into `altera/quartus/`, and
+Open an integrated terminal (``Ctrl+` ``), change into `altera/quartus/`, and
 run `make`:
 
 ```bash
@@ -76,19 +80,19 @@ in `altera/quartus/`:
 1. **`de10_nano.fit.summary`** — the entire Nios V system plus your LED
    controller uses roughly 5% of the Cyclone V device:
 
-   ```text
-   Fitter Status : Successful
-   Family : Cyclone V
-   Device : 5CSEBA6U23I7
-   Logic utilization (in ALMs) : 2,255 / 41,910 ( 5 % )
-   Total registers : 3096
-   Total pins : 9 / 314 ( 3 % )
-   Total block memory bits : 396,288 / 5,662,720 ( 7 % )
-   Total RAM Blocks : 52 / 553 ( 9 % )
-   Total DSP Blocks : 0 / 112 ( 0 % )
-   ```
+    ```text
+    Fitter Status : Successful
+    Family : Cyclone V
+    Device : 5CSEBA6U23I7
+    Logic utilization (in ALMs) : 2,255 / 41,910 ( 5 % )
+    Total registers : 3096
+    Total pins : 9 / 314 ( 3 % )
+    Total block memory bits : 396,288 / 5,662,720 ( 7 % )
+    Total RAM Blocks : 52 / 553 ( 9 % )
+    Total DSP Blocks : 0 / 112 ( 0 % )
+    ```
 
-   *(Exact ALM counts can vary slightly across Quartus builds.)*
+    *(Exact ALM counts can vary slightly across Quartus builds.)*
 
 2. **`de10_nano.sta.summary`** — verify that every slack across all four
    operating corners (Slow/Fast, 100°C/-40°C) is positive and `TNS` is `0.000`

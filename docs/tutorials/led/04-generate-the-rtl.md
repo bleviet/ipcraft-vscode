@@ -90,18 +90,18 @@ your logic:
 - **`rtl/led_controller_avmm_regs.vhd`** — scroll to the read decode (`case
   v_addr_index is`):
 
-  ```vhdl
-  case v_addr_index is
-    when C_REG_VERSION_ADDR =>
-      rd_data_int <= to_slv(regs_in.version);
-    when C_REG_LED_PATTERN_ADDR =>
-      rd_data_int <= to_slv(regs.led_pattern);
-    when others =>
-      rd_data_int <= (others => '0');
-  ```
+    ```vhdl
+    case v_addr_index is
+      when C_REG_VERSION_ADDR =>
+        rd_data_int <= to_slv(regs_in.version);
+      when C_REG_LED_PATTERN_ADDR =>
+        rd_data_int <= to_slv(regs.led_pattern);
+      when others =>
+        rd_data_int <= (others => '0');
+    ```
 
-  `VERSION` and `LED_PATTERN`, their addresses, and their reset values are all
-  generated directly from `led_controller_avmm.mm.yml`.
+    `VERSION` and `LED_PATTERN`, their addresses, and their reset values are all
+    generated directly from `led_controller_avmm.mm.yml`.
 
 - **`rtl/led_controller_avmm_core.vhd`** — notice that this entity has no
   Avalon-MM ports at all. It only sees `clk`, `rst`, `regs_in`, `regs_out`, and

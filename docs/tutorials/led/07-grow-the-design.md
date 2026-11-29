@@ -37,18 +37,22 @@ Continue from your project at the end of Part 6.
    stacked layout so long field names fit comfortably.
 2. Select `EVENTS`, press `ArrowRight` to move into the fields table, press `o`
    to add the first field, and enter:
-   - **Name:** `HEARTBEAT_ACTIVE`
-   - **Bits:** `[0:0]` (bit `0`)
-   - **Access:** `read-only` (hardware drives it, software reads it)
-   - **Reset:** leave at default (`0`)
-   - **Description:** `Heartbeat level, toggles every 0.67 s`
+
+    - **Name:** `HEARTBEAT_ACTIVE`
+    - **Bits:** `[0:0]` (bit `0`)
+    - **Access:** `read-only` (hardware drives it, software reads it)
+    - **Reset:** leave at default (`0`)
+    - **Description:** `Heartbeat level, toggles every 0.67 s`
+
 3. Press `o` to add the second field (IPCraft assigns the next free bit,
    bit `1`), and enter:
-   - **Name:** `HEARTBEAT_TOGGLED`
-   - **Bits:** `[1]` (bit `1`)
-   - **Access:** `read-write-1-to-clear` (software clears the flag by writing
-     `1`)
-   - **Description:** `Set on every HEARTBEAT_ACTIVE change, write 1 to clear`
+
+    - **Name:** `HEARTBEAT_TOGGLED`
+    - **Bits:** `[1]` (bit `1`)
+    - **Access:** `read-write-1-to-clear` (software clears the flag by writing
+      `1`)
+    - **Description:** `Set on every HEARTBEAT_ACTIVE change, write 1 to clear`
+
 4. Click the **pulse button** (**Set monitored field**) on the
    `HEARTBEAT_TOGGLED` row and select `HEARTBEAT_ACTIVE`.
 
@@ -86,11 +90,13 @@ register in YAML looks like:
    **DE10-Nano**.
 4. In the **staging review** panel, inspect the actions for the two protected
    (`managed: false`) files (hover a row to see its action choices):
-   - **`rtl/led_controller_avmm_core.vhd`** — defaults to **Keep**. Leave it on
-     **Keep** so your LED passthrough logic stays untouched.
-   - **`docs/led_controller_avmm_registers.md`** — also protected by default
-     (**Keep**). Switch it to **Overwrite** so the Markdown register table is
-     updated with `EVENTS`.
+
+    - **`rtl/led_controller_avmm_core.vhd`** — defaults to **Keep**. Leave it on
+      **Keep** so your LED passthrough logic stays untouched.
+    - **`docs/led_controller_avmm_registers.md`** — also protected by default
+      (**Keep**). Switch it to **Overwrite** so the Markdown register table is
+      updated with `EVENTS`.
+
 5. Click **Confirm & Apply**.
 6. Open `docs/led_controller_avmm_registers.md` and confirm that `EVENTS`
    (`0x08`) now appears alongside `VERSION` and `LED_PATTERN`.
@@ -114,34 +120,34 @@ line is still right where you left it. Now wire up `HEARTBEAT_ACTIVE`:
 1. Under `-- Internal Signals`, replace `-- Add your internal signals here`
    with the counter constant and signal:
 
-   ```vhdl
-   -- Heartbeat: the top bit of a 26-bit counter at 50 MHz toggles every 0.67 s.
-   -- The register file sets EVENTS.HEARTBEAT_TOGGLED on every change.
-   constant C_HEARTBEAT_DIV_BITS : natural := 26;
-   signal heartbeat_counter : unsigned(C_HEARTBEAT_DIV_BITS-1 downto 0) := (others => '0');
-   ```
+    ```vhdl
+    -- Heartbeat: the top bit of a 26-bit counter at 50 MHz toggles every 0.67 s.
+    -- The register file sets EVENTS.HEARTBEAT_TOGGLED on every change.
+    constant C_HEARTBEAT_DIV_BITS : natural := 26;
+    signal heartbeat_counter : unsigned(C_HEARTBEAT_DIV_BITS-1 downto 0) := (others => '0');
+    ```
 
-   At 50 MHz, bit 25 flips every $2^{25} / 50\text{ MHz} \approx 0.671\text{ s}$.
+    At 50 MHz, bit 25 flips every `2^25 / 50 MHz ≈ 0.671 s`.
 
 2. In `p_main`, clear the counter in the `if rst = '1' then` branch and replace
    the example comments + `null;` in the `else` branch with the counter
    increment and register-out assignment:
 
-   ```vhdl
-   p_main : process(clk)
-   begin
-     if rising_edge(clk) then
-       if rst = '1' then
-         -- Reset logic
-         regs_out <= C_REGS_HW2SW_RESET;
-         heartbeat_counter <= (others => '0');
-       else
-         heartbeat_counter <= heartbeat_counter + 1;
-         regs_out.events_val.heartbeat_active <= heartbeat_counter(heartbeat_counter'high);
-       end if;
-     end if;
-   end process;
-   ```
+    ```vhdl
+    p_main : process(clk)
+    begin
+      if rising_edge(clk) then
+        if rst = '1' then
+          -- Reset logic
+          regs_out <= C_REGS_HW2SW_RESET;
+          heartbeat_counter <= (others => '0');
+        else
+          heartbeat_counter <= heartbeat_counter + 1;
+          regs_out.events_val.heartbeat_active <= heartbeat_counter(heartbeat_counter'high);
+        end if;
+      end if;
+    end process;
+    ```
 
 3. Press `Ctrl+S` (`Cmd+S` on macOS) to save `rtl/led_controller_avmm_core.vhd`.
 

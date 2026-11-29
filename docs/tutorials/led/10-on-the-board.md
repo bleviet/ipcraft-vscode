@@ -55,7 +55,7 @@ processor and System Console can access `led_ctrl` safely.
 
 ## 2. Build and program the debug bitstream
 
-Open an integrated terminal (`Ctrl+\``), change into `altera/quartus/`, and
+Open an integrated terminal (``Ctrl+` ``), change into `altera/quartus/`, and
 build the debug system:
 
 ```bash
@@ -152,7 +152,11 @@ toggles every ~0.67 s, while bit 1 (`HEARTBEAT_TOGGLED`) stays latched at `1`
 (so values alternate between `0x2` and `0x3`).
 
 Now write `0x2` to `EVENTS` to clear the W1C `HEARTBEAT_TOGGLED` bit, then read
-`EVENTS` again a moment later:
+`EVENTS` again a moment later. Because calling `debug_console.py` directly
+bypasses the `Makefile`'s environment wrapper, make sure `system-console`
+(`<quartus>/sopc_builder/bin`) is on `PATH` first (for example,
+`export PATH="$QUARTUS_ROOTDIR/sopc_builder/bin:$PATH"` if you only had
+`quartus_sh` on `PATH` or `QUARTUS_ROOTDIR` set):
 
 ```bash
 python3 ../debug/debug_console.py --timeout 60 write EVENTS 0x2
@@ -201,39 +205,40 @@ For more on decoding captured hardware values, see
 2. In the right pane, start the JTAG UART console first so you capture the
    earliest log lines:
 
-   ```bash
-   make terminal
-   ```
+    ```bash
+    make terminal
+    ```
 
-   Wait for `juart-terminal: connected to hardware target using JTAG UART`.
+    Wait for `juart-terminal: connected to hardware target using JTAG UART`.
+
 3. In the left pane, download and start the Nios V ELF (pass
    `DOWNLOAD_FLAGS="-o -g"` when using OpenOCD + `riscv32-unknown-elf-gdb`
    instead of Ashling RiscFree):
 
-   ```bash
-   make download-elf DOWNLOAD_FLAGS="-o -g"
-   ```
+    ```bash
+    make download-elf DOWNLOAD_FLAGS="-o -g"
+    ```
 
-In the JTAG UART pane, `led_demo.c` prints:
+    In the JTAG UART pane, `led_demo.c` prints:
 
-```text
-led_demo VERSION 0x100
-led_demo LED_PATTERN 0xa5
-led_demo running light, EVENTS 0x2
-```
+    ```text
+    led_demo VERSION 0x100
+    led_demo LED_PATTERN 0xa5
+    led_demo running light, EVENTS 0x2
+    ```
 
-On the DE10-Nano, the LEDs hold `0xA5` for one second and then sweep a single
-lit LED back and forth across `LED[0]`–`LED[7]`.
+    On the DE10-Nano, the LEDs hold `0xA5` for one second and then sweep a single
+    lit LED back and forth across `LED[0]`–`LED[7]`.
 
 4. While the Nios V program is running, read all registers from the left pane:
 
-   ```bash
-   make debug-read-all
-   ```
+    ```bash
+    make debug-read-all
+    ```
 
-   `LED_PATTERN` now shows whichever single LED bit is lit at that instant (for
-   example, `0x40`, binary `01000000`), while `VERSION` remains `0x00000100`
-   and `EVENTS` continues tracking the hardware heartbeat.
+    `LED_PATTERN` now shows whichever single LED bit is lit at that instant (for
+    example, `0x40`, binary `01000000`), while `VERSION` remains `0x00000100`
+    and `EVENTS` continues tracking the hardware heartbeat.
 
 > **Returning to the non-debug build:** `make debug-build` overwrites
 > `altera/qsys/led_avmm_system.qsys`. Run `make clean` before running `make`

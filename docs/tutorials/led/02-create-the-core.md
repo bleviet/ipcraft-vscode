@@ -29,16 +29,18 @@ The visual **IP Core editor** opens with a blank core block on the canvas.
    inspector panel.
 2. Set the VLNV fields (the **Name** `led_controller_avmm` is already filled in
    from the file name, and **Version** defaults to `1.0.0`):
-   - **Vendor:** `ipcraft-examples`
-   - **Library:** `peripherals`
+
+    - **Vendor:** `ipcraft-examples`
+    - **Library:** `peripherals`
+
 3. In **Description**, enter:
 
-   ```text
-   Avalon-MM peripheral for the DE10-Nano LED demo. Drives 8 board LEDs from a software-writable pattern register.
-   ```
+    ```text
+    Avalon-MM peripheral for the DE10-Nano LED demo. Drives 8 board LEDs from a software-writable pattern register.
+    ```
 
-   Click back on the block canvas so the text area commits the description. This
-   description is carried into the generated HDL headers and documentation.
+    Click back on the block canvas so the text area commits the description. This
+    description is carried into the generated HDL headers and documentation.
 
 ## 3. Add the 50 MHz clock and active-high reset
 
@@ -46,9 +48,11 @@ The visual **IP Core editor** opens with a blank core block on the canvas.
 2. In the inspector, set **Frequency** to `50MHz` and press `Enter`.
 3. Drag **Reset** from the **Library** palette onto the IP block.
 4. In the inspector for the reset:
-   - Change **Physical Name** to `reset`.
-   - Change **Polarity** from `activeLow` to `activeHigh`.
-   - Set **Associated Clock** to `clk`.
+
+    - Change **Physical Name** to `reset`.
+    - Change **Polarity** from `activeLow` to `activeHigh`.
+    - Set **Associated Clock** to `clk`.
+
 5. Click the `clk` port on the canvas, and set its **Associated Reset** to
    `reset`.
 
@@ -60,8 +64,9 @@ Platform Designer bind the bus and user logic cleanly to the same reset domain.
 1. Drag **Port** from the **Library** palette onto the **right half** of the IP
    block. Dropping on the right half sets the direction to `out` automatically.
 2. In the inspector:
-   - Set **Name** to `led`.
-   - Set **Width (bits)** to `8`.
+
+    - Set **Name** to `led`.
+    - Set **Width (bits)** to `8`.
 
 ## 5. Add the Avalon-MM slave bus (`S_AVMM`)
 
@@ -69,16 +74,20 @@ Platform Designer bind the bus and user logic cleanly to the same reset domain.
    IP block. Dropping on the left half sets the mode to `slave` and associates
    the bus with `clk` and `reset`.
 2. In the inspector:
-   - Set **Name** to `S_AVMM`.
-   - Set **Physical Prefix** to `avs_`.
+
+    - Set **Name** to `S_AVMM`.
+    - Set **Physical Prefix** to `avs_`.
+
 3. Click the expand toggle on the `S_AVMM` bus bundle on the canvas to show its
    optional signals, then double-click each of these six signals to enable them:
-   - `read`
-   - `write`
-   - `writedata`
-   - `readdata`
-   - `address`
-   - `byteenable`
+
+    - `read`
+    - `write`
+    - `writedata`
+    - `readdata`
+    - `address`
+    - `byteenable`
+
 4. In the inspector's signal widths section, set the width of `address` to `2`
    (2 word-address bits cover four 32-bit registers — enough for `VERSION`,
    `LED_PATTERN`, and the `EVENTS` register added in Part 7).

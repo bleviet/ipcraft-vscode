@@ -41,17 +41,20 @@ and one register.
    input, type `IP version`, and press `Enter`.
 3. Edit the first bit field in the fields table (press `e` to edit, `Tab` to
    move between columns):
-   - **Name:** `MINOR`
-   - **Bits:** `[7:0]` (high bit `7`, low bit `0`)
-   - **Access:** `read-only`
-   - **Reset:** `0`
-   - **Description:** clear the placeholder text
+
+    - **Name:** `MINOR`
+    - **Bits:** `[7:0]` (high bit `7`, low bit `0`)
+    - **Access:** `read-only`
+    - **Reset:** `0`
+    - **Description:** clear the placeholder text
+
 4. With the `MINOR` row selected, press `o` to insert a new field below it and
    enter:
-   - **Name:** `MAJOR`
-   - **Bits:** `[15:8]` (high bit `15`, low bit `8`)
-   - **Access:** `read-only`
-   - **Reset:** `1`
+
+    - **Name:** `MAJOR`
+    - **Bits:** `[15:8]` (high bit `15`, low bit `8`)
+    - **Access:** `read-only`
+    - **Reset:** `1`
 
 Together, `MAJOR=1` and `MINOR=0` give `VERSION` a reset value of `0x00000100`.
 
@@ -64,11 +67,12 @@ Together, `MAJOR=1` and `MINOR=0` give `VERSION` a reset value of `0x00000100`.
    `LED output pattern`, and press `Enter`.
 4. Move focus into the fields table (press `ArrowRight`) and press `o` to add a
    field:
-   - **Name:** `PATTERN`
-   - **Bits:** `[7:0]` (high bit `7`, low bit `0`)
-   - **Access:** `read-write` (the default for new fields)
-   - **Reset:** `0`
-   - **Description:** `Bit N drives LED[N]`
+
+    - **Name:** `PATTERN`
+    - **Bits:** `[7:0]` (high bit `7`, low bit `0`)
+    - **Access:** `read-write` (the default for new fields)
+    - **Reset:** `0`
+    - **Description:** `Bit N drives LED[N]`
 
 ## 5. Check the layout in the bit-field visualizer
 

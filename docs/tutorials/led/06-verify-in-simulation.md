@@ -41,7 +41,7 @@ Expand `tb/` in the Explorer:
 
 ## 2. Run the simulation with `make`
 
-Open an integrated terminal (`Ctrl+\``) in the project root and run:
+Open an integrated terminal (``Ctrl+` ``) in the project root and run:
 
 ```bash
 make -C tb
