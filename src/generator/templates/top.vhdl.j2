@@ -157,11 +157,11 @@ begin
 {% endfor %}
     )
 {% endif %}
+{% set has_regs_ports = sw_registers | length > 0 or has_regs_in %}
     port map (
       clk => {{ clock_port }},
-      rst => {% if reset_active_high %}{{ reset_port }}{% else %}not {{ reset_port }}{% endif %},
+      rst => {% if reset_active_high %}{{ reset_port }}{% else %}not {{ reset_port }}{% endif %}{{ "," if bus_ports | length > 0 or has_regs_ports or pass_user_via_bus else "" }}
 
-{% set has_regs_ports = sw_registers | length > 0 or has_regs_in %}
 {% if bus_ports %}
 {% for port in bus_ports %}
       {{ "%-14s"|format(port.name) }} => {{ port.internal_name if port.needs_swap or port.needs_polarity_inversion else port.name }}{{ "," if not loop.last or has_regs_ports or pass_user_via_bus else "" }}
@@ -195,7 +195,7 @@ begin
 {% endif %}
     port map (
       clk => {{ clock_port }},
-      rst => {% if reset_active_high %}{{ reset_port }}{% else %}not {{ reset_port }}{% endif %},
+      rst => {% if reset_active_high %}{{ reset_port }}{% else %}not {{ reset_port }}{% endif %}{{ "," if sw_registers | length > 0 or has_regs_in or core_bus_ports | length > 0 or user_ports | length > 0 or interrupt_ports | length > 0 else "" }}
 {% if sw_registers | length > 0 %}
       regs_in  => regs_sw2hw{{ "," if has_regs_in or core_bus_ports | length > 0 or user_ports | length > 0 or interrupt_ports | length > 0 else "" }}
 {% endif %}

@@ -1,7 +1,13 @@
 import * as vscode from 'vscode';
 import { startRegisterSetVersioning } from '../../../commands/StartRegisterSetVersioningCommand';
+import { migrateSpecText } from '../../../services/migrateSpecText';
+import type { ResourceRoots } from '../../../services/ResourceRoots';
 import { readVersionContext } from '../../../services/versioning/watchVersionContext';
 import { buildMapReleases } from '../../../services/versioning/releaseFiles';
+
+jest.mock('../../../services/migrateSpecText', () => ({
+  migrateSpecText: jest.fn(),
+}));
 
 jest.mock('../../../utils/Logger', () => ({
   Logger: jest.fn().mockImplementation(() => ({
@@ -24,8 +30,12 @@ jest.mock('../../../utils/ErrorHandler', () => ({
 const IP = '/proj/core.ip.yml';
 const MM = '/proj/regs.mm.yml';
 
-const core = (memoryMaps = 'memoryMaps:\n  import: regs.mm.yml\n', version = '1.4.1'): string =>
-  `vlnv:\n  vendor: acme\n  library: lib\n  name: core\n  version: ${version}\n  versionScheme: major.minor.patch\n${memoryMaps}`;
+const core = (
+  memoryMaps = 'memoryMaps:\n  import: regs.mm.yml\n',
+  version = '1.4.1',
+  apiVersion: string | null = '1.3'
+): string =>
+  `${apiVersion !== null ? `apiVersion: '${apiVersion}'\n` : ''}vlnv:\n  vendor: acme\n  library: lib\n  name: core\n  version: ${version}\n  versionScheme: major.minor.patch\n${memoryMaps}`;
 
 const MAP = `# map\nname: CSR_MAP\naddressBlocks:\n  - name: REGS\n    offset: 0x0\n    registers:\n      - name: R\n        offset: 0\n`;
 const RECORDED = `${MAP}versionHistory:\n  registerSets:\n    rs1-aaaaaaaaaaaaaaaa:\n      addressBlocks: []\n  versions:\n    - version: 1.0.0\n      registerSet: rs1-aaaaaaaaaaaaaaaa\n`;
@@ -244,5 +254,74 @@ describe('startRegisterSetVersioning', () => {
   it('reports when no spec file is active', async () => {
     await startRegisterSetVersioning();
     expect(error()).toHaveBeenCalledWith('No active .ip.yml or .mm.yml file. Please open one.');
+  });
+
+  describe('pre-1.3 owning .ip.yml migration (#342)', () => {
+    const fakeRoots = {} as ResourceRoots;
+
+    it('migrates a pre-1.3 .ip.yml to 1.3 before writing versionHistory when resourceRoots is provided', async () => {
+      const pre13 = core(undefined, '1.4.1', '1.2');
+      const upgraded = core(undefined, '1.4.1', '1.3');
+      const store = install({ [IP]: pre13, [MM]: MAP });
+      (migrateSpecText as jest.Mock).mockResolvedValue({
+        kind: 'ipCore',
+        result: {
+          text: upgraded,
+          changed: true,
+          fromVersion: '1.2',
+          toVersion: '1.3',
+          mutationCount: 1,
+        },
+      });
+
+      await startRegisterSetVersioning(uriFor(IP), fakeRoots);
+
+      expect(migrateSpecText).toHaveBeenCalledWith(IP, pre13, fakeRoots);
+      expect(store.applied).toEqual([IP, MM]);
+      expect(store.save).toHaveBeenCalledTimes(2);
+      expect(store.texts[IP]).toBe(upgraded);
+      expect(versionsOf(store.texts[MM])).toEqual(['1.4.1']);
+      expect(info()).toHaveBeenCalledWith(
+        expect.stringContaining("Upgraded core.ip.yml to apiVersion '1.3'")
+      );
+    });
+
+    it('leaves an already-dirty pre-1.3 .ip.yml unsaved when migrating', async () => {
+      const pre13 = core(undefined, '1.4.1', null);
+      const upgraded = core(undefined, '1.4.1', '1.3');
+      const store = install({ [IP]: pre13, [MM]: MAP }, [IP]);
+      (migrateSpecText as jest.Mock).mockResolvedValue({
+        kind: 'ipCore',
+        result: {
+          text: upgraded,
+          changed: true,
+          fromVersion: '1.0',
+          toVersion: '1.3',
+          mutationCount: 1,
+        },
+      });
+
+      await startRegisterSetVersioning(uriFor(IP), fakeRoots);
+
+      expect(store.applied).toEqual([IP, MM]);
+      expect(store.save).toHaveBeenCalledTimes(1);
+      expect(info()).toHaveBeenCalledWith(
+        expect.stringContaining('Left unsaved (unsaved changes): core.ip.yml')
+      );
+    });
+
+    it('refuses a pre-1.3 .ip.yml without writing versionHistory when resourceRoots is absent', async () => {
+      const store = install({ [IP]: core(undefined, '1.4.1', '1.2'), [MM]: MAP });
+
+      await startRegisterSetVersioning(uriFor(IP));
+
+      expect(error()).toHaveBeenCalledWith(
+        expect.stringContaining(
+          "core.ip.yml declares apiVersion '1.2', but versionHistory requires apiVersion '1.3'"
+        )
+      );
+      expect(store.applied).toEqual([]);
+      expect(store.save).not.toHaveBeenCalled();
+    });
   });
 });

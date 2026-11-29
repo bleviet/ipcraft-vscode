@@ -940,7 +940,7 @@ function renderRegister(reg: FlatRegister, regWidth: number): string[] {
   // register's own reset value OR'd with each field reset shifted to its bit
   // offset. <spirit:reset> sits after <spirit:access> and before the fields.
   const resetValue = composeRegisterReset(reg);
-  if (resetValue !== 0) {
+  if (resetValue !== BigInt(0)) {
     lines.push('          <spirit:reset>');
     lines.push(
       `            <spirit:value spirit:format="long">0x${resetValue.toString(16).toUpperCase()}</spirit:value>`
@@ -958,14 +958,19 @@ function renderRegister(reg: FlatRegister, regWidth: number): string[] {
  * Combine a register's reset value with its fields' reset values into a single
  * reset word. Field resets are shifted to their bit offsets and OR'd in, on top
  * of any register-level reset; OR (not add) keeps it idempotent when the
- * register-level value already encodes the field bits. Computed as an unsigned
- * 32-bit word, which covers the standard register widths.
+ * register-level value already encodes the field bits. Computed with BigInt so
+ * 64-bit+ registers never suffer 32-bit shift wraparound or float rounding.
  */
-function composeRegisterReset(reg: FlatRegister): number {
-  let reset = reg.resetValue > 0 ? reg.resetValue >>> 0 : 0;
+function composeRegisterReset(reg: FlatRegister): bigint {
+  const width = reg.size > 0 ? reg.size : 32;
+  const widthMask = (BigInt(1) << BigInt(width)) - BigInt(1);
+  let reset = reg.resetValue > 0 ? BigInt(Math.trunc(reg.resetValue)) & widthMask : BigInt(0);
   for (const field of reg.fields) {
     if (field.resetValue) {
-      reset = (reset | (field.resetValue << field.offset)) >>> 0;
+      const fieldMask =
+        field.width > 0 ? (BigInt(1) << BigInt(field.width)) - BigInt(1) : widthMask;
+      const fieldBits = BigInt(Math.trunc(field.resetValue)) & fieldMask;
+      reset = (reset | (fieldBits << BigInt(field.offset))) & widthMask;
     }
   }
   return reset;

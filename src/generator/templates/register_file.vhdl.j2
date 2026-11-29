@@ -347,17 +347,17 @@ begin
             rd_data_int <= regs.{{ reg.name | lower }};
 {% endif %}
 {% elif reg.read_source == 'constant' %}
-{% set const_words = [] %}
+{% set const_entries = [] %}
 {% if reg.fields | length %}
 {% for field in reg.fields %}
-{% set _ = const_words.push(field.reset_value * 2 ** field.offset) %}
+{% set _ = const_entries.push([field.reset_value, field.offset]) %}
 {% endfor %}
 {% else %}
-{% set _ = const_words.push(reg.reset_value) %}
+{% set _ = const_entries.push([reg.reset_value, 0]) %}
 {% endif %}
           -- constant: resolved $version, not stored and not a hardware input
           when C_REG_{{ reg.name | upper }}_ADDR =>
-            rd_data_int <= "{{ const_words | sum | bin(data_width) }}";
+            rd_data_int <= "{{ const_entries | pack_bits | bin(data_width) }}";
 {% endif %}
 {% endif %}
 {% endfor %}

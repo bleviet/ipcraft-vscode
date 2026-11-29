@@ -1,5 +1,8 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
+import * as yaml from 'js-yaml';
+import { migrateSpecText } from '../services/migrateSpecText';
+import type { ResourceRoots } from '../services/ResourceRoots';
 import { applyDocumentPathEdits, saveDocument } from '../services/versioning/documentEdits';
 import { loadMapFiles } from '../services/versioning/RegisterSetReleaseService';
 import { readVersionContext } from '../services/versioning/watchVersionContext';
@@ -11,6 +14,11 @@ import {
   readCoreReleaseInfo,
   type MapRelease,
 } from '../services/versioning/releaseFiles';
+import {
+  IP_CORE_FORMAT_VERSIONS,
+  readIpCoreFormatVersion,
+  type IpCoreFormatVersion,
+} from '../shared/ipCoreFormat';
 import { planRelease } from '../shared/versioning/planRelease';
 import type { VersionScheme } from '../shared/versioning/versionScheme';
 import { findActiveSpecFile } from '../utils/activeIpCoreFile';
@@ -20,10 +28,57 @@ import { Logger } from '../utils/Logger';
 
 const logger = new Logger('StartRegisterSetVersioning');
 
+/** First `.ip.yml` format with `versionHistory`. */
+const VERSIONING_FORMAT: IpCoreFormatVersion = '1.3';
+
 interface Target {
+  coreDocument: vscode.TextDocument;
   version: string;
   scheme: VersionScheme;
   files: Array<{ document: vscode.TextDocument; releases: MapRelease[] }>;
+}
+
+type FormatCheck =
+  | { kind: 'ok' }
+  | { kind: 'upgrade-needed'; fromVersion: IpCoreFormatVersion }
+  | { kind: 'error'; message: string };
+
+function checkCoreApiVersion(text: string): FormatCheck {
+  const raw = yaml.load(text);
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { kind: 'error', message: 'The owning .ip.yml is not a valid YAML mapping.' };
+  }
+  const read = readIpCoreFormatVersion(raw as Record<string, unknown>);
+  if (!read.ok) {
+    return { kind: 'error', message: read.message };
+  }
+  if (
+    IP_CORE_FORMAT_VERSIONS.indexOf(read.version) <
+    IP_CORE_FORMAT_VERSIONS.indexOf(VERSIONING_FORMAT)
+  ) {
+    return { kind: 'upgrade-needed', fromVersion: read.version };
+  }
+  return { kind: 'ok' };
+}
+
+async function replaceDocumentText(
+  document: vscode.TextDocument,
+  newText: string
+): Promise<boolean> {
+  if (newText === document.getText()) {
+    return false;
+  }
+  const lastLine = document.lineAt(Math.max(0, document.lineCount - 1));
+  const edit = new vscode.WorkspaceEdit();
+  edit.replace(
+    document.uri,
+    new vscode.Range(0, 0, lastLine.lineNumber, lastLine.text.length),
+    newText
+  );
+  if (!(await vscode.workspace.applyEdit(edit))) {
+    throw new Error(`The editor rejected the edit of ${document.uri.fsPath}.`);
+  }
+  return true;
 }
 
 /** The IP core at workspace-relative `ipCorePath` (as the version context reports it). */
@@ -42,6 +97,7 @@ async function resolveTarget(uri: vscode.Uri): Promise<Target | string> {
       return 'Register-set versioning needs an imported .mm.yml; this IP core has none.';
     }
     return {
+      coreDocument: document,
       version: info.version,
       scheme: info.scheme,
       files: await loadMapFiles(info.imports),
@@ -61,11 +117,12 @@ async function resolveTarget(uri: vscode.Uri): Promise<Target | string> {
     coreDocument &&
     readCoreReleaseInfo(coreDocument.getText(), path.dirname(coreDocument.uri.fsPath));
   const imported = info?.imports.find((entry) => entry.absPath === path.resolve(uri.fsPath));
-  if (!info || !imported) {
+  if (!coreDocument || !info || !imported) {
     return `Could not read how ${context.ipCorePath ?? 'the owning IP core'} imports ${path.basename(uri.fsPath)}.`;
   }
   const document = await vscode.workspace.openTextDocument(uri);
   return {
+    coreDocument,
     version: info.version,
     scheme: info.scheme,
     files: [{ document, releases: buildMapReleases(document.getText(), imported.entryOverrides) }],
@@ -75,10 +132,15 @@ async function resolveTarget(uri: vscode.Uri): Promise<Target | string> {
 /**
  * `IPCraft: Start Register-Set Versioning`: records the IP core's version and the current
  * register layout as the initial `versionHistory` of every memory map that has none. Maps that
- * already have a history are left alone. One edit per file; a file that already had unsaved
- * changes is edited but not saved.
+ * already have a history are left alone. If the owning `.ip.yml` declares an `apiVersion` older
+ * than `1.3`, it is migrated to `1.3` first so generation does not immediately fail with
+ * `versionRef.formatVersion`. One edit per file; a file that already had unsaved changes is edited
+ * but not saved.
  */
-export async function startRegisterSetVersioning(uri?: vscode.Uri): Promise<void> {
+export async function startRegisterSetVersioning(
+  uri?: vscode.Uri,
+  resourceRoots?: ResourceRoots
+): Promise<void> {
   const target = uri ?? findActiveSpecFile();
   if (!target) {
     void vscode.window.showErrorMessage('No active .ip.yml or .mm.yml file. Please open one.');
@@ -90,7 +152,7 @@ export async function startRegisterSetVersioning(uri?: vscode.Uri): Promise<void
       void vscode.window.showErrorMessage(resolved);
       return;
     }
-    const { version, scheme, files } = resolved;
+    const { coreDocument, version, scheme, files } = resolved;
     if (version === '') {
       void vscode.window.showErrorMessage('The IP core has no vlnv.version to record.');
       return;
@@ -105,16 +167,59 @@ export async function startRegisterSetVersioning(uri?: vscode.Uri): Promise<void
       return;
     }
 
-    const recorded: string[] = [];
-    const unsaved: string[] = [];
-    for (const { document, releases } of files) {
-      // Activate only the maps without a history; the planner leaves the others alone.
+    // Plan every file's edits first so a format check or migration never runs when versioning is
+    // already active on all maps.
+    const planned = files.map(({ document, releases }) => {
       const inputs = releases.map(({ input }) => ({
         ...input,
         versioned: input.history === undefined,
       }));
       const plans = planRelease(inputs, version, scheme);
       const edits = historyEdits(releases, plans);
+      return { document, plans, edits };
+    });
+
+    if (planned.every((entry) => entry.edits.length === 0)) {
+      void vscode.window.showInformationMessage('Register-set versioning is already active.');
+      return;
+    }
+
+    const formatCheck = checkCoreApiVersion(coreDocument.getText());
+    if (formatCheck.kind === 'error') {
+      void vscode.window.showErrorMessage(formatCheck.message);
+      return;
+    }
+
+    const unsaved: string[] = [];
+    let upgradedCoreNote = '';
+    if (formatCheck.kind === 'upgrade-needed') {
+      const coreName = path.basename(coreDocument.uri.fsPath);
+      if (!resourceRoots) {
+        void vscode.window.showErrorMessage(
+          `${coreName} declares apiVersion '${formatCheck.fromVersion}', but versionHistory requires apiVersion '${VERSIONING_FORMAT}'. Run "Migrate .ip.yml / .mm.yml to Latest Format" first.`
+        );
+        return;
+      }
+      const { result } = await migrateSpecText(
+        coreDocument.uri.fsPath,
+        coreDocument.getText(),
+        resourceRoots
+      );
+      if (result.changed) {
+        const coreWasDirty = coreDocument.isDirty;
+        if (await replaceDocumentText(coreDocument, result.text)) {
+          if (coreWasDirty) {
+            unsaved.push(coreName);
+          } else {
+            await saveDocument(coreDocument);
+          }
+          upgradedCoreNote = ` Upgraded ${coreName} to apiVersion '${VERSIONING_FORMAT}'.`;
+        }
+      }
+    }
+
+    const recorded: string[] = [];
+    for (const { document, plans, edits } of planned) {
       if (edits.length === 0) {
         continue;
       }
@@ -133,11 +238,11 @@ export async function startRegisterSetVersioning(uri?: vscode.Uri): Promise<void
       void vscode.window.showInformationMessage('Register-set versioning is already active.');
       return;
     }
-    logger.info(`Started register-set versioning: ${recorded.join('; ')}`);
+    logger.info(`Started register-set versioning:${upgradedCoreNote} ${recorded.join('; ')}`);
     const note =
       unsaved.length > 0 ? ` Left unsaved (unsaved changes): ${unsaved.join(', ')}.` : '';
     void vscode.window.showInformationMessage(
-      `Started register-set versioning. ${recorded.join('; ')}.${note}`
+      `Started register-set versioning.${upgradedCoreNote} ${recorded.join('; ')}.${note}`
     );
   } catch (error) {
     await handleErrorWithUserNotification(

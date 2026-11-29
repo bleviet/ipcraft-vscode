@@ -173,7 +173,7 @@ export function registerGeneratorCommands(
     context,
     'fpga-ip-core.startRegisterSetVersioning',
     async (uri?: vscode.Uri) => {
-      await startRegisterSetVersioning(uri);
+      await startRegisterSetVersioning(uri, resourceRoots);
     },
     { requiresWorkspaceTrust: true }
   );

@@ -132,6 +132,8 @@ interface Design {
   bus?: 'axil' | 'avmm';
   /** `apiVersion` of the `.ip.yml`; defaults to '1.3', the first format with `$version`. */
   apiVersion?: string;
+  /** Bus data width in bits (32 by default). */
+  dataWidth?: 32 | 64;
 }
 
 const AVMM_INTERFACE = [
@@ -145,7 +147,7 @@ const AVMM_INTERFACE = [
   '  useOptionalPorts: [address, read, readdata, write, writedata, waitrequest, readdatavalid]',
 ];
 
-const AXIL_INTERFACE = [
+const axilInterface = (dataWidth: 32 | 64 = 32): string[] => [
   '- name: S_AXI_LITE',
   '  type: ipcraft:busif:axi4_lite:1.0',
   '  mode: slave',
@@ -153,7 +155,7 @@ const AXIL_INTERFACE = [
   '  associatedClock: clk',
   '  associatedReset: reset_n',
   '  memoryMapRef: CSR_MAP',
-  '  portWidthOverrides: { AWADDR: 8, ARADDR: 8, WDATA: 32, RDATA: 32, WSTRB: 4 }',
+  `  portWidthOverrides: { AWADDR: 8, ARADDR: 8, WDATA: ${dataWidth}, RDATA: ${dataWidth}, WSTRB: ${dataWidth / 8} }`,
 ];
 
 function ipYaml(design: Design): string {
@@ -186,7 +188,7 @@ function ipYaml(design: Design): string {
         ]
       : []),
     'busInterfaces:',
-    ...(design.bus === 'avmm' ? AVMM_INTERFACE : AXIL_INTERFACE),
+    ...(design.bus === 'avmm' ? AVMM_INTERFACE : axilInterface(design.dataWidth ?? 32)),
     'memoryMaps:',
     '  import: ver_core.mm.yml',
   ].join('\n');
@@ -198,6 +200,7 @@ function mmYaml(design: Design): string {
     '  addressBlocks:',
     '  - name: REGS',
     '    baseAddress: 0',
+    ...(design.dataWidth ? [`    defaultRegWidth: ${design.dataWidth}`] : []),
     '    usage: register',
     '    registers:',
     design.registers,
@@ -938,5 +941,97 @@ describe('$version references in generation', () => {
       const none = await generate({ registers: PLAIN_REGISTER, version: 'rev A', scheme: null });
       expect(none.warnings ?? []).toEqual([]);
     });
+
+    it('quotes and escapes free-text versions with spaces or Tcl metacharacters in Quartus _hw.tcl (#341)', async () => {
+      const numeric = await generate({ registers: PLAIN_REGISTER, targets: ['quartus'] });
+      expect(numeric.generatedContents!['altera/ver_core_hw.tcl']).toContain(
+        'set_module_property VERSION 1.4.2\n'
+      );
+
+      const spaced = await generate({
+        registers: PLAIN_REGISTER,
+        version: '1.0 beta',
+        scheme: null,
+        targets: ['quartus'],
+      });
+      expect(spaced.generatedContents!['altera/ver_core_hw.tcl']).toContain(
+        'set_module_property VERSION "1.0 beta"\n'
+      );
+
+      const meta = await generate({
+        registers: PLAIN_REGISTER,
+        version: '1.0 [rc1] $v',
+        scheme: null,
+        targets: ['quartus'],
+      });
+      expect(meta.generatedContents!['altera/ver_core_hw.tcl']).toContain(
+        'set_module_property VERSION "1.0 \\[rc1] \\$v"\n'
+      );
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Regression tests for 64-bit constants (#339) and version-only VHDL top (#340)
+  // -------------------------------------------------------------------------
+
+  describe('64-bit constant $version registers (#339)', () => {
+    const CASE_64 = `
+    - name: VERSION
+      offset: 0x00
+      size: 64
+      fields:
+      - { name: MAJOR, bits: '[63:56]', resetValue: $version.major }
+      - { name: MINOR, bits: '[55:48]', resetValue: $version.minor }
+      - { name: PATCH, bits: '[47:40]', resetValue: $version.patch }
+      - { name: CRC16, bits: '[15:0]', resetValue: $version.crc16 }
+    - name: CTRL
+      offset: 0x08
+      size: 64
+      fields:
+      - { name: EN, bits: '[0:0]', access: read-write }
+`;
+
+    it('emits exact 64-bit constant literals in VHDL, SystemVerilog, component.xml, and manifest', async () => {
+      // For 1.4.2: MAJOR=0x01 @ [63:56], MINOR=0x04 @ [55:48], PATCH=0x02 @ [47:40], CRC16=0x172A @ [15:0]
+      // Exact 64-bit value: 0x010402000000172A (exceeds Number.MAX_SAFE_INTEGER)
+      const vhdl = await generate(
+        { registers: CASE_64, dataWidth: 64, targets: ['vivado'] },
+        { hdlLanguage: 'vhdl', includeTestbench: true }
+      );
+      expect(vhdl.success).toBe(true);
+      expect(vhdl.generatedContents!['rtl/ver_core_regs.vhd']).toContain(
+        'rd_data_int <= "0000000100000100000000100000000000000000000000000001011100101010";'
+      );
+      expect(vhdl.generatedContents!['xilinx/component.xml']).toContain(
+        '<spirit:value spirit:format="long">0x10402000000172A</spirit:value>'
+      );
+      // Verification manifest serializes bigint as an exact bare JSON integer for Python
+      expect(vhdl.generatedContents!['tb/verification_manifest.json']).toContain(
+        '"resetValue": 73185692968032042'
+      );
+
+      const sv = await generate(
+        { registers: CASE_64, dataWidth: 64 },
+        { hdlLanguage: 'systemverilog' }
+      );
+      expect(sv.success).toBe(true);
+      expect(sv.generatedContents!['rtl/ver_core_regs.sv']).toContain(
+        "REG_VERSION_ADDR: rd_data_int <= 64'h10402000000172A;"
+      );
+    });
+  });
+
+  describe('version-only VHDL top-level without user ports (#340)', () => {
+    it.each<'axil' | 'avmm'>(['axil', 'avmm'])(
+      '%s: u_core port map has no trailing comma after rst when no other ports exist',
+      async (bus) => {
+        const result = await generate({ registers: CASE_E_REGISTER, bus }, { hdlLanguage: 'vhdl' });
+        expect(result.success).toBe(true);
+        const top = result.generatedContents!['rtl/ver_core.vhd'];
+        const uCore = top.slice(top.indexOf('u_core : entity work.ver_core_core'));
+        expect(uCore).toContain('rst => not reset_n\n');
+        expect(uCore).not.toContain('rst => not reset_n,');
+      }
+    );
   });
 });
