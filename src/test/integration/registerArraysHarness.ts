@@ -17,13 +17,15 @@ const GENERATOR_TEMPLATES = path.join(REPO_ROOT, 'src/generator/templates');
 
 export type HdlLanguage = 'vhdl' | 'systemverilog';
 
-/** Generates `ipYaml` as `name` in `language` and `style` under `outputBase`; returns its folder. */
+/** Generates `ipYaml` as `name` in `language` and `style` under `outputBase`; returns its folder.
+ * With `includeTestbench` the folder also holds the generated cocotb testbench in `tb/`. */
 export async function generateRegs(
   outputBase: string,
   style: RegisterArrayStyle,
   ipYaml: string,
   name: string,
-  language: HdlLanguage
+  language: HdlLanguage,
+  includeTestbench = false
 ): Promise<string> {
   const outputDir = path.join(outputBase, name, language, style);
   fs.rmSync(outputDir, { recursive: true, force: true });
@@ -41,7 +43,7 @@ export async function generateRegs(
   const result = await scaffolder.generateAll(ipYaml, outputDir, {
     targets: [],
     includeRegs: true,
-    includeTestbench: false,
+    includeTestbench,
     includeVivadoProject: false,
     includeQuartusProject: false,
     hdlLanguage: language,

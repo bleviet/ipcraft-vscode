@@ -1,3 +1,9 @@
+{% set banked_arrays = [] %}
+{% for arr in register_arrays %}
+{% if arr.selector %}
+{% set _ = banked_arrays.push(arr) %}
+{% endif %}
+{% endfor %}
 {% set reset_assert = 1 if reset_active_high else 0 %}
 {% set reset_deassert = 0 if reset_active_high else 1 %}
 {#- A word-addressed Avalon-MM address port reaches only 2^(port width + address_shift) bytes; the
@@ -16,7 +22,11 @@ import random
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
+{% if banked_arrays | length %}
+from register_model import BankedArrays, RegisterModel, load_manifest
+{% else %}
 from register_model import RegisterModel, load_manifest
+{% endif %}
 {% if bus_type in ['axil', 'axi4'] %}
 {% if bus_type == 'axil' %}
 from cocotbext.axi import AxiLiteMaster, AxiLiteBus
@@ -29,6 +39,9 @@ from cocotbext.axi import AxiMaster, AxiBus
 _MANIFEST_PATH = os.path.join(os.path.dirname(__file__), "verification_manifest.json")
 manifest = load_manifest(_MANIFEST_PATH)
 model = RegisterModel(manifest)
+{% if banked_arrays | length %}
+banked = BankedArrays(manifest, model)
+{% endif %}
 _LANE_COUNT = manifest["bus"]["byteEnable"]["value"]["laneCount"]
 _FULL_BYTE_ENABLE = (1 << _LANE_COUNT) - 1
 _ADDRESS_LIMIT = 1 << {{ address_limit_bits }}
@@ -155,6 +168,9 @@ async def _reset_dut(dut):
     await RisingEdge(dut.{{ clock_port }})
     await RisingEdge(dut.{{ clock_port }})
     model.reset()
+{% if banked_arrays | length %}
+    banked.reset()
+{% endif %}
 
 
 async def _check_all_readable(transport, scenario):
@@ -165,12 +181,6 @@ async def _check_all_readable(transport, scenario):
 
 def _unmapped_addresses():
     word_bytes = _LANE_COUNT
-{% set banked_arrays = [] %}
-{% for arr in register_arrays %}
-{% if arr.selector %}
-{% set _ = banked_arrays.push(arr) %}
-{% endif %}
-{% endfor %}
 {% if banked_arrays | length %}
     mapped = set(model.mapped_offsets)
 {% else %}
@@ -297,6 +307,94 @@ async def test_register_semantics(dut):
                 f"step={step}, register={reg['name']}"
             ) from error
 
+{% if banked_arrays | length %}
+
+async def _select_instance(transport, array, value):
+    """Write `value` to the selector field of `array`; the other selector fields keep their value."""
+    offset, word = banked.selector_write(array, value)
+    await transport.write(offset, word)
+    model.apply_write(offset, word)
+
+
+async def _check_window(transport, array, scenario):
+    """Read every readable window register and compare it with the selected instance."""
+    for reg in banked.readable_registers(array):
+        actual = await transport.read(reg["offset"])
+        _assert_readback(
+            actual,
+            banked.expected_read(array, reg["offset"]),
+            f"{scenario}/{array}/{reg['name']}",
+        )
+
+
+def _banked_pattern(reg, seed):
+    """A value for the writable fields of `reg` that differs per seed in each field."""
+    value = 0
+    for field in reg["fields"]:
+        if field["writable"]:
+            value |= ((seed + 1) * 0x9E3779B1 << field["bitOffset"]) & field["mask"]
+    return value & reg["writableMask"] & model.word_mask
+
+
+async def _write_window(transport, array, value_of):
+    for index, reg in enumerate(banked.writable_registers(array)):
+        value = value_of(index, reg)
+        await transport.write(reg["offset"], value)
+        banked.apply_write(array, reg["offset"], value)
+
+
+@cocotb.test()
+async def test_banked_register_arrays(dut):
+    """Select each instance of every banked array, then access its window."""
+    cocotb.start_soon(Clock(dut.{{ clock_port }}, 10, unit="ns").start())
+{% if bus_type in ['axil', 'axi4'] %}
+    transport = AxiTransport(dut)
+{% else %}
+    transport = AvalonTransport(dut)
+{% endif %}
+
+    for array, window in banked.arrays.items():
+        instances = window["banked"]["instances"]
+        selector_values = 1 << window["banked"]["selectorBitWidth"]
+
+        # Every instance shows its reset values through the window.
+        await _reset_dut(dut)
+        for instance in range(instances):
+            await _select_instance(transport, array, instance)
+            await _check_window(transport, array, f"reset/instance {instance}")
+
+        # Instance isolation: each instance gets its own values, then each is read back.
+        for instance in range(instances):
+            await _select_instance(transport, array, instance)
+            await _write_window(
+                transport, array, lambda index, reg: _banked_pattern(reg, instance + index)
+            )
+        for instance in range(instances):
+            await _select_instance(transport, array, instance)
+            await _check_window(transport, array, f"isolation/instance {instance}")
+
+        # A selector value that selects no instance reads 0 and ignores writes.
+        if selector_values > instances:
+            for value in sorted({instances, selector_values - 1}):
+                await _select_instance(transport, array, value)
+                await _check_window(transport, array, f"out-of-range {value}/read")
+                # A pattern of the isolation step can equal what a narrow field already holds, so
+                # write the complement of instance 0 (where a missing range check would land
+                # first): every writable bit differs from it, and a misrouted write shows.
+                await _write_window(
+                    transport,
+                    array,
+                    lambda index, reg: ~window["instances"][0].state[reg["offset"]]
+                    & reg["writableMask"],
+                )
+                await _check_window(transport, array, f"out-of-range {value}/write")
+            for instance in range(instances):
+                await _select_instance(transport, array, instance)
+                await _check_window(transport, array, f"after out-of-range/instance {instance}")
+
+        await _select_instance(transport, array, 0)
+
+{% endif %}
 
 {% else %}
 import cocotb

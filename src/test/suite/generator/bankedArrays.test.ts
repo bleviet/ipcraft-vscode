@@ -286,13 +286,47 @@ describe('banked arrays in the verification manifest', () => {
       array: 'CHANNEL',
       selector: 'SEL.INDEX',
       instances: 12,
+      selectorOffset: 0x1000,
+      selectorBitOffset: 0,
+      selectorBitWidth: 4,
     });
     expect(byName('SAMPLE_CNT')?.banked).toEqual({
       array: 'SAMPLE_CNT',
       selector: 'SEL.INDEX',
       instances: 4,
+      selectorOffset: 0x1000,
+      selectorBitOffset: 0,
+      selectorBitWidth: 4,
     });
     expect(byName('CHANNEL_GAIN')?.arrayDimensions).toEqual([]);
+  });
+
+  it('locates the selector field of every banked array without parsing names', () => {
+    const paged = buildVerificationManifest(
+      [
+        mapOf(
+          SEL +
+            CHANNEL +
+            `
+    - name: SAMPLE_PG
+      offset: 0x80
+      count: 2
+      stride: 4
+      selector: PG.PAGE
+      fields:
+        - name: V
+          bits: '[7:0]'
+`
+        ),
+      ],
+      { busType: 'axil', dataWidth: 32, byteEnableSupported: true }
+    );
+    expect(paged.registers.find((r) => r.name === 'SAMPLE_PG')?.banked).toMatchObject({
+      selector: 'PG.PAGE',
+      selectorOffset: 0x1004,
+      selectorBitOffset: 0,
+      selectorBitWidth: 1,
+    });
   });
 
   it('does not mark the selector register or a direct array', () => {

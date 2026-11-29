@@ -16,7 +16,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import { spawnSync } from 'child_process';
 import type { RegisterArrayStyle } from '../../generator/types';
-import { guardTier1, toolOnPath } from './tier';
+import { cocotbAvailable, guardTier1, runCocotbMake, toolOnPath } from './tier';
 import {
   generateRegs,
   parseChecks,
@@ -102,6 +102,45 @@ describe('banked register arrays: select, access and out-of-range behavior (Icar
       ]);
       expectAllPass(output);
     });
+  }
+});
+
+/**
+ * The generated cocotb testbench of the same core: `test_banked_register_arrays` selects each
+ * instance and checks reset values, instance isolation and the selector values that select
+ * nothing (SEL.INDEX is 4 bits wide for 3 instances, shared by CH and BK); PGA, 2 instances on a
+ * 1-bit selector, adds selection and isolation only, since it has no unused values. banked_channels in testbench.test.ts has 16 instances on 4 bits, so
+ * it never reaches the out-of-range checks.
+ */
+describe('banked register arrays: the generated cocotb testbench', () => {
+  const cases = [
+    { language: 'vhdl', sim: 'ghdl', tool: 'ghdl' },
+    { language: 'systemverilog', sim: 'icarus', tool: 'iverilog' },
+  ] as const;
+
+  for (const { language, sim, tool } of cases) {
+    for (const style of STYLES) {
+      it(`passes with ${sim} for ${language} in ${style} style`, async () => {
+        if (guardTier1(tool, () => toolOnPath(tool)) || guardTier1('cocotb', cocotbAvailable)) {
+          return;
+        }
+        const dir = await generateRegs(
+          OUTPUT_BASE,
+          style,
+          IP_YAML,
+          'banked_regs_cocotb',
+          language,
+          true
+        );
+        const result = runCocotbMake(path.join(dir, 'tb'), sim);
+        const output = `${result.stdout}${result.stderr}`;
+        expect({ status: result.status, error: result.error?.message }).toEqual({
+          status: 0,
+          error: undefined,
+        });
+        expect(output).toMatch(/test_banked_register_arrays\s+PASS/);
+      });
+    }
   }
 });
 

@@ -179,6 +179,9 @@ describe('banked arrays in generation', () => {
         array: 'CH',
         selector: 'SEL.INDEX',
         instances: 3,
+        selectorOffset: 4,
+        selectorBitOffset: 0,
+        selectorBitWidth: 4,
       });
       expect(manifest.registers.find((r) => r.name === 'SEL')?.banked).toBeUndefined();
       expect(files['tb/register_model.py']).toContain(
@@ -186,6 +189,19 @@ describe('banked arrays in generation', () => {
       );
       const test = Object.entries(files).find(([name]) => /^tb\/.*_test\.py$/.test(name))?.[1];
       expect(test).toContain('mapped = set(model.mapped_offsets)');
+    });
+
+    it('renders the select-then-access cocotb test and the per-instance model of a banked array', async () => {
+      const files = await generate('vhdl', 'flat');
+      const model = files['tb/register_model.py'];
+      expect(model).toContain('class BankedArrays:');
+      expect(model).toContain('RegisterModel(window)');
+      const test = Object.entries(files).find(([name]) => /^tb\/.*_test\.py$/.test(name))?.[1];
+      expect(test).toContain(
+        'from register_model import BankedArrays, RegisterModel, load_manifest'
+      );
+      expect(test).toContain('async def test_banked_register_arrays(dut):');
+      expect(test).toContain('    banked.reset()');
     });
 
     it('leaves the cocotb model unchanged for a core without a banked array', async () => {
@@ -203,6 +219,8 @@ describe('banked arrays in generation', () => {
       expect(files['tb/register_model.py']).not.toContain('mapped_offsets');
       const test = Object.entries(files).find(([name]) => /^tb\/.*_test\.py$/.test(name))?.[1];
       expect(test).toContain('mapped = {reg["offset"] for reg in model.registers}');
+      expect(files['tb/register_model.py']).not.toContain('BankedArrays');
+      expect(test).not.toContain('banked');
       expect(files['tb/verification_manifest.json']).not.toContain('"banked"');
     });
   });

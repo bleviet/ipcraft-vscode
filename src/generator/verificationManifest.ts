@@ -1,9 +1,11 @@
 import type {
+  NormalizedAddressBlock,
   NormalizedField,
   NormalizedMemoryMap,
   NormalizedRegister,
 } from '../domain/internal.types';
 import { addressInstances, isBankedArray } from '../shared/registerSelector/footprint';
+import { parseSelectorRef } from '../shared/registerSelector/selectorRef';
 
 export type VerificationProvenance = 'spec' | 'generatorPolicy' | 'busBinding';
 
@@ -48,7 +50,19 @@ export interface VerificationBanked {
   selector: string;
   /** Number of instances behind the window. */
   instances: number;
+  /** Byte offset of the register that holds the selector field. */
+  selectorOffset: number;
+  /** Lowest bit of the selector field in that register. */
+  selectorBitOffset: number;
+  /** Width of the selector field in bits. */
+  selectorBitWidth: number;
 }
+
+/** Where the selector field of a banked array sits (the selector part of `VerificationBanked`). */
+type SelectorLocation = Pick<
+  VerificationBanked,
+  'selectorOffset' | 'selectorBitOffset' | 'selectorBitWidth'
+>;
 
 export interface VerificationRegister {
   name: string;
@@ -196,6 +210,24 @@ function composeResetValue(
   }, BigInt(0));
 }
 
+/**
+ * Where `REGISTER.FIELD` sits: the selector register is a plain register of the same address
+ * block (generation validates this before the manifest is built).
+ */
+function locateSelector(block: NormalizedAddressBlock, selector: string): SelectorLocation {
+  const ref = parseSelectorRef(selector);
+  const register = block.registers.find((candidate) => candidate.name === ref?.register);
+  const field = register?.fields.find((candidate) => candidate.name === ref?.field);
+  if (!register || !field) {
+    throw new Error(`Banked array selector ${selector} does not resolve to a register field`);
+  }
+  return {
+    selectorOffset: block.baseAddress + register.offset,
+    selectorBitOffset: field.offset,
+    selectorBitWidth: field.width,
+  };
+}
+
 function projectLeafRegister(
   reg: NormalizedRegister,
   offset: number,
@@ -261,6 +293,7 @@ function expandRegister(
   dataWidth: number,
   dimensions: VerificationArrayDimension[],
   out: VerificationRegister[],
+  block: NormalizedAddressBlock,
   inheritedBanked?: VerificationBanked
 ): void {
   const currentOffset = baseOffset + reg.offset;
@@ -271,7 +304,12 @@ function expandRegister(
   const instances = addressInstances(reg);
   const indexed = count > 1 && !bankedArray;
   const banked: VerificationBanked | undefined = bankedArray
-    ? { array: `${prefix}${reg.name}`, selector: reg.selector ?? '', instances: count }
+    ? {
+        array: `${prefix}${reg.name}`,
+        selector: reg.selector ?? '',
+        instances: count,
+        ...locateSelector(block, reg.selector ?? ''),
+      }
     : inheritedBanked;
 
   if (reg.registers && reg.registers.length > 0) {
@@ -298,6 +336,7 @@ function expandRegister(
           dataWidth,
           childDimensions,
           out,
+          block,
           banked
         );
       }
@@ -349,7 +388,8 @@ export function buildVerificationManifest(
           block.defaultRegWidth,
           binding.dataWidth,
           [],
-          registers
+          registers,
+          block
         );
       }
     }

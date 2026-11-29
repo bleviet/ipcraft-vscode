@@ -256,8 +256,17 @@ address window. Generation treats it as follows:
   register write, not registered with the write selects, so with `G_REG_WRITE`
   a transfer that writes the selector takes effect for the next transfer.
 - In the generated cocotb tests the registers of a banked array are marked
-  `banked` in `verification_manifest.json`; the generic reset, access and random
-  checks skip them, and their addresses stay mapped.
+  `banked` in `verification_manifest.json`, together with where the selector
+  field sits (`selectorOffset`, `selectorBitOffset`, `selectorBitWidth`). The
+  generic reset, access and random checks skip them, and their addresses stay
+  mapped. A separate test, `test_banked_register_arrays`, checks each banked
+  array by selecting first: it reads the reset values of every instance through
+  the window, writes a different value to every instance and reads each one back
+  (an instance that ignores the selector fails), and, when the selector field can
+  hold values of `count` or more, checks that those read 0 and ignore writes.
+  The expected values come from a per-instance copy of the register model
+  (`BankedArrays` in `tb/register_model.py`), which applies writes with the same
+  `apply_write` as every other register.
 
 Generation fails, with the issues listed, when a `selector` breaks a rule (code
 `selector.*`: not an array, nested, malformed, selector register or field
