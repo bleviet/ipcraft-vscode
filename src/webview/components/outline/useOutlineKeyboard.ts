@@ -3,6 +3,7 @@ import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import type { NormalizedMemoryMap } from '../../../domain/internal.types';
 import type { OutlineSelection } from './types';
 import { parseOutlineId } from './outlineIds';
+import { OUTLINE_KEYS_BLOCKED_ATTRIBUTE } from './outlineKeyBlocking';
 
 interface UseOutlineKeyboardOptions {
   editingId: string | null;
@@ -109,6 +110,10 @@ export function useOutlineKeyboard({
   return useCallback(
     (e: KeyboardEvent) => {
       if (editingId) {
+        return;
+      }
+      // A control inside the tree (an open picker) owns the keyboard.
+      if (e.target instanceof Element && e.target.closest(`[${OUTLINE_KEYS_BLOCKED_ATTRIBUTE}]`)) {
         return;
       }
 

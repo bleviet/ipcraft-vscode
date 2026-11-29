@@ -54,6 +54,13 @@ const MIGRATION_STEPS: readonly MigrationStep[] = [
     to: '1.3',
     migrate: (text) => ({ text, mutationCount: 0 }),
   },
+  {
+    // 1.4 adds the optional `selector` on register arrays (banked arrays). Existing content is
+    // unchanged.
+    from: '1.3',
+    to: '1.4',
+    migrate: (text) => ({ text, mutationCount: 0 }),
+  },
 ];
 
 /**

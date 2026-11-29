@@ -39,6 +39,7 @@ function projectRegister(register: NormalizedRegister): unknown {
     versionRef: register.versionRef,
     count: register.count,
     stride: register.stride,
+    selector: register.selector,
     fields: register.fields.map(projectField),
     registers: register.registers?.map(projectRegister),
   };

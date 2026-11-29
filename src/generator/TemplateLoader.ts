@@ -11,6 +11,8 @@ import {
   log2,
   ljust,
   latexescape,
+  hdlIdent,
+  indentLines,
 } from './templateFilters';
 
 export class TemplateLoader {
@@ -173,6 +175,10 @@ export class TemplateLoader {
       ljust(value, width, fillChar)
     );
     this.env.addFilter('latexescape', (value: unknown) => latexescape(value));
+    this.env.addFilter('hdl_ident', (value: unknown) => hdlIdent(value));
+    this.env.addFilter('indent_lines', (value: unknown, width: unknown) =>
+      indentLines(value, width)
+    );
 
     this.logger.info(`Template loader using ${this.templatesPath}`);
   }

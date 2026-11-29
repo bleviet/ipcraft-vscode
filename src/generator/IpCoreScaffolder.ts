@@ -23,6 +23,7 @@ import {
   checkVersionRefsForGeneration,
   vendorVersionWarning,
 } from './validation/versionDiagnostics';
+import { checkSelectorsForGeneration } from './validation/selectorDiagnostics';
 import { buildVersionTemplateContext, ipCoreVersionInfo } from './versionContext';
 import { IpCoreSchemaValidationError, loadIpCoreData } from './loadIpCore';
 import { sortByCompilationOrder, hdlLanguageFromPath } from '../utils/compilationOrder';
@@ -41,6 +42,8 @@ import { genericsResolver } from './resolvers/generics';
 import { addressingResolver, resolveWordAddressing } from './resolvers/addressing';
 import { busResolver } from './resolvers/bus';
 import { shadowRegistersResolver } from './resolvers/shadowRegisters';
+import { buildRegisterArrayModel } from './registerArrays';
+import { hdlIdent } from './templateFilters';
 import type { ResolverInput } from './resolvers/types';
 import type { NormalizedMemoryMap } from '../domain/internal.types';
 import type { NormalizedBusLibrary } from '../shared/busContracts';
@@ -53,6 +56,7 @@ import type {
   GenerateResult,
   HdlLanguage,
   IpCoreData,
+  RegisterArrayStyle,
 } from './types';
 import { packOwnsGeneratedTree, shouldGenerateFrameworkTestbench } from './scaffoldPackOwnership';
 import { reindentGeneratedSources, resolveIndentationDefaults } from './reindent';
@@ -126,6 +130,16 @@ export class IpCoreScaffolder {
           issues: versionIssues,
         };
       }
+      const selectorIssues = checkSelectorsForGeneration(ipCoreData, rawMemoryMaps, [
+        options.registerArrayStyle ?? 'flat',
+      ]);
+      if (selectorIssues.length > 0) {
+        return {
+          success: false,
+          error: 'Generation blocked by register selector errors.',
+          issues: selectorIssues,
+        };
+      }
       const warnings: string[] = versionIssues.map((issue) => issue.message);
       const resolvedMemoryMaps = resolveIpCoreVersionRefs(ipCoreData, rawMemoryMaps);
       const conformance = checkBusConformance(
@@ -148,7 +162,8 @@ export class IpCoreScaffolder {
         ipCoreData,
         busType,
         inputPath,
-        resolvedMemoryMaps
+        resolvedMemoryMaps,
+        options.registerArrayStyle
       );
       context.has_memory_mapped_slave = hasMmSlave;
       const memmapRelpath = resolveMemmapRelpath(ipCoreData, inputPath, outputDir);
@@ -614,12 +629,21 @@ export class IpCoreScaffolder {
    * Public entry point for building a template context from an IP core YAML path.
    * Used by TemplatePreviewProvider to render .j2 previews without writing files.
    */
-  async buildTemplateContextPublic(inputPath: string): Promise<TemplateContext> {
+  async buildTemplateContextPublic(
+    inputPath: string,
+    registerArrayStyle?: RegisterArrayStyle
+  ): Promise<TemplateContext> {
     const ipCore = await this.loadIpCore(inputPath);
     await this.ensureBusDefinitions(inputPath, ipCore);
     const busType = getBusTypeForTemplate(ipCore, this.busLibrary!);
     const hasMmSlave = hasMemoryMappedConsumerInterface(ipCore, this.busLibrary!);
-    const context = await this.buildTemplateContext(ipCore, busType, inputPath);
+    const context = await this.buildTemplateContext(
+      ipCore,
+      busType,
+      inputPath,
+      undefined,
+      registerArrayStyle
+    );
     context.has_memory_mapped_slave = hasMmSlave;
     assertValidContext(context);
     return context;
@@ -629,7 +653,8 @@ export class IpCoreScaffolder {
     ipCore: IpCoreData,
     busType: string,
     inputPath: string,
-    resolvedMemoryMaps?: NormalizedMemoryMap[]
+    resolvedMemoryMaps?: NormalizedMemoryMap[],
+    registerArrayStyle: RegisterArrayStyle = 'flat'
   ): Promise<Record<string, unknown>> {
     const name = String(ipCore?.vlnv?.name ?? 'ip_core').toLowerCase();
     const memoryMaps = resolvedMemoryMaps ?? (await resolveMemoryMaps(ipCore, inputPath));
@@ -657,6 +682,13 @@ export class IpCoreScaffolder {
     });
 
     const projectedMemoryMaps = projectMemoryMapsForTemplate(memoryMaps, ipCoreVersionInfo(ipCore));
+    const arrayModel = buildRegisterArrayModel(memoryMaps, registerArrayStyle, hdlIdent);
+    if (arrayModel.bankedProblems.length > 0) {
+      // checkSelectorsForGeneration reports these in generateAll; a banked array has no unrolled form.
+      throw new Error(
+        `Banked array ${arrayModel.bankedProblems[0].array} cannot be generated in the ${registerArrayStyle} register array style: ${arrayModel.bankedProblems[0].reasons.join('; ')}`
+      );
+    }
 
     return {
       contract_version: CONTRACT_VERSION,
@@ -664,6 +696,12 @@ export class IpCoreScaffolder {
       entity_name: name,
       bus_type: busType,
       ...shadow,
+      register_array_style: registerArrayStyle,
+      register_arrays: arrayModel.arrays,
+      indexed: shadowRegistersResolver.resolve({
+        ...resolverInput,
+        registers: arrayModel.typeRegisters,
+      }),
       ...clockReset,
       ...bus,
       ...generics,

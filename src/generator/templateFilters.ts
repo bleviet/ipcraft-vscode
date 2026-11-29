@@ -96,3 +96,67 @@ export function latexescape(value: unknown): string {
   const str = String(value ?? '');
   return str.replace(/[\\&%$#_{}~^]/g, (ch) => LATEX_ESCAPES[ch] ?? ch);
 }
+
+const VHDL_RESERVED_WORDS =
+  'abs access after alias all and architecture array assert assume assume_guarantee attribute ' +
+  'begin block body buffer bus case component configuration constant context cover default ' +
+  'disconnect downto else elsif end entity exit fairness file for force function generate ' +
+  'generic group guarded if impure in inertial inout is label library linkage literal loop map ' +
+  'mod nand new next nor not null of on open or others out package parameter port postponed ' +
+  'procedure process property protected pure range record register reject release rem report ' +
+  'restrict restrict_guarantee return rol ror select sequence severity signal shared sla sll ' +
+  'sra srl strong subtype then to transport type unaffected units until use variable vmode ' +
+  'vprop vunit wait when while with xnor xor';
+
+const SYSTEMVERILOG_RESERVED_WORDS =
+  'accept_on alias always always_comb always_ff always_latch and assert assign assume automatic ' +
+  'before begin bind bins binsof bit break buf bufif0 bufif1 byte case casex casez cell chandle ' +
+  'checker class clocking cmos config const constraint context continue cover covergroup ' +
+  'coverpoint cross deassign default defparam design disable dist do edge else end endcase ' +
+  'endchecker endclass endclocking endconfig endfunction endgenerate endgroup endinterface ' +
+  'endmodule endpackage endprimitive endprogram endproperty endspecify endsequence endtable ' +
+  'endtask enum event eventually expect export extends extern final first_match for force ' +
+  'foreach forever fork forkjoin function generate genvar global highz0 highz1 if iff ifnone ' +
+  'ignore_bins illegal_bins implements implies import incdir include initial inout input inside ' +
+  'instance int integer interconnect interface intersect join join_any join_none large let ' +
+  'liblist library local localparam logic longint macromodule matches medium modport module ' +
+  'nand negedge nettype new nexttime nmos nor noshowcancelled not notif0 notif1 null or output ' +
+  'package packed parameter pmos posedge primitive priority program property protected pull0 ' +
+  'pull1 pulldown pullup pulsestyle_ondetect pulsestyle_onevent pure rand randc randcase ' +
+  'randsequence rcmos real realtime ref reg reject_on release repeat restrict return rnmos ' +
+  'rpmos rtran rtranif0 rtranif1 s_always s_eventually s_nexttime s_until s_until_with scalared ' +
+  'sequence shortint shortreal showcancelled signed small soft solve specify specparam static ' +
+  'string strong strong0 strong1 struct super supply0 supply1 sync_accept_on sync_reject_on ' +
+  'table tagged task this throughout time timeprecision timeunit tran tranif0 tranif1 tri tri0 ' +
+  'tri1 triand trior trireg type typedef union unique unique0 unsigned until until_with untyped ' +
+  'use uwire var vectored virtual void wait wait_order wand weak weak0 weak1 while wildcard ' +
+  'wire with within wor xnor xor';
+
+/** Reserved in VHDL-2008 or SystemVerilog-2017, lower case: one mapping serves both languages. */
+const HDL_RESERVED_WORDS = new Set(
+  `${VHDL_RESERVED_WORDS} ${SYSTEMVERILOG_RESERVED_WORDS}`.split(' ')
+);
+
+/**
+ * A name usable as a record or struct member, signal or parameter name in VHDL and in
+ * SystemVerilog: a word reserved in either language (any case) gets the suffix `_reg`, anything
+ * else is returned unchanged, e.g. "PARAMETER" -> "PARAMETER_reg", "gain" -> "gain".
+ */
+export function hdlIdent(value: unknown): string {
+  const name = String(value ?? '');
+  return HDL_RESERVED_WORDS.has(name.toLowerCase()) ? `${name}_reg` : name;
+}
+
+/**
+ * Indent every non-empty line of `value` by `width` spaces and drop one trailing newline, so the
+ * result of a multi-line macro can be nested one level deeper and still end with the line break of
+ * its call site.
+ */
+export function indentLines(value: unknown, width: unknown): string {
+  const pad = ' '.repeat(Math.max(0, Math.trunc(Number(width ?? 0))));
+  return String(value ?? '')
+    .replace(/\n$/, '')
+    .split('\n')
+    .map((line) => (line === '' ? line : pad + line))
+    .join('\n');
+}

@@ -7,6 +7,9 @@ import { toHex } from '../../utils/formatUtils';
 import { validateUniqueName } from '../../shared/utils/validation';
 import { useCellEditGuard } from '../../hooks/useCellEditGuard';
 import { RegisterEditor } from '../register/RegisterEditor';
+import { VersionIssueList } from '../../shared/components/VersionIssueList';
+import { useRegisterVersionIssues } from '../../hooks/useVersionRefIssuesContext';
+import { isBankedArray } from '../../../shared/registerSelector';
 
 export interface RegisterArrayEditorProps {
   /** The register array definition object. */
@@ -167,6 +170,15 @@ function RegisterInlineHeader({
   );
 }
 
+/** The instance summary in the header: a banked array says it shares one window. */
+function describeInstances(arr: RegisterModel | undefined): string {
+  const count = arr?.count ?? 1;
+  const stride = arr?.stride ?? 4;
+  return arr && isBankedArray(arr)
+    ? `${count} banked instances in one ${stride}-byte window, selected by ${arr.selector}`
+    : `${count} instances × ${stride} bytes`;
+}
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -191,6 +203,8 @@ export function RegisterArrayEditor({
 }: RegisterArrayEditorProps) {
   const arr = registerArray;
   const nestedRegisters = arr?.registers ?? [];
+  // Flat arrays show their issues through the embedded RegisterEditor; groups show them below.
+  const arrayIssues = useRegisterVersionIssues(arr);
 
   // A flat register array (count/stride + fields, no nested registers) is a
   // single register template replicated N times: it gets the same bit-field
@@ -242,10 +256,11 @@ export function RegisterArrayEditor({
     <div className="flex flex-col w-full h-full min-h-0">
       <EditorHeader
         title={arr?.name ?? 'Register Array'}
-        description={`${arr?.description ?? 'Register array'} • ${arr?.count ?? 1} instances × ${arr?.stride ?? 4} bytes`}
+        description={`${arr?.description ?? 'Register array'} • ${describeInstances(arr)}`}
         layout={arrayLayout}
         onToggleLayout={toggleArrayLayout}
       />
+      <VersionIssueList issues={arrayIssues.register} className="px-4 py-2 shrink-0" />
       {activeReg && (
         <RegisterInlineHeader
           key={selectedIndex}

@@ -3,6 +3,7 @@ import type {
   NormalizedMemoryMap,
   NormalizedRegister,
 } from '../domain/internal.types';
+import { addressInstances, isBankedArray } from '../shared/registerSelector/footprint';
 
 export type VerificationProvenance = 'spec' | 'generatorPolicy' | 'busBinding';
 
@@ -39,6 +40,16 @@ export interface VerificationArrayDimension {
   stride: number;
 }
 
+/** A register of a banked array: one address window, the instance chosen by a selector field. */
+export interface VerificationBanked {
+  /** Prefixed name of the banked array. */
+  array: string;
+  /** `REGISTER.FIELD` that selects the instance. */
+  selector: string;
+  /** Number of instances behind the window. */
+  instances: number;
+}
+
 export interface VerificationRegister {
   name: string;
   offset: number;
@@ -48,6 +59,12 @@ export interface VerificationRegister {
   writableMask: bigint;
   fields: VerificationField[];
   arrayDimensions: VerificationArrayDimension[];
+  /**
+   * Set for the registers of a banked array: they are one window whose content depends on the
+   * selector value, so generic reset, access and random checks must skip them (the window
+   * addresses are still mapped, not unmapped).
+   */
+  banked?: VerificationBanked;
   provenance: {
     identity: VerificationProvenance;
     layout: VerificationProvenance;
@@ -185,7 +202,8 @@ function projectLeafRegister(
   name: string,
   defaultWidth: number,
   dataWidth: number,
-  arrayDimensions: VerificationArrayDimension[]
+  arrayDimensions: VerificationArrayDimension[],
+  banked?: VerificationBanked
 ): VerificationRegister {
   const registerWidth = reg.size > 0 ? reg.size : defaultWidth;
   const fields =
@@ -224,6 +242,7 @@ function projectLeafRegister(
     writableMask,
     fields,
     arrayDimensions,
+    ...(banked ? { banked } : {}),
     provenance: {
       identity: 'spec',
       layout: 'spec',
@@ -241,28 +260,35 @@ function expandRegister(
   defaultWidth: number,
   dataWidth: number,
   dimensions: VerificationArrayDimension[],
-  out: VerificationRegister[]
+  out: VerificationRegister[],
+  inheritedBanked?: VerificationBanked
 ): void {
   const currentOffset = baseOffset + reg.offset;
   const count = reg.count ?? 1;
   const stride = reg.stride ?? Math.max(1, defaultWidth / 8);
+  const bankedArray = isBankedArray(reg);
+  // A banked array has one window: its registers appear once, without an instance index.
+  const instances = addressInstances(reg);
+  const indexed = count > 1 && !bankedArray;
+  const banked: VerificationBanked | undefined = bankedArray
+    ? { array: `${prefix}${reg.name}`, selector: reg.selector ?? '', instances: count }
+    : inheritedBanked;
 
   if (reg.registers && reg.registers.length > 0) {
-    for (let index = 0; index < count; index += 1) {
-      const childPrefix = count > 1 ? `${prefix}${reg.name}_${index}_` : `${prefix}${reg.name}_`;
-      const childDimensions =
-        count > 1
-          ? [
-              ...dimensions,
-              {
-                name: reg.name,
-                index,
-                lowerBound: 0,
-                upperBound: count - 1,
-                stride,
-              },
-            ]
-          : dimensions;
+    for (let index = 0; index < instances; index += 1) {
+      const childPrefix = indexed ? `${prefix}${reg.name}_${index}_` : `${prefix}${reg.name}_`;
+      const childDimensions = indexed
+        ? [
+            ...dimensions,
+            {
+              name: reg.name,
+              index,
+              lowerBound: 0,
+              upperBound: count - 1,
+              stride,
+            },
+          ]
+        : dimensions;
       for (const child of reg.registers) {
         expandRegister(
           child,
@@ -271,15 +297,16 @@ function expandRegister(
           defaultWidth,
           dataWidth,
           childDimensions,
-          out
+          out,
+          banked
         );
       }
     }
     return;
   }
 
-  for (let index = 0; index < count; index += 1) {
-    const isArray = count > 1;
+  for (let index = 0; index < instances; index += 1) {
+    const isArray = indexed;
     const arrayDimensions = isArray
       ? [
           ...dimensions,
@@ -300,7 +327,8 @@ function expandRegister(
         name,
         defaultWidth,
         dataWidth,
-        arrayDimensions
+        arrayDimensions,
+        banked
       )
     );
   }

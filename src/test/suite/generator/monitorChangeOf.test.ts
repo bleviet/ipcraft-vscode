@@ -7,6 +7,7 @@ import { Logger } from '../../../utils/Logger';
 import { devResourceRoots } from '../../../services/ResourceRoots';
 import { BusLibraryService } from '../../../services/BusLibraryService';
 import { builtinBusLibrary } from '../../helpers/busLibrary';
+import { withIndexedView } from '../../helpers/indexedView';
 
 jest.mock('../../../utils/Logger', () => ({
   Logger: jest.fn().mockImplementation(() => ({
@@ -217,7 +218,7 @@ describe('monitorChangeOf — VHDL package template', () => {
   describe('mixed register (external W1C + CoS W1C + RO)', () => {
     let output: string;
     beforeEach(() => {
-      output = loader.render('package.vhdl.j2', buildMixedContext());
+      output = loader.render('package.vhdl.j2', withIndexedView(buildMixedContext()));
     });
 
     it('generates _pulse record containing only the external W1C field', () => {
@@ -250,7 +251,7 @@ describe('monitorChangeOf — VHDL package template', () => {
   describe('all-CoS register (no external pulse fields)', () => {
     let output: string;
     beforeEach(() => {
-      output = loader.render('package.vhdl.j2', buildAllCosContext());
+      output = loader.render('package.vhdl.j2', withIndexedView(buildAllCosContext()));
     });
 
     it('omits _pulse record entirely', () => {
@@ -281,7 +282,7 @@ describe('monitorChangeOf — VHDL register file template', () => {
 
   beforeEach(() => {
     loader = new TemplateLoader(logger, templatesPath);
-    output = loader.render('register_file.vhdl.j2', buildMixedContext());
+    output = loader.render('register_file.vhdl.j2', withIndexedView(buildMixedContext()));
   });
 
   it('declares shadow signal for monitored field', () => {
@@ -362,7 +363,7 @@ describe('monitorChangeOf — SV package template', () => {
   describe('mixed register', () => {
     let output: string;
     beforeEach(() => {
-      output = loader.render('pkg.sv.j2', buildMixedContext());
+      output = loader.render('pkg.sv.j2', withIndexedView(buildMixedContext()));
     });
 
     it('generates _pulse_t struct with only external W1C field', () => {
@@ -388,7 +389,7 @@ describe('monitorChangeOf — SV package template', () => {
   describe('all-CoS register', () => {
     let output: string;
     beforeEach(() => {
-      output = loader.render('pkg.sv.j2', buildAllCosContext());
+      output = loader.render('pkg.sv.j2', withIndexedView(buildAllCosContext()));
     });
 
     it('omits _pulse_t struct entirely', () => {
@@ -409,7 +410,7 @@ describe('monitorChangeOf — SV register file template', () => {
 
   beforeEach(() => {
     loader = new TemplateLoader(logger, templatesPath);
-    output = loader.render('register_file.sv.j2', buildMixedContext());
+    output = loader.render('register_file.sv.j2', withIndexedView(buildMixedContext()));
   });
 
   it('declares shadow logic signal', () => {

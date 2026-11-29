@@ -45,6 +45,11 @@ export interface NormalizedRegister extends VendorExtensions {
   __kind?: 'array';
   count?: number;
   stride?: number;
+  /**
+   * `REGISTER.FIELD` that makes a register array banked (see `shared/registerSelector`). Kept on
+   * any register that declares one so that a selector on a non-array is reported, not dropped.
+   */
+  selector?: string;
   registers?: NormalizedRegister[];
 }
 

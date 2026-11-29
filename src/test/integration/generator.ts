@@ -26,6 +26,7 @@ import { IpCoreScaffolder, collectRtlAbsPaths } from '../../generator/IpCoreScaf
 import { TemplateLoader } from '../../generator/TemplateLoader';
 import { Logger } from '../../utils/Logger';
 import { loadIpCoreData } from '../../generator/loadIpCore';
+import type { RegisterArrayStyle } from '../../generator/types';
 
 import { devResourceRoots } from '../../services/ResourceRoots';
 
@@ -114,16 +115,23 @@ function collectExampleSources(): YamlSource[] {
   return sources;
 }
 
-let cache: Fixture[] | null = null;
+const cache = new Map<RegisterArrayStyle, Fixture[]>();
 
 /**
  * Generates fixtures once per process and caches the result.
  * Call from beforeAll() inside any integration test suite.
+ *
+ * With `registerArrayStyle` 'indexed' the fixtures are named `_vhdl_indexed` and `_sv_indexed`
+ * so they never collide with the flat ones.
  */
-export async function generateFixtures(): Promise<Fixture[]> {
-  if (cache) {
-    return cache;
+export async function generateFixtures(
+  registerArrayStyle: RegisterArrayStyle = 'flat'
+): Promise<Fixture[]> {
+  const cached = cache.get(registerArrayStyle);
+  if (cached) {
+    return cached;
   }
+  const indexed = registerArrayStyle === 'indexed';
 
   const logger = {
     info: () => {},
@@ -145,7 +153,7 @@ export async function generateFixtures(): Promise<Fixture[]> {
   for (const { name, yamlPath } of sources) {
     for (const hdlLanguage of ['vhdl', 'systemverilog'] as const) {
       const isSv = hdlLanguage === 'systemverilog';
-      const fixtureName = `${name}_${isSv ? 'sv' : 'vhdl'}`;
+      const fixtureName = `${name}_${isSv ? 'sv' : 'vhdl'}${indexed ? '_indexed' : ''}`;
       const outputDir = path.join(FIXTURE_BASE, ...fixtureName.split('/'));
       await nodefsp.mkdir(path.dirname(outputDir), { recursive: true });
 
@@ -160,6 +168,7 @@ export async function generateFixtures(): Promise<Fixture[]> {
         includeVivadoProject: true,
         includeQuartusProject: true,
         hdlLanguage,
+        registerArrayStyle,
       });
 
       // Real, production-computed compile order — the same function IpCoreScaffolder
@@ -199,7 +208,7 @@ export async function generateFixtures(): Promise<Fixture[]> {
     }
   }
 
-  cache = fixtures;
+  cache.set(registerArrayStyle, fixtures);
   return fixtures;
 }
 

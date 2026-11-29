@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://ipcraft.dev/schemas/template_context/1.8.0",
+  "$id": "https://ipcraft.dev/schemas/template_context/1.9.0",
   "title": "TemplateContext",
   "description": "Versioned template context passed to all Nunjucks/Jinja2 templates during IP core generation. This is the public API for third-party scaffold packs.",
   "type": "object",
@@ -23,6 +23,9 @@
     "sc_registers",
     "cos_registers",
     "mixed_registers",
+    "register_array_style",
+    "register_arrays",
+    "indexed",
     "generics",
     "xgui_pages",
     "display_items",
@@ -52,7 +55,7 @@
   "properties": {
     "contract_version": {
       "type": "string",
-      "const": "1.8.0",
+      "const": "1.9.0",
       "description": "Semantic version of the template context contract."
     },
     "name": { "type": "string" },
@@ -88,6 +91,21 @@
       "type": "array",
       "items": { "$ref": "#/definitions/MixedRegister" },
       "description": "Registers needing per-field read composition because they mix SW-writable fields with hardware-driven read-only fields (a superset of cos_registers)."
+    },
+
+    "register_array_style": {
+      "type": "string",
+      "enum": ["flat", "indexed"],
+      "description": "HDL shape of direct register arrays chosen for this run (generate option registerArrayStyle). A banked array (one with a selector) is always rendered with array types. The built-in HDL templates read `register_arrays` and `indexed`, which already apply the style."
+    },
+    "register_arrays": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/RegisterArray" },
+      "description": "One entry per register array the built-in HDL templates render with array types: every banked array (selector set; its generation fails when it cannot be indexed), and with register_array_style indexed every direct array with count > 1 that is not inside another array and keeps the address map (element registers start inside the stride, no other register inside the span of the array, no name clashes). Any other array stays unrolled and has no entry."
+    },
+    "indexed": {
+      "$ref": "#/definitions/IndexedRegisters",
+      "description": "The same seven register lists as above, computed over the registers as the built-in HDL templates render them: every register that is not in an array of register_arrays, and one register per element register of each such array (carrying `array`) instead of one per instance. Equal to the flat lists when register_arrays is empty."
     },
 
     "generics": { "type": "array", "items": { "$ref": "#/definitions/Generic" } },
@@ -236,6 +254,7 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "array": { "$ref": "#/definitions/RegisterArrayRef" },
         "name": { "type": "string" },
         "offset": { "type": "integer" },
         "access": { "type": "string" },
@@ -271,6 +290,7 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "array": { "$ref": "#/definitions/RegisterArrayRef" },
         "name": { "type": "string" },
         "offset": { "type": "integer" },
         "access": { "type": "string" },
@@ -348,6 +368,7 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "array": { "$ref": "#/definitions/RegisterArrayRef" },
         "name": { "type": "string" },
         "offset": { "type": "integer" },
         "access": { "type": "string" },
@@ -402,6 +423,7 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "array": { "$ref": "#/definitions/RegisterArrayRef" },
         "name": { "type": "string" },
         "offset": { "type": "integer" },
         "access": { "type": "string" },
@@ -429,6 +451,7 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "array": { "$ref": "#/definitions/RegisterArrayRef" },
         "name": { "type": "string" },
         "offset": { "type": "integer" },
         "access": { "type": "string" },
@@ -442,6 +465,101 @@
           "items": { "$ref": "#/definitions/Field" },
           "description": "Hardware-driven read-only fields sourced from regs_in.<reg>_val at read time instead of internal SW storage. Constant (`$version`) fields are never listed here."
         }
+      }
+    },
+    "RegisterArray": {
+      "type": "object",
+      "required": ["name", "count", "stride", "offset", "kind", "selector"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Prefixed array name: what the flat register names are built from, without the `_<i>` part."
+        },
+        "count": { "type": "integer", "minimum": 2 },
+        "stride": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Bytes between two instances; the size of the one window of a banked array."
+        },
+        "offset": {
+          "type": "integer",
+          "description": "Absolute byte address of instance 0 (of the window of a banked array)."
+        },
+        "selector": {
+          "anyOf": [{ "$ref": "#/definitions/ArraySelector" }, { "type": "null" }],
+          "description": "The field that selects the instance of a banked array; null for a direct array."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["group", "flat"],
+          "description": "group: an array of registers with child registers; flat: one register repeated."
+        }
+      }
+    },
+    "RegisterArrayRef": {
+      "type": "object",
+      "description": "Present only on registers of an array rendered with array types (the `array` key): marks the register as the element register of a register array.",
+      "required": ["name", "member", "count", "stride", "offset", "selector"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The array this register is an element register of (RegisterArray.name)."
+        },
+        "member": {
+          "type": "string",
+          "description": "Name of the register inside the array element, e.g. `GAIN` for the type register `CHANNEL_GAIN`; empty for a flat array."
+        },
+        "count": { "type": "integer", "minimum": 2 },
+        "stride": { "type": "integer", "minimum": 1 },
+        "offset": {
+          "type": "integer",
+          "description": "Absolute byte address of instance 0 of the array (of the window of a banked array). The type register's own `offset` is the address of its instance 0."
+        },
+        "selector": {
+          "anyOf": [{ "$ref": "#/definitions/ArraySelector" }, { "type": "null" }],
+          "description": "The selector of the array (RegisterArray.selector); null for a direct array."
+        }
+      }
+    },
+    "ArraySelector": {
+      "type": "object",
+      "required": ["register", "field", "width"],
+      "additionalProperties": false,
+      "properties": {
+        "register": {
+          "type": "string",
+          "description": "Name of the plain selector register; its record in `regs` holds the selector field."
+        },
+        "field": { "type": "string", "description": "Name of the selector field." },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Width of the selector field in bits; 1 means a single bit (std_logic / logic), more a vector."
+        }
+      }
+    },
+    "IndexedRegisters": {
+      "type": "object",
+      "required": [
+        "registers",
+        "sw_registers",
+        "hw_registers",
+        "w1c_registers",
+        "sc_registers",
+        "cos_registers",
+        "mixed_registers"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "registers": { "type": "array", "items": { "$ref": "#/definitions/AnnotatedRegister" } },
+        "sw_registers": { "type": "array", "items": { "$ref": "#/definitions/Register" } },
+        "hw_registers": { "type": "array", "items": { "$ref": "#/definitions/Register" } },
+        "w1c_registers": { "type": "array", "items": { "$ref": "#/definitions/W1cRegister" } },
+        "sc_registers": { "type": "array", "items": { "$ref": "#/definitions/Register" } },
+        "cos_registers": { "type": "array", "items": { "$ref": "#/definitions/CosRegister" } },
+        "mixed_registers": { "type": "array", "items": { "$ref": "#/definitions/MixedRegister" } }
       }
     },
     "Generic": {
@@ -948,6 +1066,7 @@
         "fields": { "type": "array", "items": { "$ref": "#/definitions/MemoryMapField" } },
         "count": { "type": "integer" },
         "stride": { "type": "integer" },
+        "selector": { "type": "string", "description": "REGISTER.FIELD that makes a register array banked; absent otherwise." },
         "registers": { "type": "array", "items": { "$ref": "#/definitions/MemoryMapRegister" } },
         "version_ref": { "type": ["string", "null"], "description": "$version reference of a constant; resetValue is resolved." },
         "extensions": { "type": "object", "description": "Vendor extension keys (x-...) of the .mm.yml entry, verbatim; IPCraft does not interpret them." }

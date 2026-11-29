@@ -43,7 +43,7 @@ Common top-level fields:
 
 | Field | Meaning |
 |---|---|
-| `apiVersion` | Specification format version (`1.0`, `1.1`, `1.2`, or `1.3`; see [Version scheme](#version-scheme)) |
+| `apiVersion` | Specification format version (`1.0` to `1.4`; see [Version scheme](#version-scheme)) |
 | `vlnv` | Vendor, library, name, and version |
 | `description`, `author` | Human-readable ownership and purpose |
 | `clocks`, `resets`, `interrupts`, `ports` | Individual signals |
@@ -88,7 +88,8 @@ references or a `versionHistory` when its `.ip.yml` declares an older format, so
 that an IPCraft that does not know them refuses the core instead of generating
 `0`. A file without `apiVersion` is `1.0`. IPCraft reads every version up to the
 latest it supports and refuses a newer one. `ipcraft migrate` and the first edit
-in the IP Core editor upgrade a file to `1.3`.
+in the IP Core editor upgrade a file to the latest format, `1.4`, which adds
+`selector` on register arrays (see [Banked register arrays](#banked-register-arrays)).
 
 Interrupts may optionally name the memory-mapped slave and clock domain that
 serve them:
@@ -179,7 +180,53 @@ A memory-map file contains a YAML list, even when it describes only one map:
 | `resetValue` | Whole-register reset value. A register without fields may use a `$version` reference instead of a number |
 | `fields` | Bit fields |
 | `count`, `stride` | Repetition count and distance for an array |
+| `selector` | `REGISTER.FIELD` that makes an array banked: one address window, the instance chosen by a field. Needs `apiVersion: "1.4"` |
 | `registers` | Child registers in a repeated group |
+
+### Banked register arrays
+
+An array normally gives every instance its own address. With `selector`, the
+array occupies one `stride` window, and the value of a read-write field of a
+plain register of the same address block chooses the instance that software
+reads and writes. Hardware always sees every instance. The full rules are in
+the [memory map specification](https://github.com/bleviet/ipcraft-spec/blob/main/docs/memory_map_spec.md#create-a-banked-register-array).
+
+```yaml
+registers:
+  - name: CHANNEL_SEL
+    offset: 0x00
+    fields:
+      - { name: INDEX, bits: '[3:0]', access: read-write }
+  - name: CHANNEL
+    offset: 0x40
+    count: 12
+    stride: 16
+    selector: CHANNEL_SEL.INDEX
+    registers:
+      - { name: GAIN, offset: 0 }
+      - { name: STATUS, offset: 4, access: read-only }
+```
+
+A selector value of `count` or more selects no instance: reads return 0 and
+writes are ignored. The editor and generation check the rules (the selector
+register is a plain register, the field is read-write and wide enough, every
+register of an instance fits in the stride, the array is not inside another
+array) and generation refuses a core whose `apiVersion` is older than `1.4`.
+Every register of an instance must end inside the window: its `offset` plus its
+size in bytes is at most `stride`.
+
+In the Memory Map editor, every array row in the Outline shows a selector chip
+next to its count and stride (`+ sel` for an address-indexed array,
+`sel: CHANNEL_SEL.INDEX` for a banked one). Click it and pick a read-write field
+that is wide enough for `count - 1` from a plain register of the same address
+block, or pick `-- none (address-indexed) --` to remove the selector. The editor
+writes the selector and repacks the offsets of the registers of the address
+block in one edit: they are laid out contiguously from offset 0 (gaps between
+registers are closed too), so registers after the array move up when it shrinks
+to one window and back down when you clear the selector. A banked array lists each instance at the same
+address, marked `(sel = n)`. The chip turns red, with the reason as its tooltip,
+when the selector breaks a rule; the same message appears above the array's
+detail view.
 
 ### Bit fields
 

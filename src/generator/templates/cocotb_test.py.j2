@@ -165,7 +165,17 @@ async def _check_all_readable(transport, scenario):
 
 def _unmapped_addresses():
     word_bytes = _LANE_COUNT
+{% set banked_arrays = [] %}
+{% for arr in register_arrays %}
+{% if arr.selector %}
+{% set _ = banked_arrays.push(arr) %}
+{% endif %}
+{% endfor %}
+{% if banked_arrays | length %}
+    mapped = set(model.mapped_offsets)
+{% else %}
     mapped = {reg["offset"] for reg in model.registers}
+{% endif %}
     if _ADDRESS_LIMIT < word_bytes:
         return []
     if not mapped:

@@ -53,6 +53,8 @@ export interface RegisterRecord {
   __kind?: string;
   count?: number;
   stride?: number;
+  /** `REGISTER.FIELD` that banks a register array. */
+  selector?: string | null;
   registers?: RegisterRecord[];
   [key: string]: unknown;
 }

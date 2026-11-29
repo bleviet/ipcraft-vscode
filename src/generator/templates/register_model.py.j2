@@ -1,3 +1,9 @@
+{% set banked_arrays = [] %}
+{% for arr in register_arrays %}
+{% if arr.selector %}
+{% set _ = banked_arrays.push(arr) %}
+{% endif %}
+{% endfor %}
 """
 Transport-independent register scoreboard for generated cocotb tests.
 
@@ -21,7 +27,14 @@ def load_manifest(path):
 class RegisterModel:
     def __init__(self, manifest):
         self.manifest = manifest
+{% if banked_arrays | length %}
+        # Registers of a banked array are one window whose content depends on a selector
+        # value: the generic checks skip them, but their addresses are mapped.
+        self.mapped_offsets = {reg["offset"] for reg in manifest["registers"]}
+        self.registers = [reg for reg in manifest["registers"] if not reg.get("banked")]
+{% else %}
         self.registers = list(manifest["registers"])
+{% endif %}
         self.by_offset = {reg["offset"]: reg for reg in self.registers}
         self.data_width = manifest["bus"]["dataWidth"]["value"]
         self.lane_count = manifest["bus"]["byteEnable"]["value"]["laneCount"]

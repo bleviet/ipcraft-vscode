@@ -13,6 +13,7 @@ import type { RegisterSetPolicy } from './registerSetPolicy';
 import type { CliVerifyArgs } from './verify';
 import type { HdlLanguage } from '../generator/types';
 import type { IndentStyle } from '../generator/reindent';
+import type { RegisterArrayStyle } from '../generator/types';
 import { DEFAULT_INDENT_SIZE, DEFAULT_INDENT_STYLE } from '../generator/reindent';
 
 export function usageText(): string {
@@ -65,6 +66,10 @@ Options:
                                       sources (default: ${DEFAULT_INDENT_STYLE})
   --indent-size <n>                   Spaces per indentation level when --indent-style is
                                       'spaces' (default: ${DEFAULT_INDENT_SIZE}); ignored for 'tab'
+  --register-array-style <flat|indexed>
+                                      HDL shape of register arrays: 'flat' unrolls every array
+                                      into independent registers, 'indexed' emits array types
+                                      indexed by the bus address (default: flat)
   --register-set-policy <adopt|overwrite>
                                       [generate only] Record the IP core version in the
                                       versionHistory of versioned memory maps: 'adopt' appends a
@@ -190,12 +195,13 @@ interface CommonOptions {
   outDir?: string;
   indentStyle?: IndentStyle;
   indentSize?: number;
+  registerArrayStyle?: RegisterArrayStyle;
   registerSetPolicy?: RegisterSetPolicy;
 }
 
 /**
  * Parses the shared `--target/--lang/--out/--pack/--quartus-device/--vivado-part/
- * --indent-style/--indent-size/--register-set-policy` options.
+ * --indent-style/--indent-size/--register-array-style/--register-set-policy` options.
  */
 function parseCommonOptions(
   rest: string[]
@@ -209,6 +215,7 @@ function parseCommonOptions(
   let targetPart: string | undefined;
   let indentStyle: IndentStyle | undefined;
   let indentSize: number | undefined;
+  let registerArrayStyle: RegisterArrayStyle | undefined;
   let registerSetPolicy: string | undefined;
 
   for (let i = 0; i < rest.length; i++) {
@@ -249,6 +256,9 @@ function parseCommonOptions(
       case '--indent-size':
         indentSize = Number(next());
         break;
+      case '--register-array-style':
+        registerArrayStyle = next() as RegisterArrayStyle;
+        break;
       case '--register-set-policy':
         registerSetPolicy = String(next());
         break;
@@ -273,6 +283,16 @@ function parseCommonOptions(
   }
 
   if (
+    registerArrayStyle !== undefined &&
+    registerArrayStyle !== 'flat' &&
+    registerArrayStyle !== 'indexed'
+  ) {
+    return {
+      error: `Invalid --register-array-style '${registerArrayStyle}': expected 'flat' or 'indexed'`,
+    };
+  }
+
+  if (
     registerSetPolicy !== undefined &&
     registerSetPolicy !== 'adopt' &&
     registerSetPolicy !== 'overwrite'
@@ -293,6 +313,7 @@ function parseCommonOptions(
       outDir,
       indentStyle,
       indentSize,
+      registerArrayStyle,
       registerSetPolicy,
     },
   };

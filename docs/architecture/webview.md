@@ -41,6 +41,19 @@ Layout calculations belong in pure functions under
 `src/webview/algorithms/`. Components request an operation and render the
 result; they should not contain separate address or bit-position formulas.
 
+A register array's address footprint has one rule, in
+`src/shared/registerSelector/`: a banked array (one with a `selector`) occupies
+one `stride` window, a direct array one window per instance. `LayoutEngine`,
+`RegisterRepacker`, `calculateBlockSize` and `SpatialInsertionService` size
+arrays with `arrayFootprint`, and the Outline, the visible-selection list and
+the post-insert selection place instances with `instanceOffset`. A gesture that
+changes an array's footprint (`count`, `stride` or `selector`) is one pure
+function, `applyArrayFootprintEdit` (`src/webview/utils/arrayFootprintEdit.ts`):
+it stamps the value, repacks the array's container and returns the new document
+text, which `index.tsx` sends as one update. The Outline's `ArraySelectorChip`
+offers `selectorCandidates` and reports the choice through
+`onArraySelectorChange`.
+
 ### Version references
 
 The Memory Map editor resolves `$version` references through the owning IP core.

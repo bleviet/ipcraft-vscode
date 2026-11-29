@@ -2,6 +2,7 @@
 import * as path from 'path';
 import { TemplateLoader } from '../../../generator/TemplateLoader';
 import { Logger } from '../../../utils/Logger';
+import { withIndexedView } from '../../helpers/indexedView';
 
 // ---------------------------------------------------------------------------
 // ipcraft-vscode#32 item 1: a register with no fields must honor its
@@ -60,14 +61,14 @@ describe('register-level resetValue (ipcraft-vscode#32 item 1) — VHDL package 
   });
 
   it('honors a non-zero register-level resetValue for a fieldless register', () => {
-    const output = loader.render('package.vhdl.j2', buildContext(0x2a));
+    const output = loader.render('package.vhdl.j2', withIndexedView(buildContext(0x2a)));
     // 42 = 0b101010, zero-padded to 32 bits.
     expect(output).toContain('scratch_raw => "00000000000000000000000000101010"');
     expect(output).not.toContain("scratch_raw => (others => '0')");
   });
 
   it('still resets to all-zero when resetValue is 0 (no regression)', () => {
-    const output = loader.render('package.vhdl.j2', buildContext(0));
+    const output = loader.render('package.vhdl.j2', withIndexedView(buildContext(0)));
     expect(output).toContain("scratch_raw => (others => '0')");
   });
 
@@ -79,7 +80,7 @@ describe('register-level resetValue (ipcraft-vscode#32 item 1) — VHDL package 
   // expression" rather than a compile-time error. A bit-string literal has
   // no such range limit.
   it('renders a resetValue >= 0x80000000 without a VHDL integer-range overflow', () => {
-    const output = loader.render('package.vhdl.j2', buildContext(0xc0ffee01));
+    const output = loader.render('package.vhdl.j2', withIndexedView(buildContext(0xc0ffee01)));
     expect(output).toContain('scratch_raw => "11000000111111111110111000000001"');
     expect(output).not.toContain('to_unsigned');
   });

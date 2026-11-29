@@ -11,7 +11,7 @@ export interface TemplateContext {
   /**
    * Semantic version of the template context contract.
    */
-  contract_version: '1.8.0';
+  contract_version: '1.9.0';
   name: string;
   entity_name: string;
   has_memory_mapped_slave: boolean;
@@ -40,6 +40,15 @@ export interface TemplateContext {
    * Registers needing per-field read composition because they mix SW-writable fields with hardware-driven read-only fields (a superset of cos_registers).
    */
   mixed_registers: MixedRegister[];
+  /**
+   * HDL shape of direct register arrays chosen for this run (generate option registerArrayStyle). A banked array (one with a selector) is always rendered with array types. The built-in HDL templates read `register_arrays` and `indexed`, which already apply the style.
+   */
+  register_array_style: 'flat' | 'indexed';
+  /**
+   * One entry per register array the built-in HDL templates render with array types: every banked array (selector set; its generation fails when it cannot be indexed), and with register_array_style indexed every direct array with count > 1 that is not inside another array and keeps the address map (element registers start inside the stride, no other register inside the span of the array, no name clashes). Any other array stays unrolled and has no entry.
+   */
+  register_arrays: RegisterArray[];
+  indexed: IndexedRegisters;
   generics: Generic[];
   xgui_pages: XguiPage[];
   /**
@@ -108,6 +117,7 @@ export interface TemplateContext {
   display_name: string;
 }
 export interface AnnotatedRegister {
+  array?: RegisterArrayRef;
   name: string;
   offset: number;
   access: string;
@@ -140,6 +150,43 @@ export interface AnnotatedRegister {
    */
   read_source: 'composed' | 'regs_in' | 'regs' | 'constant' | 'none';
 }
+/**
+ * Present only on registers of an array rendered with array types (the `array` key): marks the register as the element register of a register array.
+ */
+export interface RegisterArrayRef {
+  /**
+   * The array this register is an element register of (RegisterArray.name).
+   */
+  name: string;
+  /**
+   * Name of the register inside the array element, e.g. `GAIN` for the type register `CHANNEL_GAIN`; empty for a flat array.
+   */
+  member: string;
+  count: number;
+  stride: number;
+  /**
+   * Absolute byte address of instance 0 of the array (of the window of a banked array). The type register's own `offset` is the address of its instance 0.
+   */
+  offset: number;
+  /**
+   * The selector of the array (RegisterArray.selector); null for a direct array.
+   */
+  selector: ArraySelector | null;
+}
+export interface ArraySelector {
+  /**
+   * Name of the plain selector register; its record in `regs` holds the selector field.
+   */
+  register: string;
+  /**
+   * Name of the selector field.
+   */
+  field: string;
+  /**
+   * Width of the selector field in bits; 1 means a single bit (std_logic / logic), more a vector.
+   */
+  width: number;
+}
 export interface Field {
   name: string;
   offset: number;
@@ -158,6 +205,7 @@ export interface Field {
   version_ref: string | null;
 }
 export interface Register {
+  array?: RegisterArrayRef;
   name: string;
   offset: number;
   access: string;
@@ -174,6 +222,7 @@ export interface Register {
   fields: Field[];
 }
 export interface W1CRegister {
+  array?: RegisterArrayRef;
   name: string;
   offset: number;
   access: string;
@@ -196,6 +245,7 @@ export interface W1CField {
   is_cos: boolean;
 }
 export interface CosRegister {
+  array?: RegisterArrayRef;
   name: string;
   offset: number;
   access: string;
@@ -220,6 +270,7 @@ export interface CosField {
   monitored_field: Field;
 }
 export interface MixedRegister {
+  array?: RegisterArrayRef;
   name: string;
   offset: number;
   access: string;
@@ -232,6 +283,41 @@ export interface MixedRegister {
    * Hardware-driven read-only fields sourced from regs_in.<reg>_val at read time instead of internal SW storage. Constant (`$version`) fields are never listed here.
    */
   val_fields: Field[];
+}
+export interface RegisterArray {
+  /**
+   * Prefixed array name: what the flat register names are built from, without the `_<i>` part.
+   */
+  name: string;
+  count: number;
+  /**
+   * Bytes between two instances; the size of the one window of a banked array.
+   */
+  stride: number;
+  /**
+   * Absolute byte address of instance 0 (of the window of a banked array).
+   */
+  offset: number;
+  /**
+   * The field that selects the instance of a banked array; null for a direct array.
+   */
+  selector: ArraySelector | null;
+  /**
+   * group: an array of registers with child registers; flat: one register repeated.
+   */
+  kind: 'group' | 'flat';
+}
+/**
+ * The same seven register lists as above, computed over the registers as the built-in HDL templates render them: every register that is not in an array of register_arrays, and one register per element register of each such array (carrying `array`) instead of one per instance. Equal to the flat lists when register_arrays is empty.
+ */
+export interface IndexedRegisters {
+  registers: AnnotatedRegister[];
+  sw_registers: Register[];
+  hw_registers: Register[];
+  w1c_registers: W1CRegister[];
+  sc_registers: Register[];
+  cos_registers: CosRegister[];
+  mixed_registers: MixedRegister[];
 }
 export interface Generic {
   name: string;
@@ -473,6 +559,10 @@ export interface MemoryMapRegister {
   fields?: MemoryMapField[];
   count?: number;
   stride?: number;
+  /**
+   * REGISTER.FIELD that makes a register array banked; absent otherwise.
+   */
+  selector?: string;
   registers?: MemoryMapRegister[];
   [k: string]: unknown;
 }

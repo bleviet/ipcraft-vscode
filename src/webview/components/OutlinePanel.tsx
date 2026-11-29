@@ -110,6 +110,8 @@ interface OutlineProps {
     kind?: 'block' | 'ram'
   ) => void;
   onReorder?: (p: OutlineReorder) => void;
+  /** Sets (or, with null, clears) a register array's selector; see ArraySelectorChip. */
+  onArraySelectorChange?: (arrayPath: YamlPath, selector: string | null) => void;
 }
 
 export type OutlineHandle = {
@@ -118,7 +120,16 @@ export type OutlineHandle = {
 
 const Outline = React.forwardRef<OutlineHandle, OutlineProps>(
   (
-    { memoryMap, selectedId, onSelect, onRename, onRegisterAction, onBlockAction, onReorder },
+    {
+      memoryMap,
+      selectedId,
+      onSelect,
+      onRename,
+      onRegisterAction,
+      onBlockAction,
+      onReorder,
+      onArraySelectorChange,
+    },
     ref
   ) => {
     const memoryMapName = memoryMap.name || 'Memory Map';
@@ -544,6 +555,7 @@ const Outline = React.forwardRef<OutlineHandle, OutlineProps>(
                 renderBaseAddressOrEdit={renderBaseAddressOrEdit}
                 renderArrayDimsOrEdit={renderArrayDimsOrEdit}
                 startEditing={startEditing}
+                onArraySelectorChange={onArraySelectorChange}
                 onRegisterContextMenu={
                   onRegisterAction
                     ? (bi, ri, x, y, parentRegIndex) =>

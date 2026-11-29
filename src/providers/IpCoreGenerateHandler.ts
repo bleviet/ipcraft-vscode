@@ -7,7 +7,7 @@ import { IpCoreScaffolder } from '../generator/IpCoreScaffolder';
 import { Logger } from '../utils/Logger';
 import { DocumentManager } from '../services/DocumentManager';
 import { legacyVendorToTargets } from '../utils/migrateIpCore';
-import { readGenerationIndentation } from '../generator/generationSettings';
+import { readGenerationIndentation, readRegisterArrayStyle } from '../generator/generationSettings';
 import { CONFIG_KEY_IPCRAFT_GENERATE } from '../utils/configKeys';
 
 import { ResourceRoots } from '../services/ResourceRoots';
@@ -102,6 +102,9 @@ export async function handleGenerateRequest({
   );
   const result = await generator.generateAll(document.uri.fsPath, outputBaseDir, {
     workspaceIndentation: readGenerationIndentation(
+      vscode.workspace.getConfiguration(CONFIG_KEY_IPCRAFT_GENERATE)
+    ),
+    registerArrayStyle: readRegisterArrayStyle(
       vscode.workspace.getConfiguration(CONFIG_KEY_IPCRAFT_GENERATE)
     ),
     targets: legacyVendorToTargets(message.options?.vendorFiles ?? 'none'),

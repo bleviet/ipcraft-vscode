@@ -62,6 +62,7 @@ ipcraft generate path/to/core.ip.yml --target quartus,vivado --lang vhdl --out g
 | `--vivado-part <part>` | Vivado part |
 | `--indent-style <spaces\|tab>` | Indentation style for generated HDL/TCL/XDC/SDC (default: `spaces`) |
 | `--indent-size <n>` | Spaces per indentation level when `--indent-style` is `spaces` (default: `2`) |
+| `--register-array-style <flat\|indexed>` | HDL shape of register arrays (default: `flat`); `indexed` emits array types indexed by the bus address, see [Register arrays](generator.md#register-arrays) |
 | `--register-set-policy <adopt\|overwrite>` | `generate` only: record the IP core version in the `versionHistory` of versioned memory maps (see below) |
 
 Memory maps with a `versionHistory` or a `$version` reference are versioned.
@@ -610,16 +611,16 @@ without `-hierarchical`).
 
 ## Upgrade files to the latest format
 
-An `.ip.yml` declares its file format version in `apiVersion` (`1.0`, `1.1`, `1.2`, or `1.3`);
+An `.ip.yml` declares its file format version in `apiVersion` (`1.0` to `1.4`);
 a file without `apiVersion` is version 1.0. IPCraft reads every version up to
-its latest (1.3), refuses a file that declares a newer version with an error
+its latest (1.4), refuses a file that declares a newer version with an error
 asking you to upgrade IPCraft, and can upgrade older files. Version 1.1
 introduced bus interface contracts: legacy port names such as Avalon-MM
 `read_n` or `waitrequest_n` become one port plus an entry in
 `portPolarityOverrides`. Version 1.2 added port field metadata, and version 1.3
 the version scheme, `$version` references, `versionHistory` and
-`packetFormatRef`; neither changes existing content. The IP Core editor applies
-this upgrade (and sets `apiVersion: '1.3'`) when you make the first edit to an older file; to upgrade
+`packetFormatRef`, and version 1.4 `selector` on register arrays; none changes existing content. The IP Core editor applies
+this upgrade (and sets `apiVersion: '1.4'`) when you make the first edit to an older file; to upgrade
 explicitly, run:
 
 ```bash

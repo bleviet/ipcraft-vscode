@@ -11,6 +11,7 @@ import { parseHwTclContent } from '../../../parser/HwTclParser';
 import { builtinBusLibrary } from '../../helpers/busLibrary';
 import * as yaml from 'js-yaml';
 import { Logger } from '../../../utils/Logger';
+import { withIndexedView } from '../../helpers/indexedView';
 
 // Mock Logger to avoid VS Code dependencies
 jest.mock('../../../utils/Logger', () => {
@@ -67,7 +68,7 @@ describe('TemplateLoader', () => {
         },
       ],
     };
-    const result = loader.render('register_file.vhdl.j2', context);
+    const result = loader.render('register_file.vhdl.j2', withIndexedView(context));
     expect(result).toContain('REG_REG');
   });
 
@@ -83,7 +84,7 @@ describe('TemplateLoader', () => {
       entity_name: 'test',
       registers: [],
     };
-    const result = loader.render('register_file.vhdl.j2', context);
+    const result = loader.render('register_file.vhdl.j2', withIndexedView(context));
     expect(result).toBeDefined();
   });
 

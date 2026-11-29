@@ -1,5 +1,10 @@
 {# SystemVerilog Core Module Template #}
 {# Generates bus-agnostic core logic with struct-based register interface #}
+{# hw_registers and mixed_registers are the indexed.* type registers; a register of an array is -#}
+{# reset in every instance (sv.ref names it) -#}
+{% import 'sv_array_refs.j2' as sv %}
+{% set hw_registers = indexed.hw_registers %}
+{% set mixed_registers = indexed.mixed_registers %}
 ////////////////////////////////////////////////////////////////////////////////
 // Module: {{ entity_name }}_core
 // Description: Core logic module (bus-agnostic)
@@ -78,17 +83,25 @@ module {{ entity_name }}_core{% if has_memory_mapped_slave %} import {{ entity_n
 {% if has_regs_in %}
       regs_out <= '0;
 {% for reg in hw_registers %}
+{% for i in range(reg.array.count if reg.array else 1) %}
 {% if reg.fields | length %}
 {% for field in reg.fields %}
-      regs_out.{{ reg.name | lower }}.{{ field.name | lower }} <= {{ field.width }}'d{{ field.reset_value | default(0) }};
-{% endfor %}
-{% else %}
-      regs_out.{{ reg.name | lower }} <= {{ data_width }}'d{{ reg.reset_value | default(0) }};
+{% if not reg.array or field.reset_value %}
+      {{ sv.ref('regs_out', reg, '', i) }}.{{ field.name | lower }} <= {{ field.width }}'d{{ field.reset_value | default(0) }};
 {% endif %}
 {% endfor %}
+{% else %}
+      {{ sv.ref('regs_out', reg, '', i) }} <= {{ data_width }}'d{{ reg.reset_value | default(0) }};
+{% endif %}
+{% endfor %}
+{% endfor %}
 {% for reg in mixed_registers %}
+{% for i in range(reg.array.count if reg.array else 1) %}
 {% for field in reg.val_fields %}
-      regs_out.{{ reg.name | lower }}_val.{{ field.name | lower }} <= {{ field.width }}'d{{ field.reset_value | default(0) }};
+{% if not reg.array or field.reset_value %}
+      {{ sv.ref('regs_out', reg, '_val', i) }}.{{ field.name | lower }} <= {{ field.width }}'d{{ field.reset_value | default(0) }};
+{% endif %}
+{% endfor %}
 {% endfor %}
 {% endfor %}
 {% else %}

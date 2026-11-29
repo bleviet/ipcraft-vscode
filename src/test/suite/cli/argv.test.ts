@@ -113,6 +113,32 @@ describe('ipcraft CLI argv parsing', () => {
     }
   });
 
+  it('parses --register-array-style', () => {
+    for (const style of ['flat', 'indexed'] as const) {
+      const result = parseArgs(['generate', 'a.ip.yml', '--register-array-style', style]);
+      expect(result.kind).toBe('generate');
+      if (result.kind === 'generate') {
+        expect(result.args.registerArrayStyle).toBe(style);
+      }
+    }
+  });
+
+  it('leaves registerArrayStyle undefined when --register-array-style is omitted', () => {
+    const result = parseArgs(['generate', 'a.ip.yml']);
+    expect(result.kind).toBe('generate');
+    if (result.kind === 'generate') {
+      expect(result.args.registerArrayStyle).toBeUndefined();
+    }
+  });
+
+  it('rejects an invalid --register-array-style value', () => {
+    const result = parseArgs(['generate', 'a.ip.yml', '--register-array-style', 'nested']);
+    expect(result).toEqual({
+      kind: 'error',
+      message: "Invalid --register-array-style 'nested': expected 'flat' or 'indexed'",
+    });
+  });
+
   it('rejects an invalid --indent-style value', () => {
     const result = parseArgs(['generate', 'a.ip.yml', '--indent-style', 'tabs']);
     expect(result.kind).toBe('error');
@@ -143,6 +169,10 @@ describe('ipcraft CLI argv parsing', () => {
     expect(parseArgs(['verify', 'a.ip.yml', 'gen', '--register-set-policy', 'adopt']).kind).toBe(
       'error'
     );
+  });
+
+  it('documents --register-array-style in the help text', () => {
+    expect(usageText()).toContain('--register-array-style <flat|indexed>');
   });
 
   it('documents --register-set-policy in the help text', () => {

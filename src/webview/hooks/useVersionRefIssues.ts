@@ -8,6 +8,7 @@ import {
   type VersionRefIssue,
 } from '../../shared/versioning/validateVersionRefs';
 import type { VersionContext } from '../../shared/versioning/versionContext';
+import { validateSelectors } from '../../shared/registerSelector';
 
 const VERSIONING_FORMAT: IpCoreFormatVersion = '1.3';
 
@@ -30,8 +31,10 @@ const parseSnapshot = (blocks: unknown[]) =>
   normalizeMemoryMap({ addressBlocks: blocks }).addressBlocks;
 
 /**
- * Diagnostics for every `$version` reference in `map`. The scheme-dependent rules run only when
- * the owning core's scheme is resolved.
+ * Diagnostics for every `$version` reference in `map`, followed by those of every register array
+ * `selector` (same path-addressed shape, so one pipeline carries both; the selector rules do not
+ * depend on the version context). The scheme-dependent rules run only when the owning core's
+ * scheme is resolved.
  */
 export function computeVersionRefIssues(
   map: NormalizedMemoryMap,
@@ -59,7 +62,8 @@ export function computeVersionRefIssues(
       map.addressBlocks,
       scheme,
       map.versionHistory ? { value: map.versionHistory, parseSnapshot } : undefined
-    )
+    ),
+    ...validateSelectors(map.addressBlocks)
   );
   return issues;
 }

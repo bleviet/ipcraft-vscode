@@ -1,0 +1,117 @@
+- name: CSR_MAP
+  description: >
+    Register arrays in both HDL styles. CH is a group array (3 instances,
+    stride 0x20, instance 0 at 0x10) whose element uses 0x0..0xC and leaves
+    0x10..0x1C unused (padding inside the stride). SAMPLE, FLAGS and SCRATCH
+    are flat arrays with fields. Variant of array_regs.mm.yml for SystemVerilog,
+    without the field-less RAW array (a register without fields has no struct type
+    in the SystemVerilog package, indexed or flat).
+  addressBlocks:
+  - name: REGS
+    baseAddress: 0
+    usage: register
+    registers:
+    - name: CTRL
+      offset: 0x00
+      description: Scalar before the arrays
+      fields:
+      - name: EN
+        bits: '[0:0]'
+        access: read-write
+    - name: CH
+      offset: 0x10
+      count: 3
+      stride: 0x20
+      description: Group array of channels
+      registers:
+      - name: CFG
+        offset: 0x00
+        description: Read-write configuration
+        fields:
+        - name: GAIN
+          bits: '[7:0]'
+          access: read-write
+          resetValue: 5
+        - name: MODE
+          bits: '[9:8]'
+          access: read-write
+      - name: STAT
+        offset: 0x04
+        description: Read-only status
+        fields:
+        - name: BUSY
+          bits: '[0:0]'
+          access: read-only
+        - name: LEVEL
+          bits: '[11:4]'
+          access: read-only
+      - name: EVT
+        offset: 0x08
+        description: W1C events with a hardware pulse and change-of-state flags
+        fields:
+        - name: DONE
+          bits: '[0:0]'
+          access: read-write-1-to-clear
+        - name: ERRS
+          bits: '[3:2]'
+          access: read-write-1-to-clear
+        - name: SIG
+          bits: '[4:4]'
+          access: read-only
+        - name: SIG_CHG
+          bits: '[5:5]'
+          access: read-write-1-to-clear
+          monitorChangeOf: SIG
+        - name: LVL
+          bits: '[11:8]'
+          access: read-only
+        - name: LVL_CHG
+          bits: '[15:12]'
+          access: read-write-1-to-clear
+          monitorChangeOf: LVL
+      - name: CMD
+        offset: 0x0C
+        description: Self-clearing triggers
+        fields:
+        - name: START
+          bits: '[0:0]'
+          access: read-write-self-clearing
+        - name: MSTART
+          bits: '[11:8]'
+          access: read-write-self-clearing
+    - name: SAMPLE
+      offset: 0x100
+      count: 4
+      stride: 4
+      description: Flat array of read-only counters
+      fields:
+      - name: CNT
+        bits: '[15:0]'
+        access: read-only
+        resetValue: 7
+    - name: FLAGS
+      offset: 0x110
+      count: 2
+      stride: 4
+      description: Flat array of W1C flags
+      fields:
+      - name: HIT
+        bits: '[0:0]'
+        access: read-write-1-to-clear
+    - name: SCRATCH
+      offset: 0x120
+      count: 2
+      stride: 4
+      description: Flat array of read-write registers
+      fields:
+      - name: VALUE
+        bits: '[31:0]'
+        access: read-write
+    - name: TAIL
+      offset: 0x140
+      description: Scalar after the arrays
+      fields:
+      - name: VALUE
+        bits: '[31:0]'
+        access: read-write
+        resetValue: 0xCAFE

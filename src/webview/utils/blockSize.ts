@@ -1,7 +1,10 @@
+import { arrayFootprint } from '../../shared/registerSelector';
+
 interface BlockRegisterLike {
   __kind?: string;
   count?: number | string;
   stride?: number | string;
+  selector?: string | null;
 }
 
 interface BlockLike {
@@ -65,7 +68,14 @@ export function calculateBlockSize(block: BlockLike): number {
     const offset = parseNumeric(regRec.offset, 0);
     let size = 4;
     if (reg.__kind === 'array') {
-      size = parseNumeric(reg.count, 1) * parseNumeric(reg.stride, 4);
+      size = arrayFootprint(
+        {
+          count: parseNumeric(reg.count, 1),
+          stride: parseNumeric(reg.stride, 4),
+          selector: reg.selector,
+        },
+        4
+      );
     }
     maxEnd = Math.max(maxEnd, offset + size);
   }

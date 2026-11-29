@@ -8,6 +8,13 @@ import type { OutlineDragProps, OutlinePreviewMove } from './useOutlineDragReord
 import { computeReorderPreview } from '../../utils/reorderPreview';
 import { toArrayElementSelectionObject } from '../../utils/arrayElementSelection';
 import {
+  instanceOffset,
+  isBankedArray,
+  selectorCandidates,
+} from '../../../shared/registerSelector';
+import { useRegisterVersionIssues } from '../../hooks/useVersionRefIssuesContext';
+import ArraySelectorChip from './ArraySelectorChip';
+import {
   OutlineSelection,
   RegisterArrayNode as RegisterArrayNodeModel,
   RenderNameOrEdit,
@@ -36,6 +43,8 @@ interface RegisterArrayNodeProps {
     path: YamlPath
   ) => React.ReactNode;
   startEditing?: (id: string, name: string) => void;
+  /** Sets (or, with null, clears) the array's selector; the commit repacks the container. */
+  onArraySelectorChange?: (arrayPath: YamlPath, selector: string | null) => void;
   onRegisterContextMenu?: (
     blockIndex: number,
     regIndex: number | undefined,
@@ -66,6 +75,7 @@ const RegisterArrayNode = ({
   renderNameOrEdit,
   renderArrayDimsOrEdit,
   startEditing,
+  onArraySelectorChange,
   onRegisterContextMenu,
   drag,
   getDragProps,
@@ -75,6 +85,10 @@ const RegisterArrayNode = ({
   const isSelected = selectedId === id;
   const isExpanded = expanded.has(id);
   const childRegs = arrayNode.registers ?? [];
+  const banked = isBankedArray(arrayNode);
+  const selectorIssues = useRegisterVersionIssues(arrayNode).register.filter((issue) =>
+    issue.code.startsWith('selector.')
+  );
 
   const blockBase = block.baseAddress;
   const arrOff = arrayNode.offset;
@@ -166,6 +180,19 @@ const RegisterArrayNode = ({
           ) : (
             <span>[{arrayNode.count}]</span>
           )}
+          {onArraySelectorChange && ((arrayNode.count ?? 1) > 1 || arrayNode.selector) && (
+            <ArraySelectorChip
+              selector={arrayNode.selector}
+              candidates={selectorCandidates(block, arrayNode.count ?? 1)}
+              issues={selectorIssues}
+              onChange={(selector) =>
+                onArraySelectorChange(
+                  ['addressBlocks', blockIndex, 'registers', regIndex],
+                  selector
+                )
+              }
+            />
+          )}
         </span>
         {onRegisterContextMenu && (
           <button
@@ -192,7 +219,7 @@ const RegisterArrayNode = ({
         <div>
           {Array.from({ length: arrayNode.count ?? 1 }).map((_, elementIndex) => {
             const elementId = `${id}-el-${elementIndex}`;
-            const elementBase = start + elementIndex * (arrayNode.stride ?? 4);
+            const elementBase = start + instanceOffset(arrayNode, elementIndex, 4);
             const isElementSelected = selectedId === elementId;
             const elementActionButton = onRegisterContextMenu ? (
               <button
@@ -220,7 +247,12 @@ const RegisterArrayNode = ({
                   id={elementId}
                   isSelected={isElementSelected}
                   label={`${arrayNode.name}[${elementIndex}] `}
-                  suffix={<span className="opacity-50">@ {toHex(elementBase)}</span>}
+                  suffix={
+                    <span className="opacity-50">
+                      @ {toHex(elementBase)}
+                      {banked ? ` (sel = ${elementIndex})` : ''}
+                    </span>
+                  }
                   onClick={() => {
                     onFocusTree();
                     onSelect({

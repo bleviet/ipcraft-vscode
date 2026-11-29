@@ -20,6 +20,7 @@ import {
 import { repackRegistersForward } from '../algorithms/RegisterRepacker';
 import { repackBlocksForward, repackBlocksBackward } from '../algorithms/AddressBlockRepacker';
 import { calculateBlockSize } from '../utils/blockSize';
+import { arrayFootprint } from '../../shared/registerSelector';
 
 // ---------------------------------------------------------------------------
 // Public result type
@@ -68,6 +69,7 @@ export interface RegisterRuntimeDef {
   __kind?: string;
   count?: number;
   stride?: number;
+  selector?: string | null;
   [key: string]: unknown;
 }
 
@@ -449,7 +451,7 @@ export class SpatialInsertionService {
    * Insert a new register immediately after the register at `selectedIndex`.
    *
    * The new register is offset at `selectedOffset + selectedSize` (4 bytes
-   * for regular registers, or `count * stride` for register arrays).
+   * for regular registers, or the array footprint for register arrays).
    * `repackRegistersForward` is applied to keep subsequent registers
    * contiguous.
    *
@@ -473,7 +475,7 @@ export class SpatialInsertionService {
     // Compute the size of the selected entry (4 bytes, or array footprint).
     let selectedSize = 4;
     if (selected.__kind === 'array') {
-      selectedSize = (selected.count ?? 1) * (selected.stride ?? 4);
+      selectedSize = arrayFootprint(selected, 4);
     }
     const newOffset = selectedOffset + selectedSize;
 

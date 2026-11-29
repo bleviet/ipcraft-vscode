@@ -78,6 +78,7 @@ interpret it. It is therefore not a second verification oracle.
 | `includeQuartusProject` | `false` | Include Quartus project files |
 | `quartusDevice` | Setting value | Quartus device part |
 | `indentStyle`, `indentSize` | Pack or setting value | Indentation of generated HDL, Tcl, XDC, and SDC files |
+| `registerArrayStyle` | `flat` | HDL shape of register arrays: `flat` or `indexed` (see [Register arrays](#register-arrays)); the setting is `ipcraft.generate.registerArrayStyle` |
 | `framework`, `engine` | Setting value | Testbench framework (`cocotb`, `vunit`) and simulator |
 
 The IP Core toolbar writes the common choices to the current file or workspace
@@ -129,6 +130,151 @@ A wrapper of your own that sets `G_REG_WRITE => true` must hold `wr_addr`,
 `wr_data` and `wr_strb` stable until the register write and must account for
 the extra cycle.
 
+## Register arrays
+
+A register array (`count` greater than 1) is a group of registers or a single
+register that repeats every `stride` bytes. The generated register file has two
+shapes for it, chosen with the setting `ipcraft.generate.registerArrayStyle`,
+the generation option `registerArrayStyle` or, on the command line,
+`--register-array-style <flat|indexed>`. The software-visible address map is
+the same in both shapes: every instance of every register is at the same
+address, and addresses between the element registers (padding inside the
+stride) are unmapped, so a write is ignored and a read returns 0.
+
+| Style | Generated HDL |
+|---|---|
+| `flat` (default) | Every instance is a register of its own: `CHANNEL_0_GAIN`, `CHANNEL_1_GAIN`, ... in the package, one record member, one write select and one block of logic per instance |
+| `indexed` | Array types, one write select and one block of logic per element register; the instance index is derived from the bus address |
+
+For a group array `CHANNEL` (4 instances) with the registers `GAIN` and
+`STATUS`, the indexed package declares an element record per direction, an
+array of it and one member of each aggregate:
+
+```vhdl
+constant C_ARR_CHANNEL_BASE   : natural := 64;  -- address of instance 0
+constant C_ARR_CHANNEL_COUNT  : natural := 4;
+constant C_ARR_CHANNEL_STRIDE : natural := 16;  -- bytes between instances
+
+type t_arr_channel_sw2hw is record
+  gain : t_reg_channel_gain;
+end record;
+type t_arr_channel_sw2hw_array is array (0 to C_ARR_CHANNEL_COUNT-1) of t_arr_channel_sw2hw;
+
+type t_regs_sw2hw is record
+  ctrl    : t_reg_ctrl;
+  channel : t_arr_channel_sw2hw_array;
+end record;
+```
+
+Core logic reads `regs_in.channel(i).gain` instead of `regs_in.channel_2_gain`
+and can loop over the instances. A flat array (`SAMPLE_CNT`, no child
+registers) becomes an array of the register type instead, with no wrapper
+record: `regs_in.sample_cnt(i).<field>`, and likewise `sample_cnt_pulse(i)`,
+`sample_cnt_clear(i)` and `sample_cnt_val(i)` for event pulses and hardware
+values. `C_REG_<name>_ADDR` of an element register is its address in instance 0.
+
+The register file keeps one write select per element register. It derives the
+instance from the write address (`(address - base) / stride`), registers the
+index together with the selects when `G_REG_WRITE` is `true`. A read derives
+its own index and the register inside the element from the read address and
+selects the same register of instance 0. W1C, self-clearing and change-of-state arbitration run every
+clock for every instance. Only the outermost array is indexed: an array inside
+an array element is unrolled in the element (`CHANNEL_TAP_0`, `CHANNEL_TAP_1`).
+Registers that are not in an array are the same in both styles, and a core
+without arrays generates identical files in both.
+
+The element record types and their reset constants of a group array are named
+`t_arr_<name>_sw2hw`, `t_arr_<name>_hw2sw` (arrays: `..._array`) and
+`C_ARR_<NAME>_SW2HW_RESET`, `C_ARR_<NAME>_HW2SW_RESET`, so an array named
+`REGS` does not clash with `t_regs_sw2hw`.
+
+In SystemVerilog the same shape is built from packed structs. The aggregate
+structs keep their names. A group array is a packed array of an element struct
+per direction (`arr_<name>_sw2hw_t`, `arr_<name>_hw2sw_t`), a flat array is a
+packed array of the register struct, and the address constants are localparams:
+
+```systemverilog
+localparam int C_ARR_CHANNEL_BASE   = 64;  // address of instance 0
+localparam int C_ARR_CHANNEL_COUNT  = 4;
+localparam int C_ARR_CHANNEL_STRIDE = 16;  // bytes between instances
+
+typedef struct packed {
+  channel_gain_t gain;
+} arr_channel_sw2hw_t;
+
+typedef struct packed {
+  ctrl_t ctrl;
+  arr_channel_sw2hw_t [C_ARR_CHANNEL_COUNT-1:0] channel;
+} regs_sw2hw_t;
+```
+
+Core logic reads `regs_in.channel[i].gain`. The SystemVerilog register file does
+not index with a variable: it uses a generate loop per array, so each instance
+has its own write process whose write address is `REG_<element>_ADDR + k *
+C_ARR_<array>_STRIDE` and its own read word, and the read process selects the
+instance from the read address. The interface, the address map and the behavior
+are the same as in VHDL, and the generate loops are not visible to the core.
+A register without fields has no struct type in the SystemVerilog package, in
+either style. In a banked array the write address is the window address and the write
+condition compares the selector field with `k`.
+
+A register inside a group array whose name is a reserved word of VHDL or
+SystemVerilog, such as `PARAMETER`, becomes the record member `parameter_reg`.
+
+An array is indexed only when the indexed shape describes the same address map
+as the flat one. It stays unrolled, with the flat names (`CHANNEL_0_GAIN`, ...)
+and no entry in `register_arrays`, when an element register starts at or beyond
+the stride, when a register outside the array (a scalar, or an instance of
+another array) has an address inside the span `[offset, offset + count * stride)`
+of the array, or when a name the indexed shape introduces clashes with another
+register name, also with the suffixes the generated records, types and signals
+add to a name, or, for the members of one element, after the reserved-word
+mapping above. Other arrays of the same core are indexed
+independently.
+
+### Banked arrays
+
+An array with a `selector` (needs `apiVersion: "1.4"`, see
+[Specification Schemas](specification-schemas.md#banked-register-arrays)) has one
+address window. Generation treats it as follows:
+
+- The flat register list holds the registers of the array once, at the window,
+  named without an instance index (`CHANNEL_GAIN`, or `SAMPLE_CNT` for a flat
+  array). The register map of `component.xml`, the datasheet and the
+  verification manifest list it the same way.
+- The HDL always uses array types for it, whatever `registerArrayStyle` is: the
+  style only decides how direct arrays are generated. Hardware sees every
+  instance (`regs_in.channel(i).gain`, `regs_in.channel[i].gain`), and the
+  constants `C_ARR_<NAME>_BASE`, `_COUNT`, `_STRIDE` and `_END` (the end of the
+  window) describe it.
+- Software reads and writes the instance whose index is the value of the
+  selector field. A write goes to that instance only. A value of `count` or more
+  selects no instance: reads return 0 and writes are ignored, as for padding
+  inside the window. Hardware events (W1C pulses, self-clearing, change of state)
+  still reach every instance every clock.
+- The VHDL register file reads the selector from the stored register at the
+  register write, not registered with the write selects, so with `G_REG_WRITE`
+  a transfer that writes the selector takes effect for the next transfer.
+- In the generated cocotb tests the registers of a banked array are marked
+  `banked` in `verification_manifest.json`; the generic reset, access and random
+  checks skip them, and their addresses stay mapped.
+
+Generation fails, with the issues listed, when a `selector` breaks a rule (code
+`selector.*`: not an array, nested, malformed, selector register or field
+missing or unsuitable, field too narrow, an element register that does not end
+inside the stride window: its offset plus its size in bytes must be at most
+`stride`), when the core declares an `apiVersion` older than `1.4` (`selector.formatVersion`),
+or when the window cannot be generated (`selector.notIndexable`): another
+register lies inside the window, or the names generated for the array clash with
+another register. A banked array has no unrolled form, so unlike a direct array
+it never falls back to flat registers.
+
+The release gate (the check before a release is created) runs the same
+`selector.*` checks for both register array styles, `flat` and `indexed`,
+because it does not know the style a design is generated in later. A banked
+array that cannot be generated in one of the two styles therefore blocks a
+release even though generating with the other style succeeds.
+
 ## Template data
 
 Templates use Nunjucks and have a `.j2` suffix. IPCraft searches the selected
@@ -154,7 +300,10 @@ Common template values:
 | `bus_type` | Short bus name used by templates |
 | `has_memory_mapped_slave` | Whether register-bus output is needed |
 | `has_endian_swap` | Whether top-level endian reflow logic is needed |
-| `registers` | Registers sorted by address |
+| `registers` | Registers sorted by address, with every instance of a register array as a register of its own |
+| `register_array_style` | `flat` or `indexed`: the style of direct arrays. A banked array is always rendered with array types |
+| `register_arrays` | One entry per register array rendered with array types (one that stays unrolled has none): `name` (the prefixed array name, without `_<i>`), `count`, `stride`, `offset` (byte address of instance 0, or of the window of a banked array), `kind` (`group` or `flat`) and `selector` (`{ register, field, width }` of a banked array, else `null`) |
+| `indexed` | The same lists as the top-level `registers`, `sw_registers`, `hw_registers`, `w1c_registers`, `sc_registers`, `cos_registers` and `mixed_registers`, but with one register per element register of an array (carrying `array`: `name`, `member`, `count`, `stride`, `offset`) instead of one per instance. Scalar registers are unchanged. Equal to the flat lists when `register_arrays` is empty |
 | `address_word_addressed` | Whether the Avalon-MM `address` port is word-addressed, that is narrower than `addr_width` (also set on each expanded bus interface) |
 | `address_shift` | `log2` of the bytes per data word when `address_word_addressed`, else 0; the wrapper shifts the port value left by it, and a testbench drives byte offset `>>` it |
 | `bus_ports`, `user_ports` | Physical interface and standalone ports |
@@ -176,7 +325,11 @@ before publishing a pack.
 The versioned template-data schema is
 `src/generator/contract/template_context.schema.json`. Template variables use
 snake case by design; TypeScript and IPCraft schema properties use camel case.
-The current contract version is 1.8.0. Version 1.8.0 adds `extensions` on the registers and
+The current contract version is 1.9.0. Version 1.9.0 adds `register_array_style`,
+`register_arrays` and `indexed` for register arrays rendered with array types (the
+indexed style, and banked arrays). The existing register
+lists are unchanged, but a pack pinned to `~1.8` is rejected and must update its range.
+Version 1.8.0 adds `extensions` on the registers and
 fields of `memory_maps`: the vendor extension keys (`x-...`) of the `.mm.yml` entry, verbatim,
 e.g. `reg.extensions['x-readSideEffect']`, `version_ref` on those registers and fields, and per map
 `versions`: each version of the map's `versionHistory` (oldest first) with `version`, `register_set`,

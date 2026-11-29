@@ -8,7 +8,7 @@ import { IpCoreScaffolder, applyExecutableMode } from '../generator/IpCoreScaffo
 import { ResourceRoots } from './ResourceRoots';
 import { updateFileSets } from './FileSetUpdater';
 import type { GenerateOptions } from '../generator/types';
-import { readGenerationIndentation } from '../generator/generationSettings';
+import { readGenerationIndentation, readRegisterArrayStyle } from '../generator/generationSettings';
 import { StagingPanel } from '../providers/StagingPanel';
 import type { StagedFile, StagingAction } from '../providers/StagingPanel';
 import { classifyModifiedFile } from '../generator/staging/classifyStagedFile';
@@ -142,6 +142,9 @@ export async function runGenerator(
   const workspaceIndentation = readGenerationIndentation(
     vscode.workspace.getConfiguration(CONFIG_KEY_IPCRAFT_GENERATE)
   );
+  const registerArrayStyle = readRegisterArrayStyle(
+    vscode.workspace.getConfiguration(CONFIG_KEY_IPCRAFT_GENERATE)
+  );
 
   // Phase 1: Generate all file content in memory (no disk writes).
   // Use a neutral label — the operation title is reserved for Phase 4 when files are written.
@@ -158,6 +161,7 @@ export async function runGenerator(
       );
       dryResult = await generator.generateAll(ipCoreUri.fsPath, outputDir, {
         workspaceIndentation,
+        registerArrayStyle,
         ...options,
         sourceText,
         dryRun: true,
