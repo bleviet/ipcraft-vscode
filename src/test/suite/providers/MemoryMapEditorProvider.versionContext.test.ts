@@ -98,6 +98,7 @@ describe('MemoryMapEditorProvider version context wiring', () => {
         versionScheme: 'major.minor',
         version: '1.2',
         ipCorePath: 'ip/uart.ip.yml',
+        apiVersion: '1.0',
       },
     });
   });

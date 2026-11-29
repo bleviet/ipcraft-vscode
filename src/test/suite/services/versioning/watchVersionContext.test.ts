@@ -75,6 +75,7 @@ describe('watchVersionContext', () => {
     versionScheme: 'major.minor',
     version,
     ipCorePath: 'ip/uart.ip.yml',
+    apiVersion: '1.0',
   });
 
   it('sends the initial context right away', async () => {

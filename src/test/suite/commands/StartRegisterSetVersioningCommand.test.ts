@@ -258,11 +258,18 @@ describe('startRegisterSetVersioning', () => {
 
   describe('pre-1.3 owning .ip.yml migration (#342)', () => {
     const fakeRoots = {} as ResourceRoots;
+    const warn = (): jest.Mock => vscode.window.showWarningMessage as jest.Mock;
 
-    it('migrates a pre-1.3 .ip.yml to 1.3 before writing versionHistory when resourceRoots is provided', async () => {
+    beforeEach(() => {
+      (migrateSpecText as jest.Mock).mockReset();
+      warn().mockReset();
+    });
+
+    it('prompts and migrates a pre-1.3 .ip.yml before writing versionHistory when confirmed', async () => {
       const pre13 = core(undefined, '1.4.1', '1.2');
       const upgraded = core(undefined, '1.4.1', '1.3');
       const store = install({ [IP]: pre13, [MM]: MAP });
+      warn().mockResolvedValue('Migrate and Start');
       (migrateSpecText as jest.Mock).mockResolvedValue({
         kind: 'ipCore',
         result: {
@@ -276,6 +283,11 @@ describe('startRegisterSetVersioning', () => {
 
       await startRegisterSetVersioning(uriFor(IP), fakeRoots);
 
+      expect(warn()).toHaveBeenCalledWith(
+        expect.stringContaining("core.ip.yml declares apiVersion '1.2'"),
+        { modal: true },
+        'Migrate and Start'
+      );
       expect(migrateSpecText).toHaveBeenCalledWith(IP, pre13, fakeRoots);
       expect(store.applied).toEqual([IP, MM]);
       expect(store.save).toHaveBeenCalledTimes(2);
@@ -286,10 +298,45 @@ describe('startRegisterSetVersioning', () => {
       );
     });
 
+    it('reports result.toVersion in the toast rather than hardcoding 1.3', async () => {
+      const pre13 = core(undefined, '1.4.1', '1.2');
+      const upgraded = core(undefined, '1.4.1', '1.4');
+      install({ [IP]: pre13, [MM]: MAP });
+      warn().mockResolvedValue('Migrate and Start');
+      (migrateSpecText as jest.Mock).mockResolvedValue({
+        kind: 'ipCore',
+        result: {
+          text: upgraded,
+          changed: true,
+          fromVersion: '1.2',
+          toVersion: '1.4',
+          mutationCount: 1,
+        },
+      });
+
+      await startRegisterSetVersioning(uriFor(IP), fakeRoots);
+
+      expect(info()).toHaveBeenCalledWith(
+        expect.stringContaining("Upgraded core.ip.yml to apiVersion '1.4'")
+      );
+    });
+
+    it('writes nothing when the user cancels the migration confirmation modal', async () => {
+      const store = install({ [IP]: core(undefined, '1.4.1', '1.0'), [MM]: MAP });
+      warn().mockResolvedValue(undefined);
+
+      await startRegisterSetVersioning(uriFor(IP), fakeRoots);
+
+      expect(migrateSpecText).not.toHaveBeenCalled();
+      expect(store.applied).toEqual([]);
+      expect(store.save).not.toHaveBeenCalled();
+    });
+
     it('leaves an already-dirty pre-1.3 .ip.yml unsaved when migrating', async () => {
       const pre13 = core(undefined, '1.4.1', null);
       const upgraded = core(undefined, '1.4.1', '1.3');
       const store = install({ [IP]: pre13, [MM]: MAP }, [IP]);
+      warn().mockResolvedValue('Migrate and Start');
       (migrateSpecText as jest.Mock).mockResolvedValue({
         kind: 'ipCore',
         result: {

@@ -1,11 +1,15 @@
 import { useMemo } from 'react';
 import type { NormalizedMemoryMap } from '../../domain/internal.types';
 import { normalizeMemoryMap } from '../../domain/parse';
+import { IP_CORE_FORMAT_VERSIONS, type IpCoreFormatVersion } from '../../shared/ipCoreFormat';
+import { isVersionedMap } from '../../shared/versioning/planRelease';
 import {
   validateVersionRefs,
   type VersionRefIssue,
 } from '../../shared/versioning/validateVersionRefs';
 import type { VersionContext } from '../../shared/versioning/versionContext';
+
+const VERSIONING_FORMAT: IpCoreFormatVersion = '1.3';
 
 /** The `$version` diagnostics that belong to one register: its own and those of its fields. */
 export interface RegisterVersionIssues {
@@ -33,12 +37,31 @@ export function computeVersionRefIssues(
   map: NormalizedMemoryMap,
   context: VersionContext
 ): VersionRefIssue[] {
+  const issues: VersionRefIssue[] = [];
+  if (
+    context.status === 'resolved' &&
+    context.apiVersion !== undefined &&
+    isVersionedMap(map) &&
+    IP_CORE_FORMAT_VERSIONS.indexOf(context.apiVersion as IpCoreFormatVersion) >= 0 &&
+    IP_CORE_FORMAT_VERSIONS.indexOf(context.apiVersion as IpCoreFormatVersion) <
+      IP_CORE_FORMAT_VERSIONS.indexOf(VERSIONING_FORMAT)
+  ) {
+    issues.push({
+      severity: 'error',
+      code: 'versionRef.formatVersion',
+      path: [],
+      message: `${context.ipCorePath ?? 'The owning .ip.yml'} declares apiVersion '${context.apiVersion}'; $version references and versionHistory need apiVersion '${VERSIONING_FORMAT}' (run "Migrate .ip.yml / .mm.yml to Latest Format" or ipcraft migrate)`,
+    });
+  }
   const scheme = context.status === 'resolved' ? (context.versionScheme ?? null) : null;
-  return validateVersionRefs(
-    map.addressBlocks,
-    scheme,
-    map.versionHistory ? { value: map.versionHistory, parseSnapshot } : undefined
+  issues.push(
+    ...validateVersionRefs(
+      map.addressBlocks,
+      scheme,
+      map.versionHistory ? { value: map.versionHistory, parseSnapshot } : undefined
+    )
   );
+  return issues;
 }
 
 /**

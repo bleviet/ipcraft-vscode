@@ -80,6 +80,29 @@ describe('computeVersionRefIssues', () => {
     expect(issues[0].path).toEqual([]);
     expect(issues[0].message).toContain('No version register');
   });
+
+  it('reports a root error when a versioned map is owned by a pre-1.3 core (#342)', () => {
+    const versioned = mapOf([versionRegister(0)]);
+    const unversioned = mapOf([{ name: 'PLAIN', offset: 0 }]);
+    const pre13: VersionContext = { ...resolved, ipCorePath: 'ip/uart.ip.yml', apiVersion: '1.2' };
+    const current: VersionContext = {
+      ...resolved,
+      ipCorePath: 'ip/uart.ip.yml',
+      apiVersion: '1.3',
+    };
+
+    const issues = computeVersionRefIssues(versioned, pre13);
+    expect(issues).toEqual([
+      expect.objectContaining({
+        severity: 'error',
+        code: 'versionRef.formatVersion',
+        path: [],
+        message: expect.stringContaining("ip/uart.ip.yml declares apiVersion '1.2'"),
+      }),
+    ]);
+    expect(computeVersionRefIssues(unversioned, pre13)).toEqual([]);
+    expect(computeVersionRefIssues(versioned, current)).toEqual([]);
+  });
 });
 
 describe('indexVersionRefIssues', () => {

@@ -3,7 +3,11 @@ import * as vscode from 'vscode';
 import * as yaml from 'js-yaml';
 import { migrateSpecText } from '../services/migrateSpecText';
 import type { ResourceRoots } from '../services/ResourceRoots';
-import { applyDocumentPathEdits, saveDocument } from '../services/versioning/documentEdits';
+import {
+  applyDocumentPathEdits,
+  replaceDocumentText,
+  saveDocument,
+} from '../services/versioning/documentEdits';
 import { loadMapFiles } from '../services/versioning/RegisterSetReleaseService';
 import { readVersionContext } from '../services/versioning/watchVersionContext';
 import {
@@ -30,6 +34,7 @@ const logger = new Logger('StartRegisterSetVersioning');
 
 /** First `.ip.yml` format with `versionHistory`. */
 const VERSIONING_FORMAT: IpCoreFormatVersion = '1.3';
+const MIGRATE_AND_START = 'Migrate and Start';
 
 interface Target {
   coreDocument: vscode.TextDocument;
@@ -59,26 +64,6 @@ function checkCoreApiVersion(text: string): FormatCheck {
     return { kind: 'upgrade-needed', fromVersion: read.version };
   }
   return { kind: 'ok' };
-}
-
-async function replaceDocumentText(
-  document: vscode.TextDocument,
-  newText: string
-): Promise<boolean> {
-  if (newText === document.getText()) {
-    return false;
-  }
-  const lastLine = document.lineAt(Math.max(0, document.lineCount - 1));
-  const edit = new vscode.WorkspaceEdit();
-  edit.replace(
-    document.uri,
-    new vscode.Range(0, 0, lastLine.lineNumber, lastLine.text.length),
-    newText
-  );
-  if (!(await vscode.workspace.applyEdit(edit))) {
-    throw new Error(`The editor rejected the edit of ${document.uri.fsPath}.`);
-  }
-  return true;
 }
 
 /** The IP core at workspace-relative `ipCorePath` (as the version context reports it). */
@@ -200,20 +185,29 @@ export async function startRegisterSetVersioning(
         );
         return;
       }
-      const { result } = await migrateSpecText(
+      const picked = await vscode.window.showWarningMessage(
+        `${coreName} declares apiVersion '${formatCheck.fromVersion}', but versionHistory requires apiVersion '${VERSIONING_FORMAT}'. Migrate ${coreName} to the latest format and start register-set versioning?`,
+        { modal: true },
+        MIGRATE_AND_START
+      );
+      if (picked !== MIGRATE_AND_START) {
+        logger.info('Start register-set versioning cancelled: user declined core migration');
+        return;
+      }
+      const migration = await migrateSpecText(
         coreDocument.uri.fsPath,
         coreDocument.getText(),
         resourceRoots
       );
-      if (result.changed) {
+      if (migration.kind === 'ipCore' && migration.result.changed) {
         const coreWasDirty = coreDocument.isDirty;
-        if (await replaceDocumentText(coreDocument, result.text)) {
+        if (await replaceDocumentText(coreDocument, migration.result.text)) {
           if (coreWasDirty) {
             unsaved.push(coreName);
           } else {
             await saveDocument(coreDocument);
           }
-          upgradedCoreNote = ` Upgraded ${coreName} to apiVersion '${VERSIONING_FORMAT}'.`;
+          upgradedCoreNote = ` Upgraded ${coreName} to apiVersion '${migration.result.toVersion}'.`;
         }
       }
     }

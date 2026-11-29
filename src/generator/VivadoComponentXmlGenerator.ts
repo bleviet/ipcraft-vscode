@@ -939,7 +939,7 @@ function renderRegister(reg: FlatRegister, regWidth: number): string[] {
   // reset is a 1685-2014 feature). Compose the register reset word from the
   // register's own reset value OR'd with each field reset shifted to its bit
   // offset. <spirit:reset> sits after <spirit:access> and before the fields.
-  const resetValue = composeRegisterReset(reg);
+  const resetValue = composeRegisterReset(reg, Math.max(size, regWidth));
   if (resetValue !== BigInt(0)) {
     lines.push('          <spirit:reset>');
     lines.push(
@@ -959,10 +959,16 @@ function renderRegister(reg: FlatRegister, regWidth: number): string[] {
  * reset word. Field resets are shifted to their bit offsets and OR'd in, on top
  * of any register-level reset; OR (not add) keeps it idempotent when the
  * register-level value already encodes the field bits. Computed with BigInt so
- * 64-bit+ registers never suffer 32-bit shift wraparound or float rounding.
+ * 64-bit+ registers never suffer 32-bit shift wraparound or float rounding, and
+ * widened to cover the block's default register width and every authored field
+ * bit range (even when a register omits explicit `size`, see #333).
  */
-function composeRegisterReset(reg: FlatRegister): bigint {
-  const width = reg.size > 0 ? reg.size : 32;
+function composeRegisterReset(reg: FlatRegister, fallbackWidth: number): bigint {
+  const maxFieldBit = reg.fields.reduce(
+    (max, field) => Math.max(max, field.offset + Math.max(1, field.width)),
+    0
+  );
+  const width = Math.max(reg.size > 0 ? reg.size : fallbackWidth, fallbackWidth, maxFieldBit);
   const widthMask = (BigInt(1) << BigInt(width)) - BigInt(1);
   let reset = reg.resetValue > 0 ? BigInt(Math.trunc(reg.resetValue)) & widthMask : BigInt(0);
   for (const field of reg.fields) {

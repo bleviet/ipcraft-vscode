@@ -1,6 +1,7 @@
 import * as path from 'path';
 import * as yaml from 'js-yaml';
 import { resolveMemoryMapImportPath } from '../imports/resolveMemoryMapImports';
+import { readIpCoreFormatVersion } from '../../shared/ipCoreFormat';
 import type { VersionContext } from '../../shared/versioning/versionContext';
 import { parseVersionScheme } from '../../shared/versioning/versionScheme';
 
@@ -69,10 +70,12 @@ export function resolveVersionContext(
   }
   const [{ core, data }] = owners;
   const vlnv = (data.vlnv ?? {}) as Raw;
+  const format = readIpCoreFormatVersion(data);
   return {
     status: 'resolved',
     versionScheme: parseVersionScheme(vlnv.versionScheme),
     version: String(vlnv.version ?? ''),
     ipCorePath: core.relPath,
+    ...(format.ok ? { apiVersion: format.version } : {}),
   };
 }

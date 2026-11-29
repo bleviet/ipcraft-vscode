@@ -1019,6 +1019,39 @@ describe('$version references in generation', () => {
         "REG_VERSION_ADDR: rd_data_int <= 64'h10402000000172A;"
       );
     });
+
+    it('preserves full 64-bit component.xml resets even when registers omit explicit size under defaultRegWidth: 64', async () => {
+      const CASE_64_IMPLICIT_SIZE = `
+    - name: VERSION
+      offset: 0x00
+      fields:
+      - { name: MAJOR, bits: '[63:56]', resetValue: $version.major }
+      - { name: MINOR, bits: '[55:48]', resetValue: $version.minor }
+      - { name: PATCH, bits: '[47:40]', resetValue: $version.patch }
+      - { name: CRC16, bits: '[15:0]', resetValue: $version.crc16 }
+    - name: SCRATCH
+      offset: 0x08
+      fields:
+      - { name: TAG, bits: '[63:56]', access: read-write, resetValue: 0xA5 }
+`;
+      const result = await generate(
+        { registers: CASE_64_IMPLICIT_SIZE, dataWidth: 64, targets: ['vivado'] },
+        { hdlLanguage: 'vhdl' }
+      );
+      expect(result.success).toBe(true);
+      const xml = result.generatedContents!['xilinx/component.xml'];
+      const verSection = xml.slice(
+        xml.indexOf('<spirit:name>VERSION</spirit:name>'),
+        xml.indexOf('<spirit:name>SCRATCH</spirit:name>')
+      );
+      const scratchSection = xml.slice(xml.indexOf('<spirit:name>SCRATCH</spirit:name>'));
+      expect(verSection).toContain(
+        '<spirit:value spirit:format="long">0x10402000000172A</spirit:value>'
+      );
+      expect(scratchSection).toContain(
+        '<spirit:value spirit:format="long">0xA500000000000000</spirit:value>'
+      );
+    });
   });
 
   describe('version-only VHDL top-level without user ports (#340)', () => {

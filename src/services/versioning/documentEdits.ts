@@ -2,17 +2,15 @@ import * as vscode from 'vscode';
 import { applyPathEdits, type PathEdit } from '../../yamledit';
 
 /**
- * Applies `edits` to `document` as ONE format-preserving whole-text replacement (the same host
- * write pattern as the spec upgrade command, which keeps open custom editors in sync through the
- * document change). Returns false when the edits change nothing; throws if the editor rejects it.
+ * Replaces the full text of `document` in ONE WorkspaceEdit (the same host write pattern as the
+ * spec upgrade command, which keeps open custom editors in sync through the document change).
+ * Returns false when `newText` equals the current text; throws if the editor rejects it.
  */
-export async function applyDocumentPathEdits(
+export async function replaceDocumentText(
   document: vscode.TextDocument,
-  edits: PathEdit[]
+  newText: string
 ): Promise<boolean> {
-  const text = document.getText();
-  const newText = applyPathEdits(text, edits);
-  if (newText === text) {
+  if (newText === document.getText()) {
     return false;
   }
   const lastLine = document.lineAt(Math.max(0, document.lineCount - 1));
@@ -26,6 +24,17 @@ export async function applyDocumentPathEdits(
     throw new Error(`The editor rejected the edit of ${document.uri.fsPath}.`);
   }
   return true;
+}
+
+/**
+ * Applies `edits` to `document` as ONE format-preserving whole-text replacement.
+ * Returns false when the edits change nothing; throws if the editor rejects it.
+ */
+export async function applyDocumentPathEdits(
+  document: vscode.TextDocument,
+  edits: PathEdit[]
+): Promise<boolean> {
+  return replaceDocumentText(document, applyPathEdits(document.getText(), edits));
 }
 
 export async function saveDocument(document: vscode.TextDocument): Promise<void> {

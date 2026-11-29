@@ -32,6 +32,7 @@ describe('resolveVersionContext', () => {
       versionScheme: 'major.minor.patch',
       version: '1.4.2',
       ipCorePath: 'ip/uart/uart.ip.yml',
+      apiVersion: '1.0',
     });
   });
 
@@ -119,6 +120,15 @@ describe('resolveVersionContext', () => {
       versionScheme: 'free',
       version: 'v1.4-rc',
       ipCorePath: 'ip/uart/uart.ip.yml',
+      apiVersion: '1.0',
+    });
+  });
+
+  it('reports the declared apiVersion on the resolved context', () => {
+    const text = `apiVersion: '1.3'\nvlnv: { vendor: a, library: b, name: c, version: '1.4.2', versionScheme: major.minor.patch }\nmemoryMaps:\n  import: ./uart.mm.yml\n`;
+    expect(resolveVersionContext(mm, [core('ip/uart/uart.ip.yml', text)])).toMatchObject({
+      status: 'resolved',
+      apiVersion: '1.3',
     });
   });
 
