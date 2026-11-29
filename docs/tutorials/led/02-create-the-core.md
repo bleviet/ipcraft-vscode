@@ -18,8 +18,9 @@ and open it in VS Code).
 1. Open your empty project folder in VS Code.
 2. Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) and run
    **IPCraft: New IP Core**.
-3. When prompted for the file name, replace the suggested `new_ip_core.ip` with
-   `led_controller_avmm.ip` (IPCraft appends `.yml`) and press `Enter`.
+3. When prompted for the file name, replace the suggested `new_ip_core.ip.yml`
+   with `led_controller_avmm.ip.yml` (or simply `led_controller_avmm`) and press
+   `Enter`.
 
 The visual **IP Core editor** opens with a blank core block on the canvas.
 

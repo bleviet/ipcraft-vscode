@@ -154,16 +154,17 @@ toggles every ~0.67 s, while bit 1 (`HEARTBEAT_TOGGLED`) stays latched at `1`
 Now write `0x2` to `EVENTS` to clear the W1C `HEARTBEAT_TOGGLED` bit, then read
 `EVENTS` again a moment later. Because calling `debug_console.py` directly
 bypasses the `Makefile`'s environment wrapper, make sure `system-console`
-(`<quartus>/sopc_builder/bin`) is on `PATH` first (for example,
-`export PATH="$QUARTUS_ROOTDIR/sopc_builder/bin:$PATH"` if you only had
-`quartus_sh` on `PATH` or `QUARTUS_ROOTDIR` set):
+(`<quartus>/sopc_builder/bin`) is on `PATH` first — for example,
+`export PATH="$(dirname "$(command -v quartus_sh)")/../sopc_builder/bin:$PATH"`
+(or `"$QUARTUS_ROOTDIR/sopc_builder/bin"` if you use `QUARTUS_ROOTDIR`; with
+`USE_DOCKER=1`, run `debug_console.py` inside the Quartus container instead):
 
 ```bash
 python3 ../debug/debug_console.py --timeout 60 write EVENTS 0x2
 python3 ../debug/debug_console.py --timeout 60 read EVENTS
 ```
 
-Expected output:
+Example output:
 
 ```text
 Wrote EVENTS = 0x00000002, readback = 0x00000000 [PASS]
@@ -175,9 +176,12 @@ and on the subsequent read:
 EVENTS = 0x00000003 (3)
 ```
 
-Immediately after writing `0x2`, the same System Console session reads bit 1
-back as `0` (`[PASS]`). By the next command, another heartbeat edge has already
-occurred and re-latched `HEARTBEAT_TOGGLED` to `1`.
+Because bit 0 (`HEARTBEAT_ACTIVE`) toggles every ~0.67 s, it can be either `0`
+or `1` on any read — only bit 1 (`HEARTBEAT_TOGGLED`) is fixed by this check:
+immediately after writing `0x2`, the same System Console session reads bit 1
+back as `0` (`readback = 0x00000000` or `0x00000001`, `[PASS]`). By the next
+command, another heartbeat edge has already occurred and re-latched bit 1 to `1`
+(`0x00000002` or `0x00000003`).
 
 ## 5. Decode the captured value in the Data Inspector
 
@@ -219,7 +223,8 @@ For more on decoding captured hardware values, see
     make download-elf DOWNLOAD_FLAGS="-o -g"
     ```
 
-    In the JTAG UART pane, `led_demo.c` prints:
+    In the JTAG UART pane, `led_demo.c` prints (example output — `EVENTS` may be
+    `0x2` or `0x3` depending on bit 0 at startup):
 
     ```text
     led_demo VERSION 0x100

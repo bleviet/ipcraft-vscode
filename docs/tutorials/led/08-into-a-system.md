@@ -77,7 +77,7 @@ instantiates it.
 
 ## 4. Check the address map
 
-Click **Toggle Bottom Panel** to open the **Address Map** tab. Hover or click
+Click **Toggle Bottom Panel** to open the **Address map** tab. Hover or click
 the `led_ctrl.S_AVMM` row to highlight it on the canvas.
 
 The address map on `niosv.data_manager` places the peripherals at:

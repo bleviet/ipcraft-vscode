@@ -87,17 +87,19 @@ your edits.
 - `rtl/led_controller_avmm_core.vhd` matches
   `examples/tutorial/led/06-verify-in-simulation/rtl/led_controller_avmm_core.vhd`.
 - If you have GHDL installed, you can optionally confirm the RTL compiles
-  cleanly before Part 6:
+  cleanly before Part 6 (using a throwaway workdir so `tb/sim_build` stays clean
+  for cocotb):
 
     ```bash
-    mkdir -p tb/sim_build && \
-    ghdl -i --std=08 -frelaxed --workdir=tb/sim_build \
+    mkdir -p build/ghdl-check && \
+    ghdl -i --std=08 -frelaxed --workdir=build/ghdl-check \
       rtl/led_controller_avmm_pkg.vhd \
       rtl/led_controller_avmm_regs.vhd \
       rtl/led_controller_avmm_core.vhd \
       rtl/led_controller_avmm_avmm.vhd \
       rtl/led_controller_avmm.vhd && \
-    ghdl -m --std=08 -frelaxed --workdir=tb/sim_build -Ptb/sim_build led_controller_avmm
+    ghdl -m --std=08 -frelaxed --workdir=build/ghdl-check -Pbuild/ghdl-check led_controller_avmm && \
+    rm -rf build/ghdl-check
     ```
 
 ---

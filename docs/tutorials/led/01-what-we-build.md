@@ -21,13 +21,14 @@ files:
    (`S_AVMM`) that lets a processor reach the registers.
 2. **The register map (`led_controller_avmm.mm.yml`)** — defines the
    control and status registers (`LED_AVMM_CSR`) behind that bus:
-   - `VERSION` at offset `0x00` — read-only major (`1`) and minor (`0`) version
-     fields.
-   - `LED_PATTERN` at offset `0x04` — read-write 8-bit `PATTERN` field where
-     bit `N` drives `LED[N]`.
-   - `EVENTS` at offset `0x08` (added in Part 7) — a read-only
-     `HEARTBEAT_ACTIVE` status bit and a `read-write-1-to-clear`
-     `HEARTBEAT_TOGGLED` flag that hardware sets on every change.
+
+    - `VERSION` at offset `0x00` — read-only major (`1`) and minor (`0`) version
+      fields.
+    - `LED_PATTERN` at offset `0x04` — read-write 8-bit `PATTERN` field where
+      bit `N` drives `LED[N]`.
+    - `EVENTS` at offset `0x08` (added in Part 7) — a read-only
+      `HEARTBEAT_ACTIVE` status bit and a `read-write-1-to-clear`
+      `HEARTBEAT_TOGGLED` flag that hardware sets on every change.
 
 ## What IPCraft generates — and what you write
 

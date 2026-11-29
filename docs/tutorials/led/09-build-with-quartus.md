@@ -106,7 +106,7 @@ in `altera/quartus/`:
 2. Click **Fit**, then click **Resources** in the toolbar and open the
    **Resources** tab in the bottom panel.
 3. Because the Quartus report lives in the sibling `altera/quartus/` folder
-   rather than next to `led_avmm_system.tcl`, click **Choose Folder…**, navigate
+   rather than next to `led_avmm_system.tcl`, click **Choose Folder...**, navigate
    to `altera/quartus/`, and confirm.
 4. Click the `led_ctrl` row in the **Resources** table to select it on the
    diagram.
