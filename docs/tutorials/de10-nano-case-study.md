@@ -4,6 +4,10 @@ This case study shows where IPCraft fits in a complete Terasic DE10-Nano
 project. The maintained board files, build scripts, shared scenarios, and
 hardware results live with the generated designs under [`examples/`](https://github.com/bleviet/ipcraft-vscode/tree/main/examples).
 
+To build this peripheral step by step from an empty folder to a running board,
+follow the ten-part [Build an FPGA IP with IPCraft](led/index.md) tutorial
+series.
+
 ## System path
 
 ![Flow diagram: IPCraft .ip.yml and .mm.yml, Generated Avalon-MM peripheral, Platform Designer system, FPGA image, DE10-Nano board, Nios II or Nios V software, or System Console](../images/diagrams/tutorials-de10-nano-case-study-1.drawio.svg)
