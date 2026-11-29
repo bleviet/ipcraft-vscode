@@ -424,7 +424,9 @@ You can also turn it on yourself:
 
 The command records the core's version and the current layout as the first
 history entry of every imported memory map that has no history. A map that
-already has a history is left alone. For a `.mm.yml`, exactly one `.ip.yml` must
+already has a history is left alone. If the owning `.ip.yml` declares an
+`apiVersion` older than `1.3`, the command upgrades it to `1.3` first so
+generation accepts the new history. For a `.mm.yml`, exactly one `.ip.yml` must
 import it.
 
 Only memory maps imported from a `.mm.yml` can be versioned. An inline memory map
@@ -604,21 +606,25 @@ history.
 - A free-text version can be rejected by Vivado and Quartus. When you generate
   for either target with a version that is not purely dotted numbers, such as
   `1.2.0-rc1`, IPCraft warns: `Vivado expects a numeric IP version; '1.2.0-rc1'
-  may be rejected`. The Platform Designer `_hw.tcl` keeps the version text as it
-  is. File names derived from the version, such as the Vivado XGUI script,
-  replace every character other than letters, digits, and `_` with `_`.
+  may be rejected`. The Platform Designer `_hw.tcl` keeps the version text as
+  it is (Tcl-quoted when it contains spaces or Tcl metacharacters). File names
+  derived from the version, such as the Vivado XGUI script, replace every
+  character other than letters, digits, and `_` with `_`.
 - A versioned memory map (one with a `$version` reference or a
   `versionHistory`) needs `apiVersion: "1.3"` in its `.ip.yml`. Generation fails
   otherwise: `CSR_MAP: $version references and versionHistory need apiVersion
-  '1.3' in the owning .ip.yml, ...`. `ipcraft migrate` and the IP Core editor's
-  first edit (once the bus library is loaded) stamp `1.3`. The requirement
+  '1.3' in the owning .ip.yml, ...`. `ipcraft migrate`, **IPCraft: Start
+  Register-Set Versioning**, and the IP Core editor's first edit (once the bus
+  library is loaded) stamp `1.3`. The requirement
   exists for older IPCraft versions: they never schema-validate an imported
   `.mm.yml`, read `$version.major` as `0`, ignore `versionHistory`, and silently
   generate the version field as an ordinary register with a reset value of `0`.
   They do refuse an `.ip.yml` that declares `1.3`, so update IPCraft wherever
   versioned cores are generated.
 
-See the [specification schemas](../reference/specification-schemas.md) for the
+See the [step-by-step versioning tutorial](../tutorials/version-an-ip-core.md)
+for a complete walkthrough with simulation, the
+[specification schemas](../reference/specification-schemas.md) for the
 keys, the [command-line reference](../reference/command-line.md#generate-and-verify)
 for the CLI options, and the [command reference](../reference/commands.md) for
 the commands.
