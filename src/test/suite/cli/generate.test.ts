@@ -135,6 +135,34 @@ describe('runCliGenerate', () => {
     expect(entityVhd).not.toMatch(/^ +/m);
   });
 
+  it('threads --register-array-style through to the generated register package', async () => {
+    const inputPath = path.resolve(__dirname, '../../fixtures/register-arrays/array_regs.ip.yml');
+    const generatedPackage = async (registerArrayStyle?: 'flat' | 'indexed') => {
+      (fs.writeFile as unknown as jest.Mock).mockClear();
+      const result = await runCliGenerate(
+        {
+          ipYamlPath: inputPath,
+          outDir: '/tmp/cli-test-array-style',
+          targets: [],
+          hdlLanguage: 'vhdl',
+          registerArrayStyle,
+        },
+        resourceRoots
+      );
+      expect(result.success).toBe(true);
+      return (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
+        String(call[0]).includes('rtl/array_regs_pkg.vhd')
+      )?.[1] as string;
+    };
+
+    const indexed = await generatedPackage('indexed');
+    expect(indexed).toContain('type t_arr_ch_sw2hw_array is array (0 to C_ARR_CH_COUNT-1)');
+    const flat = await generatedPackage('flat');
+    expect(flat).toContain('ch_0_cfg : t_reg_ch_0_cfg;');
+    expect(flat).not.toContain('C_ARR_');
+    expect(await generatedPackage(undefined)).toBe(flat);
+  });
+
   it('applies a pack-declared indentation default when no CLI flags are passed (issue #160)', async () => {
     const tmp = fs2.mkdtempSync(path.join(os.tmpdir(), 'ipcraft-cli-pack-indent-'));
     const packDir = path.join(tmp, 'tab-pack');

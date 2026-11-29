@@ -1,6 +1,7 @@
 import type { PortPolarity } from '../shared/busContracts';
 
 export type HdlLanguage = 'vhdl' | 'systemverilog';
+export type RegisterArrayStyle = 'flat' | 'indexed';
 
 // ---------------------------------------------------------------------------
 // Scaffold Pack — manifest-driven code generation layout
@@ -151,6 +152,15 @@ export interface GenerateOptions {
    * generation.indentation > workspaceIndentation > built-in default (spaces/2).
    */
   workspaceIndentation?: import('./reindent').IndentationDefaults;
+  /**
+   * HDL shape of register arrays (count > 1). 'flat' (default) unrolls every array into
+   * independent registers named `<ARRAY>_<i>_<REG>`; 'indexed' emits array types, one piece
+   * of register logic per element register, and derives the instance from the bus address.
+   * The software-visible address map is identical (VHDL and SystemVerilog).
+   * VS Code call sites pass the `ipcraft.generate.registerArrayStyle` setting; the CLI
+   * passes `--register-array-style`.
+   */
+  registerArrayStyle?: RegisterArrayStyle;
   /** Testbench framework: 'cocotb' (default) or 'vunit'. */
   framework?: string;
   /** Simulation engine: 'ghdl' (default), 'icarus', 'verilator', 'questa'. */

@@ -69,6 +69,26 @@ describe('hashRegisterSet', () => {
     expect(hashOf(BASE)).toBe(baseHash);
   });
 
+  describe('selector (banked arrays)', () => {
+    it('leaves the hash of a map without selector as it was before selector existed', () => {
+      expect(baseHash).toBe('rs1-55ffed59f173313b');
+      expect(
+        canonicalJson(projectRegisterSet(parseMemoryMap(BASE).map.addressBlocks))
+      ).not.toContain('selector');
+    });
+
+    it('changes when an array gets a selector, and with the selector named', () => {
+      const banked = BASE.replace(
+        '          count: 4\n          stride: 4\n',
+        '          count: 4\n          stride: 4\n          selector: CTRL.MODE\n'
+      );
+      expect(banked).not.toBe(BASE);
+      expect(hashOf(banked)).not.toBe(baseHash);
+      expect(hashOf(banked.replace('CTRL.MODE', 'CTRL.EN'))).not.toBe(hashOf(banked));
+      expect(hashOf(banked)).toBe(hashOf(banked));
+    });
+  });
+
   describe('is unchanged by', () => {
     it('comments and blank lines', () => {
       const text = `# header comment\n${BASE.replace('- name: VERSION', '# the version\n\n        - name: VERSION')}\n# trailer\n`;

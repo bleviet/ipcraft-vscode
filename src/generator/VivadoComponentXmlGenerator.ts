@@ -5,6 +5,7 @@ import {
   projectResolvedBusPorts,
 } from './registerProcessor';
 import { parse, serialize, IPXACT_UNSUPPORTED } from '../shared/widthExprAst';
+import { addressInstances, isBankedArray } from '../shared/registerSelector/footprint';
 import { detectVivadoVersion } from '../utils/detectVivadoVersion';
 import { resolveFileSetRtlFiles } from '../utils/compilationOrder';
 import { parseVlnv, isValidVlnv } from '../utils/vlnv';
@@ -821,14 +822,16 @@ export function flattenRegisters(
       const count = Math.max(1, reg.count ?? 1);
       const stride = reg.stride ?? defaultRegBytes;
       const children = reg.registers ?? [];
-      for (let i = 0; i < count; i += 1) {
+      // A banked array has one window: its registers appear once and carry no instance index.
+      const indexed = count > 1 && !isBankedArray(reg);
+      for (let i = 0; i < Math.min(count, addressInstances(reg)); i += 1) {
         const instanceOffset = regOffset + i * stride;
         if (children.length > 0) {
-          const instancePrefix = count > 1 ? `${prefix}${regName}_${i}_` : `${prefix}${regName}_`;
+          const instancePrefix = indexed ? `${prefix}${regName}_${i}_` : `${prefix}${regName}_`;
           flattenRegisters(children, instanceOffset, instancePrefix, defaultRegBytes, out);
         } else {
           out.push({
-            name: `${prefix}${regName}_${i}`,
+            name: isBankedArray(reg) ? `${prefix}${regName}` : `${prefix}${regName}_${i}`,
             offset: instanceOffset,
             size: reg.size,
             access: reg.access,

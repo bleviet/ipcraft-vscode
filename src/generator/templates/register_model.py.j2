@@ -1,3 +1,9 @@
+{% set banked_arrays = [] %}
+{% for arr in register_arrays %}
+{% if arr.selector %}
+{% set _ = banked_arrays.push(arr) %}
+{% endif %}
+{% endfor %}
 """
 Transport-independent register scoreboard for generated cocotb tests.
 
@@ -21,7 +27,14 @@ def load_manifest(path):
 class RegisterModel:
     def __init__(self, manifest):
         self.manifest = manifest
+{% if banked_arrays | length %}
+        # Registers of a banked array are one window whose content depends on a selector
+        # value: the generic checks skip them, but their addresses are mapped.
+        self.mapped_offsets = {reg["offset"] for reg in manifest["registers"]}
+        self.registers = [reg for reg in manifest["registers"] if not reg.get("banked")]
+{% else %}
         self.registers = list(manifest["registers"])
+{% endif %}
         self.by_offset = {reg["offset"]: reg for reg in self.registers}
         self.data_width = manifest["bus"]["dataWidth"]["value"]
         self.lane_count = manifest["bus"]["byteEnable"]["value"]["laneCount"]
@@ -96,3 +109,80 @@ class RegisterModel:
             for reg in self.registers
             if reg["writableMask"] != 0 and reg["readableMask"] != 0
         ]
+{% if banked_arrays | length %}
+
+
+class BankedArrays:
+    """Per-instance state of the banked register arrays and their selector semantics.
+
+    Each instance is a RegisterModel of the registers of its array, so a write goes through
+    the same apply_write as every other register. The selected instance is the value of the
+    selector field in the state of the selector register of `model`; a value of `instances`
+    or more selects nothing: reads return 0 and writes are ignored.
+    """
+
+    def __init__(self, manifest, model):
+        self.model = model
+        self.arrays = {}
+        for reg in manifest["registers"]:
+            banked = reg.get("banked")
+            if banked is None:
+                continue
+            array = self.arrays.setdefault(
+                banked["array"], {"banked": banked, "registers": [], "instances": []}
+            )
+            array["registers"].append({key: value for key, value in reg.items() if key != "banked"})
+        for array in self.arrays.values():
+            window = dict(manifest, registers=array["registers"])
+            array["instances"] = [
+                RegisterModel(window) for _ in range(array["banked"]["instances"])
+            ]
+
+    def reset(self):
+        for array in self.arrays.values():
+            for instance in array["instances"]:
+                instance.reset()
+
+    def selector_value(self, name):
+        banked = self.arrays[name]["banked"]
+        word = self.model.state[banked["selectorOffset"]]
+        return (word >> banked["selectorBitOffset"]) & ((1 << banked["selectorBitWidth"]) - 1)
+
+    def selected(self, name):
+        """The RegisterModel of the selected instance, or None when the selector selects none."""
+        instances = self.arrays[name]["instances"]
+        value = self.selector_value(name)
+        return instances[value] if value < len(instances) else None
+
+    def selector_write(self, name, value):
+        """The (offset, word) that sets the selector field to `value`, keeping the other fields."""
+        banked = self.arrays[name]["banked"]
+        offset = banked["selectorOffset"]
+        field_mask = ((1 << banked["selectorBitWidth"]) - 1) << banked["selectorBitOffset"]
+        keep = 0
+        for field in self.model.by_offset[offset]["fields"]:
+            if field["writeEffect"] == "replace":
+                keep |= field["mask"]
+        word = (self.model.state[offset] & keep & ~field_mask) | (
+            (value << banked["selectorBitOffset"]) & field_mask
+        )
+        return offset, word
+
+    def registers(self, name):
+        return self.arrays[name]["registers"]
+
+    def readable_registers(self, name):
+        return [reg for reg in self.registers(name) if reg["readableMask"] != 0]
+
+    def writable_registers(self, name):
+        return [reg for reg in self.registers(name) if reg["writableMask"] != 0]
+
+    def expected_read(self, name, offset):
+        instance = self.selected(name)
+        return 0 if instance is None else instance.expected_read(offset)
+
+    def apply_write(self, name, offset, value, byte_enable=None):
+        instance = self.selected(name)
+        if instance is not None:
+            instance.apply_write(offset, value, byte_enable)
+{% endif %}

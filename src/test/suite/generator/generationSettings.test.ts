@@ -1,5 +1,8 @@
 import type * as vscode from 'vscode';
-import { readGenerationIndentation } from '../../../generator/generationSettings';
+import {
+  readGenerationIndentation,
+  readRegisterArrayStyle,
+} from '../../../generator/generationSettings';
 import { DEFAULT_INDENT_SIZE, DEFAULT_INDENT_STYLE } from '../../../generator/reindent';
 
 /** Minimal stub matching the subset of vscode.WorkspaceConfiguration this module reads. */
@@ -32,5 +35,18 @@ describe('readGenerationIndentation (issue #160)', () => {
     expect(result).toHaveProperty('size');
     expect(result).not.toHaveProperty('indentStyle');
     expect(result).not.toHaveProperty('indentSize');
+  });
+});
+
+describe('readRegisterArrayStyle', () => {
+  it('returns the configured style', () => {
+    expect(readRegisterArrayStyle(stubConfiguration({ registerArrayStyle: 'indexed' }))).toBe(
+      'indexed'
+    );
+    expect(readRegisterArrayStyle(stubConfiguration({ registerArrayStyle: 'flat' }))).toBe('flat');
+  });
+
+  it('defaults to flat when unset', () => {
+    expect(readRegisterArrayStyle(stubConfiguration({}))).toBe('flat');
   });
 });

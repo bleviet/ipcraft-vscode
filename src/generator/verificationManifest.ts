@@ -1,8 +1,11 @@
 import type {
+  NormalizedAddressBlock,
   NormalizedField,
   NormalizedMemoryMap,
   NormalizedRegister,
 } from '../domain/internal.types';
+import { addressInstances, isBankedArray } from '../shared/registerSelector/footprint';
+import { parseSelectorRef } from '../shared/registerSelector/selectorRef';
 
 export type VerificationProvenance = 'spec' | 'generatorPolicy' | 'busBinding';
 
@@ -39,6 +42,28 @@ export interface VerificationArrayDimension {
   stride: number;
 }
 
+/** A register of a banked array: one address window, the instance chosen by a selector field. */
+export interface VerificationBanked {
+  /** Prefixed name of the banked array. */
+  array: string;
+  /** `REGISTER.FIELD` that selects the instance. */
+  selector: string;
+  /** Number of instances behind the window. */
+  instances: number;
+  /** Byte offset of the register that holds the selector field. */
+  selectorOffset: number;
+  /** Lowest bit of the selector field in that register. */
+  selectorBitOffset: number;
+  /** Width of the selector field in bits. */
+  selectorBitWidth: number;
+}
+
+/** Where the selector field of a banked array sits (the selector part of `VerificationBanked`). */
+type SelectorLocation = Pick<
+  VerificationBanked,
+  'selectorOffset' | 'selectorBitOffset' | 'selectorBitWidth'
+>;
+
 export interface VerificationRegister {
   name: string;
   offset: number;
@@ -48,6 +73,12 @@ export interface VerificationRegister {
   writableMask: bigint;
   fields: VerificationField[];
   arrayDimensions: VerificationArrayDimension[];
+  /**
+   * Set for the registers of a banked array: they are one window whose content depends on the
+   * selector value, so generic reset, access and random checks must skip them (the window
+   * addresses are still mapped, not unmapped).
+   */
+  banked?: VerificationBanked;
   provenance: {
     identity: VerificationProvenance;
     layout: VerificationProvenance;
@@ -179,13 +210,32 @@ function composeResetValue(
   }, BigInt(0));
 }
 
+/**
+ * Where `REGISTER.FIELD` sits: the selector register is a plain register of the same address
+ * block (generation validates this before the manifest is built).
+ */
+function locateSelector(block: NormalizedAddressBlock, selector: string): SelectorLocation {
+  const ref = parseSelectorRef(selector);
+  const register = block.registers.find((candidate) => candidate.name === ref?.register);
+  const field = register?.fields.find((candidate) => candidate.name === ref?.field);
+  if (!register || !field) {
+    throw new Error(`Banked array selector ${selector} does not resolve to a register field`);
+  }
+  return {
+    selectorOffset: block.baseAddress + register.offset,
+    selectorBitOffset: field.offset,
+    selectorBitWidth: field.width,
+  };
+}
+
 function projectLeafRegister(
   reg: NormalizedRegister,
   offset: number,
   name: string,
   defaultWidth: number,
   dataWidth: number,
-  arrayDimensions: VerificationArrayDimension[]
+  arrayDimensions: VerificationArrayDimension[],
+  banked?: VerificationBanked
 ): VerificationRegister {
   const registerWidth = reg.size > 0 ? reg.size : defaultWidth;
   const fields =
@@ -224,6 +274,7 @@ function projectLeafRegister(
     writableMask,
     fields,
     arrayDimensions,
+    ...(banked ? { banked } : {}),
     provenance: {
       identity: 'spec',
       layout: 'spec',
@@ -241,28 +292,41 @@ function expandRegister(
   defaultWidth: number,
   dataWidth: number,
   dimensions: VerificationArrayDimension[],
-  out: VerificationRegister[]
+  out: VerificationRegister[],
+  block: NormalizedAddressBlock,
+  inheritedBanked?: VerificationBanked
 ): void {
   const currentOffset = baseOffset + reg.offset;
   const count = reg.count ?? 1;
   const stride = reg.stride ?? Math.max(1, defaultWidth / 8);
+  const bankedArray = isBankedArray(reg);
+  // A banked array has one window: its registers appear once, without an instance index.
+  const instances = addressInstances(reg);
+  const indexed = count > 1 && !bankedArray;
+  const banked: VerificationBanked | undefined = bankedArray
+    ? {
+        array: `${prefix}${reg.name}`,
+        selector: reg.selector ?? '',
+        instances: count,
+        ...locateSelector(block, reg.selector ?? ''),
+      }
+    : inheritedBanked;
 
   if (reg.registers && reg.registers.length > 0) {
-    for (let index = 0; index < count; index += 1) {
-      const childPrefix = count > 1 ? `${prefix}${reg.name}_${index}_` : `${prefix}${reg.name}_`;
-      const childDimensions =
-        count > 1
-          ? [
-              ...dimensions,
-              {
-                name: reg.name,
-                index,
-                lowerBound: 0,
-                upperBound: count - 1,
-                stride,
-              },
-            ]
-          : dimensions;
+    for (let index = 0; index < instances; index += 1) {
+      const childPrefix = indexed ? `${prefix}${reg.name}_${index}_` : `${prefix}${reg.name}_`;
+      const childDimensions = indexed
+        ? [
+            ...dimensions,
+            {
+              name: reg.name,
+              index,
+              lowerBound: 0,
+              upperBound: count - 1,
+              stride,
+            },
+          ]
+        : dimensions;
       for (const child of reg.registers) {
         expandRegister(
           child,
@@ -271,15 +335,17 @@ function expandRegister(
           defaultWidth,
           dataWidth,
           childDimensions,
-          out
+          out,
+          block,
+          banked
         );
       }
     }
     return;
   }
 
-  for (let index = 0; index < count; index += 1) {
-    const isArray = count > 1;
+  for (let index = 0; index < instances; index += 1) {
+    const isArray = indexed;
     const arrayDimensions = isArray
       ? [
           ...dimensions,
@@ -300,7 +366,8 @@ function expandRegister(
         name,
         defaultWidth,
         dataWidth,
-        arrayDimensions
+        arrayDimensions,
+        banked
       )
     );
   }
@@ -321,7 +388,8 @@ export function buildVerificationManifest(
           block.defaultRegWidth,
           binding.dataWidth,
           [],
-          registers
+          registers,
+          block
         );
       }
     }

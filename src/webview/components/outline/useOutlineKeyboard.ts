@@ -6,6 +6,8 @@ import { parseOutlineId } from './outlineIds';
 
 interface UseOutlineKeyboardOptions {
   editingId: string | null;
+  /** A picker outside the tree owns the keyboard (it reads keys from the document): ignore every key. */
+  keysBlocked?: boolean;
   selectedId: string | null;
   rootId: string;
   visibleSelections: OutlineSelection[];
@@ -96,6 +98,7 @@ function hasExpandableChildren(currentId: string, memoryMap: NormalizedMemoryMap
 
 export function useOutlineKeyboard({
   editingId,
+  keysBlocked,
   selectedId,
   rootId,
   visibleSelections,
@@ -108,7 +111,7 @@ export function useOutlineKeyboard({
 }: UseOutlineKeyboardOptions) {
   return useCallback(
     (e: KeyboardEvent) => {
-      if (editingId) {
+      if (editingId || keysBlocked) {
         return;
       }
 
@@ -289,6 +292,7 @@ export function useOutlineKeyboard({
     },
     [
       editingId,
+      keysBlocked,
       memoryMap,
       onRegisterAction,
       onRename,

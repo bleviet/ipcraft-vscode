@@ -37,6 +37,7 @@ import { resolveVersionRefsInMap } from '../shared/versioning/resolveVersionRefs
 import type { VersionScheme } from '../shared/versioning/versionScheme';
 import { ipCoreVersionInfo } from './versionContext';
 import { buildPortSwapProjection } from './resolvers/endiannessPolicy';
+import { deriveRegisterAccess, flattenMemoryMaps } from './registerFlatten';
 export { evalWidthExpr };
 
 /**
@@ -95,70 +96,6 @@ function getString(value: unknown): string {
     return String((value as Record<string, unknown>).value);
   }
   return String(value);
-}
-
-const SW_WRITE_ACCESSES = new Set([
-  'read-write',
-  'write-only',
-  'rw',
-  'wo',
-  'read-write-1-to-clear',
-  'write-1-to-clear',
-  'read-write-self-clearing',
-  'write-self-clearing',
-]);
-const UNIFORM_PRESERVED_ACCESSES = new Set([
-  'write-self-clearing',
-  'read-write-self-clearing',
-  'write-1-to-clear',
-  'read-write-1-to-clear',
-]);
-const W1C_CLASS_ACCESSES = new Set(['write-1-to-clear', 'read-write-1-to-clear']);
-const SC_CLASS_ACCESSES = new Set(['write-self-clearing', 'read-write-self-clearing']);
-const HW_READ_ONLY_ACCESSES = new Set(['read-only', 'ro']);
-const SW_READ_ACCESSES = new Set([
-  'read-write',
-  'rw',
-  'read-only',
-  'ro',
-  'read-write-1-to-clear',
-  'read-write-self-clearing',
-]);
-
-function deriveRegisterAccess(fieldAccesses: string[], explicitAccess?: string): string {
-  // Field accesses win; register-level access applies only to field-less registers.
-  if (fieldAccesses.length === 0) {
-    return explicitAccess ?? 'read-write';
-  }
-  if (fieldAccesses.every((a) => HW_READ_ONLY_ACCESSES.has(a))) {
-    return 'read-only';
-  }
-  // Preserve a uniform SC/W1C field access so templates and docs can
-  // distinguish those registers from plain write-only / read-write ones.
-  if (
-    UNIFORM_PRESERVED_ACCESSES.has(fieldAccesses[0]) &&
-    fieldAccesses.every((a) => a === fieldAccesses[0])
-  ) {
-    return fieldAccesses[0];
-  }
-  // Read-only fields mixed with only W1C (or only SC) fields keep that class.
-  const isClassOrReadOnly = (classSet: Set<string>) =>
-    fieldAccesses.every((a) => classSet.has(a) || HW_READ_ONLY_ACCESSES.has(a));
-  if (isClassOrReadOnly(W1C_CLASS_ACCESSES)) {
-    return 'read-write-1-to-clear';
-  }
-  if (isClassOrReadOnly(SC_CLASS_ACCESSES)) {
-    return 'read-write-self-clearing';
-  }
-  const hasSwWrite = fieldAccesses.some((a) => SW_WRITE_ACCESSES.has(a));
-  const hasSwRead = fieldAccesses.some((a) => SW_READ_ACCESSES.has(a));
-  if (hasSwWrite && hasSwRead) {
-    return 'read-write';
-  }
-  if (hasSwWrite) {
-    return 'write-only';
-  }
-  return 'read-only';
 }
 
 export function normalizeIpCoreData(raw: Record<string, unknown>): IpCoreData {
@@ -617,92 +554,7 @@ export async function prepareRegisters(
   resolvedMemoryMaps?: readonly NormalizedMemoryMap[]
 ): Promise<Array<Record<string, unknown>>> {
   const memoryMaps = resolvedMemoryMaps ?? (await resolveMemoryMaps(ipCore, inputPath));
-  const registers: Array<Record<string, unknown>> = [];
-
-  const processRegister = (reg: NormalizedRegister, baseOffset: number, prefix: string) => {
-    const currentOffset = baseOffset + reg.offset;
-    const regName = reg.name ?? 'REG';
-
-    if (reg.registers && reg.registers.length > 0) {
-      const count = reg.count ?? 1;
-      const stride = reg.stride ?? 0;
-      for (let i = 0; i < count; i += 1) {
-        const instanceOffset = currentOffset + i * stride;
-        const instancePrefix =
-          count > 1 ? `${prefix}${String(regName)}_${i}_` : `${prefix}${String(regName)}_`;
-        reg.registers.forEach((child) => {
-          processRegister(child, instanceOffset, instancePrefix);
-        });
-      }
-      return;
-    }
-
-    // Flat register array (count > 1 without child registers): replicate the
-    // register as <NAME>_<i> instances, mirroring the group-array expansion.
-    const flatCount = reg.count ?? 1;
-    if (flatCount > 1 && !(reg as unknown as Record<string, unknown>).__expanded_array_instance) {
-      const stride = reg.stride ?? 4;
-      for (let i = 0; i < flatCount; i += 1) {
-        processRegister(
-          {
-            ...reg,
-            name: `${String(regName)}_${i}`,
-            offset: reg.offset + i * stride,
-            count: 1,
-            __expanded_array_instance: true,
-          } as NormalizedRegister,
-          baseOffset,
-          prefix
-        );
-      }
-      return;
-    }
-
-    const fields = (reg.fields ?? []).map((field) => {
-      const access = getString(field.access ?? 'read-write');
-      const resetValue =
-        reg.resetValue !== 0
-          ? Math.floor(reg.resetValue / 2 ** field.offset) % 2 ** field.width
-          : field.resetValue;
-
-      return {
-        name: field.name,
-        offset: field.offset,
-        width: field.width,
-        access: access.toLowerCase(),
-        reset_value: resetValue,
-        description: field.description ?? '',
-        monitorChangeOf: field.monitorChangeOf ?? null,
-        is_constant: Boolean(field.versionRef),
-        version_ref: field.versionRef ?? null,
-      };
-    });
-
-    const regAccess = deriveRegisterAccess(
-      fields.map((f) => f.access),
-      reg.access
-    );
-    registers.push({
-      name: `${prefix}${String(regName)}`,
-      offset: currentOffset,
-      access: regAccess,
-      description: reg.description ?? '',
-      reset_value: reg.resetValue,
-      is_constant:
-        Boolean(reg.versionRef) || (fields.length > 0 && fields.every((f) => f.is_constant)),
-      version_ref: reg.versionRef ?? null,
-      fields,
-    });
-  };
-
-  memoryMaps.forEach((map) => {
-    (map.addressBlocks ?? []).forEach((block) => {
-      const baseOffset = block.baseAddress;
-      (block.registers ?? []).forEach((reg) => processRegister(reg, baseOffset, ''));
-    });
-  });
-
-  return registers.sort((a, b) => (a.offset as number) - (b.offset as number));
+  return flattenMemoryMaps(memoryMaps);
 }
 
 type ProjectedRegister = {
@@ -740,6 +592,8 @@ type ProjectedRegister = {
   extensions: VendorExtensions;
   count?: number;
   stride?: number;
+  /** `REGISTER.FIELD` of a banked array; absent otherwise. */
+  selector?: string;
   registers?: ProjectedRegister[];
 };
 
@@ -791,6 +645,7 @@ function projectAddressBlocks(blocks: readonly NormalizedAddressBlock[]): unknow
             ...base,
             count: r.count,
             stride: r.stride,
+            ...(r.selector ? { selector: r.selector } : {}),
             registers: (r.registers ?? []).map(projectReg),
           };
         }

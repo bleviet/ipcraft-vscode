@@ -10,7 +10,7 @@ import { parseVhdlFile } from '../parser/VhdlParser';
 import { parseVerilogFile } from '../parser/VerilogParser';
 import { IpCoreScaffolder } from '../generator/IpCoreScaffolder';
 import { TemplateLoader } from '../generator/TemplateLoader';
-import { readGenerationIndentation } from '../generator/generationSettings';
+import { readGenerationIndentation, readRegisterArrayStyle } from '../generator/generationSettings';
 import { ResourceRoots } from '../services/ResourceRoots';
 import { CONFIG_KEY_IPCRAFT_GENERATE } from '../utils/configKeys';
 import { resolveVendor } from '../utils/resolveVendor';
@@ -310,6 +310,9 @@ export class IpCoreSourcePreviewProvider implements vscode.CustomTextEditorProvi
       );
       const result = await generator.generateAll(tmpFile, outputDir, {
         workspaceIndentation: readGenerationIndentation(
+          vscode.workspace.getConfiguration(CONFIG_KEY_IPCRAFT_GENERATE)
+        ),
+        registerArrayStyle: readRegisterArrayStyle(
           vscode.workspace.getConfiguration(CONFIG_KEY_IPCRAFT_GENERATE)
         ),
         targets: legacyVendorToTargets(message.options?.vendorFiles ?? 'none'),

@@ -30,6 +30,9 @@ jest.mock('../../../webview/components/register/RegisterEditor', () => ({
   }),
 }));
 
+import { normalizeMemoryMap } from '../../../domain/parse';
+import { VersionRefIssuesProvider } from '../../../webview/hooks/useVersionRefIssuesContext';
+import { VersionContextProvider } from '../../../webview/hooks/useVersionContext';
 import {
   RegisterArrayEditor,
   type RegisterArrayEditorProps,
@@ -243,5 +246,75 @@ describe('RegisterArrayEditor — inline template register identity strip', () =
     const descInput = document.querySelector('[data-edit-key="description"]') as HTMLInputElement;
     fireEvent.change(descInput, { target: { value: 'A description' } });
     expect(onUpdate).toHaveBeenCalledWith(['registers', 0, 'description'], 'A description');
+  });
+});
+
+describe('RegisterArrayEditor: banked array', () => {
+  it('says that the instances share one window and names the selector', () => {
+    render(
+      <RegisterArrayEditor
+        registerArray={makeArray([{ name: 'REG0', offset: 0, fields: [] }], {
+          selector: 'CH_SEL.INDEX',
+        })}
+        arrayLayout="side-by-side"
+        toggleArrayLayout={noop}
+        onUpdate={noop}
+      />
+    );
+    expect(
+      screen.getByText(/4 banked instances in one 16-byte window, selected by CH_SEL\.INDEX/)
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the instances x bytes wording for a direct array', () => {
+    render(
+      <RegisterArrayEditor
+        registerArray={makeArray([{ name: 'REG0', offset: 0, fields: [] }])}
+        arrayLayout="side-by-side"
+        toggleArrayLayout={noop}
+        onUpdate={noop}
+      />
+    );
+    expect(screen.getByText(/4 instances × 16 bytes/)).toBeInTheDocument();
+  });
+
+  it('lists the selector issues of the array above the register detail', () => {
+    const map = normalizeMemoryMap({
+      name: 'M',
+      addressBlocks: [
+        {
+          name: 'B',
+          baseAddress: 0,
+          registers: [
+            {
+              name: 'CH',
+              offset: 0,
+              count: 4,
+              stride: 16,
+              selector: 'GONE.INDEX',
+              registers: [{ name: 'GAIN', offset: 0 }],
+            },
+          ],
+        },
+      ],
+    });
+    render(
+      <VersionContextProvider>
+        <VersionRefIssuesProvider memoryMap={map}>
+          <RegisterArrayEditor
+            registerArray={
+              map.addressBlocks[0]
+                .registers[0] as unknown as RegisterArrayEditorProps['registerArray']
+            }
+            arrayLayout="side-by-side"
+            toggleArrayLayout={noop}
+            onUpdate={noop}
+          />
+        </VersionRefIssuesProvider>
+      </VersionContextProvider>
+    );
+    expect(screen.getByTestId('version-issues')).toHaveTextContent(
+      /Selector register GONE does not exist/
+    );
   });
 });

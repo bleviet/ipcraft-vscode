@@ -366,6 +366,7 @@ Configure via **File → Preferences → Settings** and search for `IPCraft`, or
 | `ipcraft.generate.hdlLanguage` | `"vhdl"` \| `"systemverilog"` | `"vhdl"` | HDL language for RTL file generation. |
 | `ipcraft.generate.includeTestbench` | boolean | `true` | Include a testbench when scaffolding a project. |
 | `ipcraft.generate.includeDocs` | boolean | `true` | Generate a Markdown IP datasheet (`docs/<ip_name>_datasheet.md`) when scaffolding a project. |
+| `ipcraft.generate.registerArrayStyle` | `"flat"` \| `"indexed"` | `"flat"` | HDL shape of register arrays in the generated register file; `indexed` emits array types indexed by the bus address. See [Register arrays](generator.md#register-arrays). |
 | `ipcraft.generate.scaffoldPack` | string | `""` | Scaffold pack used for RTL/testbench generation. See [Scaffold Packs](../how-to/customizing-generated-files-with-scaffold-packs.md). |
 
 ### Testbench

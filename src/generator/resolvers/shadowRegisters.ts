@@ -221,6 +221,7 @@ export function buildShadowRegisters(
         version_ref: reg.version_ref,
         fields: reg.fields,
         val_fields: valFields,
+        ...(reg.array !== undefined ? { array: reg.array } : {}),
       };
     });
 

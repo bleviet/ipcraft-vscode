@@ -426,6 +426,10 @@ export type Count1 = number | null;
  */
 export type Stride = number | null;
 /**
+ * Makes a register array banked. Names a read-write field as REGISTER.FIELD; the register is a plain register in the same address block. The array then occupies one stride at its offset, and the field value selects the instance that software reads and writes. A value of count or more selects no instance: reads return 0 and writes are ignored. Valid only on a register with count greater than 1 that is not inside another array. Requires apiVersion 1.4.
+ */
+export type Selector = string | null;
+/**
  * Registers in block
  */
 export type Registers = RegisterDef[];
@@ -600,9 +604,9 @@ export interface IpCore {
    */
   targets?: string[];
   /**
-   * IPCraft file format version of this IP core file. A file without apiVersion uses version 1.0. Version 1.1 adds bus interface contracts: portPolarityOverrides, portNameOverrides, and interfaceProperties. Version 1.2 adds port field metadata (fields on ports and conduit ports, portFields on bus interfaces). Version 1.3 adds vlnv.versionScheme, $version reset values and versionHistory in the memory maps of the core, and packetFormatRef on streaming bus interfaces; a core whose memory maps use $version or versionHistory must declare 1.3 or newer. Tools must not read a file that declares a newer version than they support.
+   * IPCraft file format version of this IP core file. A file without apiVersion uses version 1.0. Version 1.1 adds bus interface contracts: portPolarityOverrides, portNameOverrides, and interfaceProperties. Version 1.2 adds port field metadata (fields on ports and conduit ports, portFields on bus interfaces). Version 1.3 adds vlnv.versionScheme, $version reset values and versionHistory in the memory maps of the core, and packetFormatRef on streaming bus interfaces; a core whose memory maps use $version or versionHistory must declare 1.3 or newer. Version 1.4 adds selector on register arrays in the memory maps of the core (banked arrays); a core whose memory maps use selector must declare 1.4 or newer. Tools must not read a file that declares a newer version than they support.
    */
-  apiVersion?: '1.0' | '1.1' | '1.2' | '1.3';
+  apiVersion?: '1.0' | '1.1' | '1.2' | '1.3' | '1.4';
   /**
    * Path to a custom bus library directory relative to this file.
    */
@@ -848,6 +852,7 @@ export interface RegisterDef {
   registers?: Registers1;
   count?: Count1;
   stride?: Stride;
+  selector?: Selector;
   [k: string]: unknown;
 }
 /**

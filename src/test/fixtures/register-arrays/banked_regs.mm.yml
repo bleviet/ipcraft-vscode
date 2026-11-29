@@ -1,0 +1,132 @@
+- name: CSR_MAP
+  description: >
+    Banked register arrays. CH (group, 3 instances, window 0x40..0x5F with padding at
+    +0x10..+0x1C) and BK (flat, 3 instances) are selected by SEL.INDEX, a 4-bit field, so the
+    values 3..15 select nothing; SEL also holds a second read-write field and a read-only field.
+    PGA (flat, 2 instances) is selected by the single bit PG.PAGE. DIRECT is a direct array
+    (one address per instance), and CTRL and TAIL are scalars around everything.
+  addressBlocks:
+  - name: REGS
+    baseAddress: 0
+    usage: register
+    registers:
+    - name: CTRL
+      offset: 0x00
+      fields:
+      - name: EN
+        bits: '[0:0]'
+        access: read-write
+    - name: SEL
+      offset: 0x04
+      description: Selector of CH and BK, with a second read-write field and a read-only field
+      fields:
+      - name: INDEX
+        bits: '[3:0]'
+        access: read-write
+      - name: MODE
+        bits: '[9:8]'
+        access: read-write
+      - name: LIVE
+        bits: '[15:12]'
+        access: read-only
+    - name: PG
+      offset: 0x08
+      description: Selector of PGA
+      fields:
+      - name: PAGE
+        bits: '[0:0]'
+        access: read-write
+    - name: CH
+      offset: 0x40
+      count: 3
+      stride: 0x20
+      selector: SEL.INDEX
+      description: Banked group array
+      registers:
+      - name: CFG
+        offset: 0x00
+        fields:
+        - name: GAIN
+          bits: '[7:0]'
+          access: read-write
+          resetValue: 5
+        - name: MODE
+          bits: '[9:8]'
+          access: read-write
+      - name: STAT
+        offset: 0x04
+        fields:
+        - name: BUSY
+          bits: '[0:0]'
+          access: read-only
+        - name: LEVEL
+          bits: '[11:4]'
+          access: read-only
+      - name: EVT
+        offset: 0x08
+        fields:
+        - name: DONE
+          bits: '[0:0]'
+          access: read-write-1-to-clear
+        - name: ERRS
+          bits: '[3:2]'
+          access: read-write-1-to-clear
+        - name: SIG
+          bits: '[4:4]'
+          access: read-only
+        - name: SIG_CHG
+          bits: '[5:5]'
+          access: read-write-1-to-clear
+          monitorChangeOf: SIG
+        - name: LVL
+          bits: '[11:8]'
+          access: read-only
+        - name: LVL_CHG
+          bits: '[15:12]'
+          access: read-write-1-to-clear
+          monitorChangeOf: LVL
+      - name: CMD
+        offset: 0x0C
+        fields:
+        - name: START
+          bits: '[0:0]'
+          access: read-write-self-clearing
+        - name: MSTART
+          bits: '[11:8]'
+          access: read-write-self-clearing
+    - name: BK
+      offset: 0x80
+      count: 3
+      stride: 4
+      selector: SEL.INDEX
+      description: Banked flat array sharing the selector of CH
+      fields:
+      - name: VAL
+        bits: '[31:0]'
+        access: read-write
+    - name: PGA
+      offset: 0x90
+      count: 2
+      stride: 4
+      selector: PG.PAGE
+      description: Banked flat array with a one-bit selector
+      fields:
+      - name: V
+        bits: '[15:0]'
+        access: read-write
+    - name: DIRECT
+      offset: 0x100
+      count: 2
+      stride: 4
+      description: Direct array
+      fields:
+      - name: V
+        bits: '[31:0]'
+        access: read-write
+    - name: TAIL
+      offset: 0x140
+      fields:
+      - name: VALUE
+        bits: '[31:0]'
+        access: read-write
+        resetValue: 0xCAFE

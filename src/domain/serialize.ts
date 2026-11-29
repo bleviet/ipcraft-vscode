@@ -140,6 +140,9 @@ function serializeValueWithHint(
     if (out.description === '') {
       delete out.description;
     }
+    if (isNil(out.selector) || out.selector === '') {
+      delete out.selector;
+    }
     if (Array.isArray(out.fields) && out.fields.length === 0) {
       delete out.fields;
     }

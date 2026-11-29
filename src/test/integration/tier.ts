@@ -17,10 +17,15 @@
  */
 
 import * as fs from 'fs';
-import { spawnSync } from 'child_process';
+import { spawnSync, type SpawnSyncReturns } from 'child_process';
 
 export function toolOnPath(name: string): boolean {
   return spawnSync('which', [name], { encoding: 'utf8' }).status === 0;
+}
+
+export function cocotbAvailable(): boolean {
+  const result = spawnSync('python3', ['-c', 'import cocotb'], { encoding: 'utf8' });
+  return !result.error && result.status === 0;
 }
 
 /**
@@ -105,4 +110,12 @@ function recordSkip(toolName: string, reason: string): void {
   } catch {
     // Non-fatal: telemetry write failures must not break the test run.
   }
+}
+
+/** Runs the generated cocotb testbench in `tbDir` (its Makefile) with `sim` (`ghdl` or `icarus`). */
+export function runCocotbMake(tbDir: string, sim: 'ghdl' | 'icarus'): SpawnSyncReturns<string> {
+  return spawnSync('make', ['-C', tbDir, `SIM=${sim}`, 'WAVES=0'], {
+    encoding: 'utf8',
+    timeout: 120_000,
+  });
 }

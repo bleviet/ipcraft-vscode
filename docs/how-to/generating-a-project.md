@@ -100,6 +100,7 @@ Small scaffold packs may produce only one or two of these directories.
 | `ipcraft.generate.hdlLanguage` | VHDL or SystemVerilog |
 | `ipcraft.generate.includeTestbench` | Whether complete scaffolding includes tests |
 | `ipcraft.generate.includeDocs` | Whether complete scaffolding includes documentation |
+| `ipcraft.generate.registerArrayStyle` | Whether register arrays are unrolled (`flat`) or VHDL arrays (`indexed`) |
 | `ipcraft.generate.scaffoldPack` | Workspace fallback pack |
 
 The pack selected in the IP core takes priority over the workspace fallback.

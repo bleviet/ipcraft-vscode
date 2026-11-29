@@ -15,9 +15,8 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import * as yaml from 'js-yaml';
-import { spawnSync } from 'child_process';
 import { generateFixtures, Fixture } from './generator';
-import { guardTier1, toolOnPath } from './tier';
+import { cocotbAvailable, guardTier1, runCocotbMake, toolOnPath } from './tier';
 import {
   hasMemoryMappedConsumerInterface as hasMemoryMappedConsumerInterfaceImpl,
   resolveMemoryMaps,
@@ -91,11 +90,6 @@ async function missingMemoryMap(fixture: Fixture): Promise<string | undefined> {
     : undefined;
 }
 
-function cocotbAvailable(): boolean {
-  const result = spawnSync('python3', ['-c', 'import cocotb'], { encoding: 'utf8' });
-  return !result.error && result.status === 0;
-}
-
 it('generates at least one fixture with tb/Makefile', () => {
   const withTb = allFixtures.filter(hasMakefile);
   expect(withTb.length).toBeGreaterThan(0);
@@ -133,10 +127,7 @@ it('VHDL testbenches pass with GHDL simulator', async () => {
       continue;
     }
 
-    const result = spawnSync('make', ['-C', tbDir, 'SIM=ghdl', 'WAVES=0'], {
-      encoding: 'utf8',
-      timeout: 120_000,
-    });
+    const result = runCocotbMake(tbDir, 'ghdl');
 
     if (result.error) {
       failures.push(`${fixture.name}: failed to spawn make — ${result.error.message}`);
@@ -197,10 +188,7 @@ it('SystemVerilog testbenches pass with Icarus Verilog simulator', async () => {
       continue;
     }
 
-    const result = spawnSync('make', ['-C', tbDir, 'SIM=icarus', 'WAVES=0'], {
-      encoding: 'utf8',
-      timeout: 120_000,
-    });
+    const result = runCocotbMake(tbDir, 'icarus');
 
     if (result.error) {
       failures.push(`${fixture.name}: failed to spawn make — ${result.error.message}`);

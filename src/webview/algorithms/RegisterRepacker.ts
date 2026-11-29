@@ -3,13 +3,11 @@
  */
 
 import type { RegisterRecord } from '../types/editor';
+import { arrayFootprint } from '../../shared/registerSelector';
 
 function registerFootprint(reg: RegisterRecord): number {
-  const rec = reg as Record<string, unknown>;
-  const count = rec.count as number | undefined;
-  const stride = rec.stride as number | undefined;
-  if (typeof count === 'number' && count > 1) {
-    return (stride ?? 4) * count;
+  if (typeof reg.count === 'number' && reg.count > 1) {
+    return arrayFootprint(reg, 4);
   }
 
   const bits = typeof reg.size === 'number' && reg.size > 0 ? reg.size : 32;

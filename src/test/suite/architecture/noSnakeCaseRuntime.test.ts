@@ -32,6 +32,7 @@ const ALLOWLIST = new Set(
     'src/services/toolchains/VivadoToolchain.ts',
     // Nunjucks template context: register/field/block shapes use snake_case keys.
     'src/generator/registerProcessor.ts',
+    'src/generator/registerFlatten.ts',
     'src/generator/resolvers/shadowRegisters.ts',
     // Generated from the template-context JSON schema (snake_case by contract).
     'src/generator/contract/templateContext.types.ts',

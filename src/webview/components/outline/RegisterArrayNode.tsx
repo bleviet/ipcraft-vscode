@@ -7,6 +7,9 @@ import RegisterNode from './RegisterNode';
 import type { OutlineDragProps, OutlinePreviewMove } from './useOutlineDragReorder';
 import { computeReorderPreview } from '../../utils/reorderPreview';
 import { toArrayElementSelectionObject } from '../../utils/arrayElementSelection';
+import { instanceOffset, isBankedArray } from '../../../shared/registerSelector';
+import { useRegisterVersionIssues } from '../../hooks/useVersionRefIssuesContext';
+import ArraySelectorMarker from './ArraySelectorMarker';
 import {
   OutlineSelection,
   RegisterArrayNode as RegisterArrayNodeModel,
@@ -75,6 +78,10 @@ const RegisterArrayNode = ({
   const isSelected = selectedId === id;
   const isExpanded = expanded.has(id);
   const childRegs = arrayNode.registers ?? [];
+  const banked = isBankedArray(arrayNode);
+  const selectorIssues = useRegisterVersionIssues(arrayNode).register.filter((issue) =>
+    issue.code.startsWith('selector.')
+  );
 
   const blockBase = block.baseAddress;
   const arrOff = arrayNode.offset;
@@ -166,6 +173,9 @@ const RegisterArrayNode = ({
           ) : (
             <span>[{arrayNode.count}]</span>
           )}
+          {arrayNode.selector && (
+            <ArraySelectorMarker selector={arrayNode.selector} issues={selectorIssues} />
+          )}
         </span>
         {onRegisterContextMenu && (
           <button
@@ -192,7 +202,7 @@ const RegisterArrayNode = ({
         <div>
           {Array.from({ length: arrayNode.count ?? 1 }).map((_, elementIndex) => {
             const elementId = `${id}-el-${elementIndex}`;
-            const elementBase = start + elementIndex * (arrayNode.stride ?? 4);
+            const elementBase = start + instanceOffset(arrayNode, elementIndex, 4);
             const isElementSelected = selectedId === elementId;
             const elementActionButton = onRegisterContextMenu ? (
               <button
@@ -220,7 +230,12 @@ const RegisterArrayNode = ({
                   id={elementId}
                   isSelected={isElementSelected}
                   label={`${arrayNode.name}[${elementIndex}] `}
-                  suffix={<span className="opacity-50">@ {toHex(elementBase)}</span>}
+                  suffix={
+                    <span className="opacity-50">
+                      @ {toHex(elementBase)}
+                      {banked ? ` (sel = ${elementIndex})` : ''}
+                    </span>
+                  }
                   onClick={() => {
                     onFocusTree();
                     onSelect({

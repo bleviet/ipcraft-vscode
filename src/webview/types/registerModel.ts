@@ -4,6 +4,7 @@ export interface RegisterModel {
   __kind?: string;
   count?: number;
   stride?: number;
+  selector?: string | null;
   access?: string;
   description?: string;
   registers?: RegisterModel[];

@@ -3,7 +3,7 @@ import { Logger } from '../utils/Logger';
 import { TemplateLoader } from '../generator/TemplateLoader';
 import { IpCoreScaffolder } from '../generator/IpCoreScaffolder';
 import type { ResourceRoots } from '../services/ResourceRoots';
-import type { GenerateOptions, HdlLanguage } from '../generator/types';
+import type { GenerateOptions, HdlLanguage, RegisterArrayStyle } from '../generator/types';
 import type { IndentStyle } from '../generator/reindent';
 import type { IpcraftIssue } from '../shared/issues';
 import { planRegisterSets, writeRegisterSets, type RegisterSetPolicy } from './registerSetPolicy';
@@ -22,6 +22,7 @@ export interface CliGenerateArgs {
   targetPart?: string;
   indentStyle?: IndentStyle;
   indentSize?: number;
+  registerArrayStyle?: RegisterArrayStyle;
   /** Without it generation never writes `versionHistory`; see registerSetPolicy.ts. */
   registerSetPolicy?: RegisterSetPolicy;
 }
@@ -68,6 +69,7 @@ export function buildGenerateOptions(
     | 'targetPart'
     | 'indentStyle'
     | 'indentSize'
+    | 'registerArrayStyle'
   >
 ): GenerateOptions {
   const includeQuartusProject = args.targets.includes('quartus');
@@ -81,6 +83,7 @@ export function buildGenerateOptions(
     scaffoldPack: args.scaffoldPack,
     indentStyle: args.indentStyle,
     indentSize: args.indentSize,
+    registerArrayStyle: args.registerArrayStyle,
     includeQuartusProject,
     includeVivadoProject,
     ...(includeQuartusProject

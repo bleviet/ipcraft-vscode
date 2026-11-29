@@ -12,6 +12,7 @@
  */
 
 import { formatBitsRange, parseBitsRange, fieldToBitsString } from '../utils/BitFieldUtils';
+import { arrayFootprint } from '../../shared/registerSelector';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -36,6 +37,8 @@ export interface LayoutRegister {
   __kind?: string;
   count?: number;
   stride?: number;
+  /** `REGISTER.FIELD` that banks a register array (see shared/registerSelector). */
+  selector?: string | null;
   fields?: LayoutField[];
   registers?: LayoutRegister[];
   [key: string]: unknown;
@@ -78,11 +81,10 @@ export interface LayoutResult<T> {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Compute register footprint in bytes, respecting size/count/stride. */
+/** Compute register footprint in bytes, respecting size/count/stride (and a banked array's one window). */
 function registerFootprintBytes(reg: LayoutRegister): number {
-  const count = typeof reg.count === 'number' && reg.count > 1 ? reg.count : 0;
-  if (count > 0) {
-    return (reg.stride ?? 4) * count;
+  if (typeof reg.count === 'number' && reg.count > 1) {
+    return arrayFootprint(reg, 4);
   }
   const bits = typeof reg.size === 'number' && reg.size > 0 ? reg.size : 32;
   return Math.max(1, Math.floor(bits / 8));
@@ -270,7 +272,7 @@ export function reorderBitfieldLayout(
  *
  * Registers are packed contiguously in array order starting from offset 0.
  * Each register's footprint is derived from its `size` (bits) or
- * `count * stride` for arrays.
+ * `count * stride` for arrays (one `stride` window for a banked array).
  *
  * @param registers        Registers array (not mutated).
  * @param _defaultRegWidth Block-level default register width in bits (unused

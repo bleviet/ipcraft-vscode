@@ -14,6 +14,7 @@ export interface VisualizerAddressBlock {
     __kind?: string;
     count?: number | string;
     stride?: number | string;
+    selector?: string | null;
   }>;
 }
 

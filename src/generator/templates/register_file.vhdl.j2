@@ -1,6 +1,35 @@
 {# VHDL Standalone Register Bank Template #}
 {# Generates a reusable register bank module without bus interface #}
 {# Can be instantiated with any bus wrapper #}
+{# The register lists below are the indexed.* type registers (equal to the flat lists when no array is rendered with array types): one per element register of a register array instead of one per instance. The macros name an instance through its array index; the loops over the instances wrap the logic of an element register (indented by ind). A banked array (arr.selector) has one address window; its instance is the value of its selector field. -#}
+{% set arrays = register_arrays %}
+{% set registers = indexed.registers %}
+{% set sw_registers = indexed.sw_registers %}
+{% set hw_registers = indexed.hw_registers %}
+{% set w1c_registers = indexed.w1c_registers %}
+{% set sc_registers = indexed.sc_registers %}
+{% set cos_registers = indexed.cos_registers %}
+{% set mixed_registers = indexed.mixed_registers %}
+{# ref: path of register reg in the record root (regs, regs_in); suffix selects the _pulse/_clear/_val record, idx the instance of an array element register -#}
+{% macro ref(root, reg, suffix, idx) -%}
+{%- if reg.array and reg.array.member -%}
+{{ root }}.{{ reg.array.name | lower | hdl_ident }}({{ idx }}).{{ (reg.array.member | lower ~ suffix) | hdl_ident }}
+{%- elif reg.array -%}
+{{ root }}.{{ (reg.name | lower ~ suffix) | hdl_ident }}({{ idx }})
+{%- else -%}
+{{ root }}.{{ reg.name | lower }}{{ suffix }}
+{%- endif -%}
+{%- endmacro %}
+{# wsel: the CPU writes register reg (instance idx of an array element register) -#}
+{% macro wsel(reg, idx) %}wr_sel(C_WSEL_{{ reg.name | upper }}) = '1'{% if reg.array and reg.array.selector %} and wr_ok_{{ reg.array.name | lower }} = '1'{% endif %}{{ " and wr_idx_" ~ reg.array.name | lower ~ " = " ~ idx if reg.array else "" }}{% endmacro %}
+{# sel_u: the selector field of a banked array as an unsigned value -#}
+{% macro sel_u(sel) -%}
+{%- if sel.width == 1 -%}
+unsigned'("" & regs.{{ sel.register | lower }}.{{ sel.field | lower }})
+{%- else -%}
+unsigned(regs.{{ sel.register | lower }}.{{ sel.field | lower }})
+{%- endif -%}
+{%- endmacro %}
 --------------------------------------------------------------------------------
 -- Entity: {{ entity_name }}_regs
 -- Description: Register bank with software/hardware access interface
@@ -87,17 +116,53 @@ architecture rtl of {{ entity_name }}_regs is
   signal wr_sel      : std_logic_vector(C_NUM_WSEL-1 downto 0);
   signal wr_data_i   : std_logic_vector(C_DATA_WIDTH-1 downto 0);
   signal wr_strb_i   : std_logic_vector((C_DATA_WIDTH/8)-1 downto 0);
+{% for arr in arrays %}
+{% if arr.selector %}
+
+  -- Banked register array {{ arr.name }}: the write address selects a register of the window, the
+  -- instance wr_idx_{{ arr.name | lower }} is the value of {{ arr.selector.register }}.{{ arr.selector.field }} (wr_ok_{{ arr.name | lower }}: a value below the
+  -- count). The selector is read from regs at the register write, not registered with the write
+  -- selects: with G_REG_WRITE the write happens one cycle after wr_en, and a transfer that writes
+  -- the selector takes effect for the next transfer in either mode.
+  signal wr_hit_{{ arr.name | lower }}   : std_logic;
+  signal wr_ok_{{ arr.name | lower }}    : std_logic;
+  signal wr_idx_{{ arr.name | lower }}   : natural range 0 to C_ARR_{{ arr.name | upper }}_COUNT-1;
+  signal wr_off_{{ arr.name | lower }}   : natural range 0 to C_ARR_{{ arr.name | upper }}_STRIDE-1;
+  constant C_WEND_{{ arr.name | upper }} : natural := C_ARR_{{ arr.name | upper }}_END;
+{% else %}
+
+  -- Register array {{ arr.name }}: the write address selects instance wr_idx_{{ arr.name | lower }}
+  -- (wr_idx_..._d decoded, _q its register, wr_idx_... the one the write process uses)
+  signal wr_hit_{{ arr.name | lower }}   : std_logic;
+  signal wr_idx_{{ arr.name | lower }}_d : natural range 0 to C_ARR_{{ arr.name | upper }}_COUNT-1;
+  signal wr_idx_{{ arr.name | lower }}_q : natural range 0 to C_ARR_{{ arr.name | upper }}_COUNT-1 := 0;
+  signal wr_idx_{{ arr.name | lower }}   : natural range 0 to C_ARR_{{ arr.name | upper }}_COUNT-1;
+  signal wr_off_{{ arr.name | lower }}   : natural range 0 to C_ARR_{{ arr.name | upper }}_STRIDE-1;
+  constant C_WEND_{{ arr.name | upper }} : natural := C_ARR_{{ arr.name | upper }}_BASE + C_ARR_{{ arr.name | upper }}_COUNT * C_ARR_{{ arr.name | upper }}_STRIDE;
+{% endif %}
+{% endfor %}
 {% if cos_registers | length %}
 
   -- Shadow registers and CoS pulse signals for change-of-state detection
 {% for reg in cos_registers %}
 {% for cf in reg.cos_fields %}
+{% if reg.array %}
+{% set arr_count = "C_ARR_" ~ reg.array.name | upper ~ "_COUNT" %}
+{% if cf.monitored_field.width == 1 %}
+  signal {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow : std_logic_vector(0 to {{ arr_count }}-1) := (others => '0');
+{% else %}
+  type t_{{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow_array is array (0 to {{ arr_count }}-1) of std_logic_vector({{ cf.monitored_field.width - 1 }} downto 0);
+  signal {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow : t_{{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow_array := (others => (others => '0'));
+{% endif %}
+  signal {{ reg.name | lower }}_{{ cf.name | lower }}_cos : std_logic_vector(0 to {{ arr_count }}-1);
+{% else %}
 {% if cf.monitored_field.width == 1 %}
   signal {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow : std_logic := '0';
 {% else %}
   signal {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow : std_logic_vector({{ cf.monitored_field.width - 1 }} downto 0) := (others => '0');
 {% endif %}
   signal {{ reg.name | lower }}_{{ cf.name | lower }}_cos : std_logic;
+{% endif %}
 {% endfor %}
 {% endfor %}
 {% endif %}
@@ -132,8 +197,16 @@ begin
 
   -- Combinatorial CoS pulse detection (current value vs shadow)
 {% for reg in cos_registers %}
+{% set ind = "  " if reg.array else "" %}
+{% set at = "(k)" if reg.array else "" %}
 {% for cf in reg.cos_fields %}
-  {{ reg.name | lower }}_{{ cf.name | lower }}_cos <= '1' when regs_in.{{ reg.name | lower }}_val.{{ cf.monitored_field.name | lower }} /= {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow else '0';
+{% if reg.array %}
+  g_{{ reg.name | lower }}_{{ cf.name | lower }}_cos : for k in 0 to C_ARR_{{ reg.array.name | upper }}_COUNT-1 generate
+{% endif %}
+  {{ ind }}{{ reg.name | lower }}_{{ cf.name | lower }}_cos{{ at }} <= '1' when {{ ref('regs_in', reg, '_val', 'k') }}.{{ cf.monitored_field.name | lower }} /= {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow{{ at }} else '0';
+{% if reg.array %}
+  end generate;
+{% endif %}
 {% endfor %}
 {% endfor %}
 {% endif %}
@@ -143,8 +216,30 @@ begin
   ----------------------------------------------------------------------------
   wr_addr_idx <= to_integer(unsigned(wr_addr(C_ADDR_WIDTH-1 downto 0)));
 
+{% for arr in arrays %}
+{% if arr.selector %}
+  -- {{ arr.name }} (banked): hit = address inside the window, offset = register inside the window,
+  -- index = selector value, valid only below the count (an index of 0 is never used when invalid)
+  wr_hit_{{ arr.name | lower }}   <= '1' when wr_addr_idx >= C_ARR_{{ arr.name | upper }}_BASE and wr_addr_idx < C_WEND_{{ arr.name | upper }} else '0';
+  wr_off_{{ arr.name | lower }}   <= wr_addr_idx - C_ARR_{{ arr.name | upper }}_BASE when wr_addr_idx >= C_ARR_{{ arr.name | upper }}_BASE and wr_addr_idx < C_WEND_{{ arr.name | upper }} else 0;
+  wr_ok_{{ arr.name | lower }}    <= '1' when {{ sel_u(arr.selector) }} < C_ARR_{{ arr.name | upper }}_COUNT else '0';
+  wr_idx_{{ arr.name | lower }}   <= to_integer(resize({{ sel_u(arr.selector) }}, 31)) when {{ sel_u(arr.selector) }} < C_ARR_{{ arr.name | upper }}_COUNT else 0;
+
+{% else %}
+  -- {{ arr.name }}: hit = address inside the array, index = instance, offset = register inside the element
+  -- (each from wr_addr_idx itself: no delta cycle in which index and address disagree)
+  wr_hit_{{ arr.name | lower }}   <= '1' when wr_addr_idx >= C_ARR_{{ arr.name | upper }}_BASE and wr_addr_idx < C_WEND_{{ arr.name | upper }} else '0';
+  wr_idx_{{ arr.name | lower }}_d <= (wr_addr_idx - C_ARR_{{ arr.name | upper }}_BASE) / C_ARR_{{ arr.name | upper }}_STRIDE when wr_addr_idx >= C_ARR_{{ arr.name | upper }}_BASE and wr_addr_idx < C_WEND_{{ arr.name | upper }} else 0;
+  wr_off_{{ arr.name | lower }}   <= (wr_addr_idx - C_ARR_{{ arr.name | upper }}_BASE) mod C_ARR_{{ arr.name | upper }}_STRIDE when wr_addr_idx >= C_ARR_{{ arr.name | upper }}_BASE and wr_addr_idx < C_WEND_{{ arr.name | upper }} else 0;
+
+{% endif %}
+{% endfor %}
 {% for reg in registers %}
+{% if reg.array %}
+  wr_sel_d(C_WSEL_{{ reg.name | upper }}) <= '1' when wr_en = '1' and wr_hit_{{ reg.array.name | lower }} = '1' and wr_off_{{ reg.array.name | lower }} = C_REG_{{ reg.name | upper }}_ADDR - C_ARR_{{ reg.array.name | upper }}_BASE else '0';
+{% else %}
   wr_sel_d(C_WSEL_{{ reg.name | upper }}) <= '1' when wr_en = '1' and wr_addr_idx = C_REG_{{ reg.name | upper }}_ADDR else '0';
+{% endif %}
 {% endfor %}
 
   g_wr_reg : if G_REG_WRITE generate
@@ -153,18 +248,38 @@ begin
       if rising_edge(clk) then
         if rst = '1' then
           wr_sel_q <= (others => '0');
+{% for arr in arrays %}
+{% if not arr.selector %}
+          wr_idx_{{ arr.name | lower }}_q <= 0;
+{% endif %}
+{% endfor %}
         else
           wr_sel_q <= wr_sel_d;
+{% for arr in arrays %}
+{% if not arr.selector %}
+          wr_idx_{{ arr.name | lower }}_q <= wr_idx_{{ arr.name | lower }}_d;
+{% endif %}
+{% endfor %}
         end if;
       end if;
     end process;
     wr_sel    <= wr_sel_q;
+{% for arr in arrays %}
+{% if not arr.selector %}
+    wr_idx_{{ arr.name | lower }} <= wr_idx_{{ arr.name | lower }}_q;
+{% endif %}
+{% endfor %}
     wr_data_i <= wr_data;       -- held stable by the wrapper until the register write
     wr_strb_i <= wr_strb;
   end generate;
 
   g_wr_comb : if not G_REG_WRITE generate
     wr_sel    <= wr_sel_d;
+{% for arr in arrays %}
+{% if not arr.selector %}
+    wr_idx_{{ arr.name | lower }} <= wr_idx_{{ arr.name | lower }}_d;
+{% endif %}
+{% endfor %}
     wr_data_i <= wr_data;
     wr_strb_i <= wr_strb;
   end generate;
@@ -190,10 +305,11 @@ begin
 {% for reg in cos_registers %}
 {% for cf in reg.cos_fields %}
 {% if cf.monitored_field.width == 1 %}
-        {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow <= '{{ cf.monitored_field.reset_value | default(0) }}';
+{% set shadow_reset = "'" ~ (cf.monitored_field.reset_value | default(0)) ~ "'" %}
 {% else %}
-        {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow <= {{ "(others => '0')" if not cf.monitored_field.reset_value else "std_logic_vector(to_unsigned(" ~ cf.monitored_field.reset_value ~ ", " ~ cf.monitored_field.width ~ "))" }};
+{% set shadow_reset = "(others => '0')" if not cf.monitored_field.reset_value else "std_logic_vector(to_unsigned(" ~ cf.monitored_field.reset_value ~ ", " ~ cf.monitored_field.width ~ "))" %}
 {% endif %}
+        {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow <= {{ "(others => " ~ shadow_reset ~ ")" if reg.array else shadow_reset }};
 {% endfor %}
 {% endfor %}
 {% endif %}
@@ -201,9 +317,17 @@ begin
 {% if cos_registers | length %}
         -- Shadow register updates (capture monitored field values every clock)
 {% for reg in cos_registers %}
+{% set ind = "  " if reg.array else "" %}
+{% set at = "(k)" if reg.array else "" %}
+{% if reg.array %}
+        for k in 0 to C_ARR_{{ reg.array.name | upper }}_COUNT-1 loop
+{% endif %}
 {% for cf in reg.cos_fields %}
-        {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow <= regs_in.{{ reg.name | lower }}_val.{{ cf.monitored_field.name | lower }};
+        {{ ind }}{{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow{{ at }} <= {{ ref('regs_in', reg, '_val', 'k') }}.{{ cf.monitored_field.name | lower }};
 {% endfor %}
+{% if reg.array %}
+        end loop;
+{% endif %}
 {% endfor %}
 
 {% endif %}
@@ -212,25 +336,32 @@ begin
         -- Runs every clock cycle so no pulse is missed even when the CPU is not writing.
 {% for reg in w1c_registers %}
 {% set ext_flds = reg.fields | selectattr('access', 'in', ['write-1-to-clear', 'read-write-1-to-clear']) | selectattr('is_cos', 'equalto', false) %}
+{% set ind = "  " if reg.array else "" %}
+{% if reg.array and ext_flds | length %}
+        for k in 0 to C_ARR_{{ reg.array.name | upper }}_COUNT-1 loop
+{% endif %}
 {% for field in ext_flds %}
 {% if field.width == 1 %}
-        if regs_in.{{ reg.name | lower }}_pulse.{{ field.name | lower }}_pulse = '1' then
-          regs.{{ reg.name | lower }}.{{ field.name | lower }} <= '1';
-        elsif wr_sel(C_WSEL_{{ reg.name | upper }}) = '1'
-              and wr_strb_i({{ (field.offset / 8) | int }}) = '1' and wr_data_i({{ field.offset }}) = '1' then
-          regs.{{ reg.name | lower }}.{{ field.name | lower }} <= '0';
-        end if;
+        {{ ind }}if {{ ref('regs_in', reg, '_pulse', 'k') }}.{{ field.name | lower }}_pulse = '1' then
+        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }} <= '1';
+        {{ ind }}elsif {{ wsel(reg, 'k') }}
+        {{ ind }}      and wr_strb_i({{ (field.offset / 8) | int }}) = '1' and wr_data_i({{ field.offset }}) = '1' then
+        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }} <= '0';
+        {{ ind }}end if;
 {% else %}
-        for i in 0 to {{ field.width - 1 }} loop
-          if regs_in.{{ reg.name | lower }}_pulse.{{ field.name | lower }}_pulse(i) = '1' then
-            regs.{{ reg.name | lower }}.{{ field.name | lower }}(i) <= '1';
-          elsif wr_sel(C_WSEL_{{ reg.name | upper }}) = '1'
-                and wr_strb_i(({{ field.offset }} + i) / 8) = '1' and wr_data_i({{ field.offset }} + i) = '1' then
-            regs.{{ reg.name | lower }}.{{ field.name | lower }}(i) <= '0';
-          end if;
-        end loop;
+        {{ ind }}for i in 0 to {{ field.width - 1 }} loop
+        {{ ind }}  if {{ ref('regs_in', reg, '_pulse', 'k') }}.{{ field.name | lower }}_pulse(i) = '1' then
+        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }}(i) <= '1';
+        {{ ind }}  elsif {{ wsel(reg, 'k') }}
+        {{ ind }}        and wr_strb_i(({{ field.offset }} + i) / 8) = '1' and wr_data_i({{ field.offset }} + i) = '1' then
+        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }}(i) <= '0';
+        {{ ind }}  end if;
+        {{ ind }}end loop;
 {% endif %}
 {% endfor %}
+{% if reg.array and ext_flds | length %}
+        end loop;
+{% endif %}
 {% endfor %}
 
 {% endif %}
@@ -239,69 +370,85 @@ begin
         -- Runs every clock cycle so no pulse is missed even when the CPU is not writing.
 {% for reg in sc_registers %}
 {% set sc_flds = reg.fields | selectattr('access', 'in', ['write-self-clearing', 'read-write-self-clearing']) %}
+{% set ind = "  " if reg.array else "" %}
+{% if reg.array and sc_flds | length %}
+        for k in 0 to C_ARR_{{ reg.array.name | upper }}_COUNT-1 loop
+{% endif %}
 {% for field in sc_flds %}
 {% if field.width == 1 %}
-        if regs_in.{{ reg.name | lower }}_clear.{{ field.name | lower }}_clear = '1' then
-          regs.{{ reg.name | lower }}.{{ field.name | lower }} <= '0';
-        elsif wr_sel(C_WSEL_{{ reg.name | upper }}) = '1'
-              and wr_strb_i({{ (field.offset / 8) | int }}) = '1' and wr_data_i({{ field.offset }}) = '1' then
-          regs.{{ reg.name | lower }}.{{ field.name | lower }} <= '1';
-        end if;
+        {{ ind }}if {{ ref('regs_in', reg, '_clear', 'k') }}.{{ field.name | lower }}_clear = '1' then
+        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }} <= '0';
+        {{ ind }}elsif {{ wsel(reg, 'k') }}
+        {{ ind }}      and wr_strb_i({{ (field.offset / 8) | int }}) = '1' and wr_data_i({{ field.offset }}) = '1' then
+        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }} <= '1';
+        {{ ind }}end if;
 {% else %}
-        for i in 0 to {{ field.width - 1 }} loop
-          if regs_in.{{ reg.name | lower }}_clear.{{ field.name | lower }}_clear(i) = '1' then
-            regs.{{ reg.name | lower }}.{{ field.name | lower }}(i) <= '0';
-          elsif wr_sel(C_WSEL_{{ reg.name | upper }}) = '1'
-                and wr_strb_i(({{ field.offset }} + i) / 8) = '1' and wr_data_i({{ field.offset }} + i) = '1' then
-            regs.{{ reg.name | lower }}.{{ field.name | lower }}(i) <= '1';
-          end if;
-        end loop;
+        {{ ind }}for i in 0 to {{ field.width - 1 }} loop
+        {{ ind }}  if {{ ref('regs_in', reg, '_clear', 'k') }}.{{ field.name | lower }}_clear(i) = '1' then
+        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }}(i) <= '0';
+        {{ ind }}  elsif {{ wsel(reg, 'k') }}
+        {{ ind }}        and wr_strb_i(({{ field.offset }} + i) / 8) = '1' and wr_data_i({{ field.offset }} + i) = '1' then
+        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }}(i) <= '1';
+        {{ ind }}  end if;
+        {{ ind }}end loop;
 {% endif %}
 {% endfor %}
+{% if reg.array and sc_flds | length %}
+        end loop;
+{% endif %}
 {% endfor %}
 
 {% endif %}
 {% if cos_registers | length %}
         -- CoS W1C arbitration (internally generated change-of-state pulse)
 {% for reg in cos_registers %}
+{% set ind = "  " if reg.array else "" %}
+{% set at = "(k)" if reg.array else "" %}
+{% if reg.array %}
+        for k in 0 to C_ARR_{{ reg.array.name | upper }}_COUNT-1 loop
+{% endif %}
 {% for cf in reg.cos_fields %}
 {% if cf.width == 1 %}
-        if {{ reg.name | lower }}_{{ cf.name | lower }}_cos = '1' then
-          regs.{{ reg.name | lower }}.{{ cf.name | lower }} <= '1';
-        elsif wr_sel(C_WSEL_{{ reg.name | upper }}) = '1'
-              and wr_strb_i({{ (cf.offset / 8) | int }}) = '1' and wr_data_i({{ cf.offset }}) = '1' then
-          regs.{{ reg.name | lower }}.{{ cf.name | lower }} <= '0';
-        end if;
+        {{ ind }}if {{ reg.name | lower }}_{{ cf.name | lower }}_cos{{ at }} = '1' then
+        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ cf.name | lower }} <= '1';
+        {{ ind }}elsif {{ wsel(reg, 'k') }}
+        {{ ind }}      and wr_strb_i({{ (cf.offset / 8) | int }}) = '1' and wr_data_i({{ cf.offset }}) = '1' then
+        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ cf.name | lower }} <= '0';
+        {{ ind }}end if;
 {% else %}
-        for i in 0 to {{ cf.width - 1 }} loop
-          if {{ reg.name | lower }}_{{ cf.name | lower }}_cos = '1' then
-            regs.{{ reg.name | lower }}.{{ cf.name | lower }}(i) <= '1';
-          elsif wr_sel(C_WSEL_{{ reg.name | upper }}) = '1'
-                and wr_strb_i(({{ cf.offset }} + i) / 8) = '1' and wr_data_i({{ cf.offset }} + i) = '1' then
-            regs.{{ reg.name | lower }}.{{ cf.name | lower }}(i) <= '0';
-          end if;
-        end loop;
+        {{ ind }}for i in 0 to {{ cf.width - 1 }} loop
+        {{ ind }}  if {{ reg.name | lower }}_{{ cf.name | lower }}_cos{{ at }} = '1' then
+        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ cf.name | lower }}(i) <= '1';
+        {{ ind }}  elsif {{ wsel(reg, 'k') }}
+        {{ ind }}        and wr_strb_i(({{ cf.offset }} + i) / 8) = '1' and wr_data_i({{ cf.offset }} + i) = '1' then
+        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ cf.name | lower }}(i) <= '0';
+        {{ ind }}  end if;
+        {{ ind }}end loop;
 {% endif %}
 {% endfor %}
+{% if reg.array %}
+        end loop;
+{% endif %}
 {% endfor %}
 
 {% endif %}
         -- plain read-write / write-only registers: one-hot write selects
 {% for reg in registers %}
 {% if reg.needs_write_branch %}
-          if wr_sel(C_WSEL_{{ reg.name | upper }}) = '1' then
+{% set widx = "wr_idx_" ~ reg.array.name | lower if reg.array else "" %}
+          if wr_sel(C_WSEL_{{ reg.name | upper }}) = '1'{{ " and wr_ok_" ~ reg.array.name | lower ~ " = '1'" if reg.array and reg.array.selector else "" }} then
 {% if reg.fields | length %}
 {% if reg.write_fields | length < reg.fields | length %}
-            v_wdata := apply_wstrb(to_slv(regs.{{ reg.name | lower }}), wr_data_i, wr_strb_i);
+            v_wdata := apply_wstrb(to_slv({{ ref('regs', reg, '', widx) }}), wr_data_i, wr_strb_i);
 {% for field in reg.write_fields %}
-            regs.{{ reg.name | lower }}.{{ field.name | lower }} <= to_{{ reg.name | lower }}(v_wdata).{{ field.name | lower }};
+            {{ ref('regs', reg, '', widx) }}.{{ field.name | lower }} <= to_{{ reg.name | lower }}(v_wdata).{{ field.name | lower }};
 {% endfor %}
 {% else %}
-            v_wdata := apply_wstrb(to_slv(regs.{{ reg.name | lower }}), wr_data_i, wr_strb_i);
-            regs.{{ reg.name | lower }} <= to_{{ reg.name | lower }}(v_wdata);
+            v_wdata := apply_wstrb(to_slv({{ ref('regs', reg, '', widx) }}), wr_data_i, wr_strb_i);
+            {{ ref('regs', reg, '', widx) }} <= to_{{ reg.name | lower }}(v_wdata);
 {% endif %}
 {% else %}
-            regs.{{ reg.name | lower }} <= apply_wstrb(regs.{{ reg.name | lower }}, wr_data_i, wr_strb_i);
+            {{ ref('regs', reg, '', widx) }} <= apply_wstrb({{ ref('regs', reg, '', widx) }}, wr_data_i, wr_strb_i);
 {% endif %}
           end if;
 {% endif %}
@@ -315,6 +462,9 @@ begin
   ----------------------------------------------------------------------------
   p_read : process(clk)
     variable v_addr_index : natural;
+{% for arr in arrays %}
+    variable v_rd_idx_{{ arr.name | lower }} : natural range 0 to C_ARR_{{ arr.name | upper }}_COUNT-1 := 0;
+{% endfor %}
 {% set composed_read_registers = registers | selectattr('has_mixed_fields', 'equalto', true) | list %}
 {% if composed_read_registers | length %}
     variable v_rd_data    : std_logic_vector(C_DATA_WIDTH-1 downto 0);
@@ -328,23 +478,46 @@ begin
         rd_valid_int <= '0';
       elsif rd_en = '1' then
         v_addr_index := to_integer(unsigned(rd_addr(C_ADDR_WIDTH-1 downto 0)));
+{% for arr in arrays %}
+{% if arr.selector %}
+        -- {{ arr.name }} (banked): the window is read as instance {{ arr.selector.register }}.{{ arr.selector.field }} selects; without a valid
+        -- instance, and between the registers of the window, nothing is mapped and the read is 0
+        v_rd_idx_{{ arr.name | lower }} := 0;
+        if v_addr_index >= C_ARR_{{ arr.name | upper }}_BASE and v_addr_index < C_WEND_{{ arr.name | upper }} then
+          if {{ sel_u(arr.selector) }} < C_ARR_{{ arr.name | upper }}_COUNT then
+            v_rd_idx_{{ arr.name | lower }} := to_integer(resize({{ sel_u(arr.selector) }}, 31));
+          else
+            v_addr_index := natural'high;
+          end if;
+        end if;
+{% else %}
+        -- {{ arr.name }}: an address inside the array selects the instance and is mapped to the same
+        -- register of instance 0; an address between the element registers matches no register
+        v_rd_idx_{{ arr.name | lower }} := 0;
+        if v_addr_index >= C_ARR_{{ arr.name | upper }}_BASE and v_addr_index < C_WEND_{{ arr.name | upper }} then
+          v_rd_idx_{{ arr.name | lower }} := (v_addr_index - C_ARR_{{ arr.name | upper }}_BASE) / C_ARR_{{ arr.name | upper }}_STRIDE;
+          v_addr_index := C_ARR_{{ arr.name | upper }}_BASE + (v_addr_index - C_ARR_{{ arr.name | upper }}_BASE) mod C_ARR_{{ arr.name | upper }}_STRIDE;
+        end if;
+{% endif %}
+{% endfor %}
 
         case v_addr_index is
 {% for reg in registers %}
+{% set ridx = "v_rd_idx_" ~ reg.array.name | lower if reg.array else "" %}
 {% if not reg.has_mixed_fields %}
 {% if reg.read_source == 'regs_in' %}
           when C_REG_{{ reg.name | upper }}_ADDR =>
 {% if reg.fields | length %}
-            rd_data_int <= to_slv(regs_in.{{ reg.name | lower }});
+            rd_data_int <= to_slv({{ ref('regs_in', reg, '', ridx) }});
 {% else %}
-            rd_data_int <= regs_in.{{ reg.name | lower }};
+            rd_data_int <= {{ ref('regs_in', reg, '', ridx) }};
 {% endif %}
 {% elif reg.read_source == 'regs' %}
           when C_REG_{{ reg.name | upper }}_ADDR =>
 {% if reg.fields | length %}
-            rd_data_int <= to_slv(regs.{{ reg.name | lower }});
+            rd_data_int <= to_slv({{ ref('regs', reg, '', ridx) }});
 {% else %}
-            rd_data_int <= regs.{{ reg.name | lower }};
+            rd_data_int <= {{ ref('regs', reg, '', ridx) }};
 {% endif %}
 {% elif reg.read_source == 'constant' %}
 {% set const_entries = [] %}
@@ -362,6 +535,7 @@ begin
 {% endif %}
 {% endfor %}
 {% for reg in composed_read_registers %}
+{% set ridx = "v_rd_idx_" ~ reg.array.name | lower if reg.array else "" %}
           when C_REG_{{ reg.name | upper }}_ADDR =>
             v_rd_data := (others => '0');
 {% for field in reg.fields %}
@@ -373,21 +547,21 @@ begin
 {% endif %}
 {% elif field.access in ['read-write-1-to-clear', 'read-write-self-clearing'] %}
 {% if field.width == 1 %}
-            v_rd_data({{ field.offset }}) := regs.{{ reg.name | lower }}.{{ field.name | lower }};
+            v_rd_data({{ field.offset }}) := {{ ref('regs', reg, '', ridx) }}.{{ field.name | lower }};
 {% else %}
-            v_rd_data({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := regs.{{ reg.name | lower }}.{{ field.name | lower }};
+            v_rd_data({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := {{ ref('regs', reg, '', ridx) }}.{{ field.name | lower }};
 {% endif %}
 {% elif field.access in ['read-only', 'ro'] %}
 {% if field.width == 1 %}
-            v_rd_data({{ field.offset }}) := regs_in.{{ reg.name | lower }}_val.{{ field.name | lower }};
+            v_rd_data({{ field.offset }}) := {{ ref('regs_in', reg, '_val', ridx) }}.{{ field.name | lower }};
 {% else %}
-            v_rd_data({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := regs_in.{{ reg.name | lower }}_val.{{ field.name | lower }};
+            v_rd_data({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := {{ ref('regs_in', reg, '_val', ridx) }}.{{ field.name | lower }};
 {% endif %}
 {% elif field.access in ['read-write', 'rw'] %}
 {% if field.width == 1 %}
-            v_rd_data({{ field.offset }}) := regs.{{ reg.name | lower }}.{{ field.name | lower }};
+            v_rd_data({{ field.offset }}) := {{ ref('regs', reg, '', ridx) }}.{{ field.name | lower }};
 {% else %}
-            v_rd_data({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := regs.{{ reg.name | lower }}.{{ field.name | lower }};
+            v_rd_data({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := {{ ref('regs', reg, '', ridx) }}.{{ field.name | lower }};
 {% endif %}
 {% endif %}
 {% endfor %}

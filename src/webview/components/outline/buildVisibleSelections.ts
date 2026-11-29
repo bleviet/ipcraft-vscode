@@ -9,6 +9,7 @@ import {
 } from './outlineIds';
 import { BlockNode as BlockModel, OutlineSelection, isArrayNode } from './types';
 import { toArrayElementSelectionObject } from '../../utils/arrayElementSelection';
+import { instanceOffset } from '../../../shared/registerSelector';
 
 interface BuildVisibleSelectionsOptions {
   memoryMap: NormalizedMemoryMap;
@@ -71,7 +72,7 @@ export function buildVisibleSelections({
         const start = block.baseAddress + (arr.offset ?? 0);
         Array.from({ length: arr.count ?? 1 }).forEach((_, elementIndex) => {
           const elementNodeId = arrayElementId(blockIndex, regIndex, elementIndex);
-          const elementBase = start + elementIndex * (arr.stride ?? 4);
+          const elementBase = start + instanceOffset(arr, elementIndex, 4);
           items.push({
             id: elementNodeId,
             type: 'array',

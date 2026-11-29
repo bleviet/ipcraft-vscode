@@ -40,15 +40,15 @@ describe('ip_core schema: versionScheme and apiVersion 1.3', () => {
     }
   );
 
-  it.each(['1.0', '1.1', '1.2', '1.3'])('accepts apiVersion %s', (apiVersion) => {
+  it.each(['1.0', '1.1', '1.2', '1.3', '1.4'])('accepts apiVersion %s', (apiVersion) => {
     expect(validate(core({}, { apiVersion }))).toEqual({ valid: true });
   });
 
-  it('rejects an apiVersion newer than 1.3', () => {
-    expect(validate(core({}, { apiVersion: '1.4' })).valid).toBe(false);
+  it('rejects an apiVersion newer than 1.4', () => {
+    expect(validate(core({}, { apiVersion: '1.5' })).valid).toBe(false);
   });
 
-  it('documents versionScheme and the 1.3 apiVersion', () => {
+  it('documents versionScheme and the 1.3 and 1.4 apiVersions', () => {
     const schema = JSON.parse(fs.readFileSync(IP_CORE_SCHEMA_PATH, 'utf8')) as {
       $defs: {
         VLNV: {
@@ -61,7 +61,7 @@ describe('ip_core schema: versionScheme and apiVersion 1.3', () => {
     const { VLNV } = schema.$defs;
     expect(VLNV.properties.versionScheme.default).toBe('free');
     expect(VLNV.required).not.toContain('versionScheme');
-    expect(schema.properties.apiVersion.enum).toEqual(['1.0', '1.1', '1.2', '1.3']);
+    expect(schema.properties.apiVersion.enum).toEqual(['1.0', '1.1', '1.2', '1.3', '1.4']);
     expect(schema.properties.apiVersion.description).toMatch(
       /Version 1\.3 adds vlnv\.versionScheme, \$version reset values and versionHistory/
     );

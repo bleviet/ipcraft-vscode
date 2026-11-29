@@ -365,6 +365,10 @@ export type Count1 = number | null;
  */
 export type Stride = number | null;
 /**
+ * Makes a register array banked: `REGISTER.FIELD` of the read-write field that selects the instance
+ */
+export type Selector = string | null;
+/**
  * Registers in block
  */
 export type Registers = RegisterDef[];
@@ -697,6 +701,7 @@ export interface RegisterDef {
   registers?: Registers1;
   count?: Count1;
   stride?: Stride;
+  selector?: Selector;
   [k: string]: unknown;
 }
 /**

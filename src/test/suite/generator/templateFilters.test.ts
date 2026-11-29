@@ -6,6 +6,8 @@ import {
   log2,
   ljust,
   latexescape,
+  hdlIdent,
+  indentLines,
 } from '../../../generator/templateFilters';
 
 describe('templateFilters', () => {
@@ -103,6 +105,31 @@ describe('templateFilters', () => {
 
     it('leaves plain text unchanged', () => {
       expect(latexescape('plain text')).toBe('plain text');
+    });
+  });
+
+  describe('hdlIdent', () => {
+    it('suffixes the reserved words of VHDL and SystemVerilog in any case', () => {
+      expect(hdlIdent('parameter')).toBe('parameter_reg');
+      expect(hdlIdent('RANGE')).toBe('RANGE_reg');
+      expect(hdlIdent('Signal')).toBe('Signal_reg');
+      expect(hdlIdent('Logic')).toBe('Logic_reg');
+      expect(hdlIdent('INPUT')).toBe('INPUT_reg');
+    });
+
+    it('leaves other names unchanged', () => {
+      expect(hdlIdent('gain')).toBe('gain');
+      expect(hdlIdent('parameter_x')).toBe('parameter_x');
+    });
+  });
+
+  describe('indentLines', () => {
+    it('indents non-empty lines and drops one trailing newline', () => {
+      expect(indentLines('a\n\nb\n', 2)).toBe('  a\n\n  b');
+    });
+
+    it('indents a single line', () => {
+      expect(indentLines('x', 4)).toBe('    x');
     });
   });
 });

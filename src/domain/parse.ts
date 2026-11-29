@@ -25,6 +25,7 @@ import type {
 import { detectMemoryMapRoot } from './memoryMapRoot';
 import { reconcileRowIds, type TableRowWrapper } from '../webview/utils/rowIdentity';
 import { parseVersionRef, type VersionRef } from '../shared/versioning/versionScheme';
+import { arrayFootprint } from '../shared/registerSelector/footprint';
 import type { VersionHistory } from '../shared/versioning/versionHistoryTypes';
 
 function parseNumber(value: unknown, fallback = 0): number {
@@ -141,6 +142,7 @@ function normalizeRegister(
     ...parseResetValue(raw.resetValue),
     description: String(raw.description ?? ''),
     fields: fields as NormalizedField[],
+    ...(typeof raw.selector === 'string' && raw.selector !== '' ? { selector: raw.selector } : {}),
     ...pickVendorExtensions(raw),
   };
 
@@ -182,9 +184,7 @@ function normalizeBlock(raw: Record<string, unknown>): Omit<NormalizedAddressBlo
       const offset = currentOffset;
 
       if (reg.__kind === 'array') {
-        const stride = reg.stride ?? defaultRegBytes;
-        const count = reg.count ?? 1;
-        currentOffset = offset + count * stride;
+        currentOffset = offset + arrayFootprint(reg, defaultRegBytes);
       } else {
         const regBytes = reg.size > 0 ? Math.max(1, Math.floor(reg.size / 8)) : defaultRegBytes;
         currentOffset = offset + regBytes;

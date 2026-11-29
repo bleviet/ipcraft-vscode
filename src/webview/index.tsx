@@ -31,12 +31,13 @@ import { YamlPathResolver } from './services/YamlPathResolver';
 import { serializeValue } from '../domain/serialize';
 import { calculateBlockSize } from './utils/blockSize';
 import type { YamlPath } from './types/editor';
+import { instanceOffset } from '../shared/registerSelector';
+import {
+  applyArrayFootprintEdit,
+  blockRegWidth,
+  type ArrayFootprintKey,
+} from './utils/arrayFootprintEdit';
 
-/** Effective register width (bits) of a block-like object. */
-function blockRegWidth(block: Record<string, unknown> | undefined): number {
-  const raw = block?.defaultRegWidth;
-  return typeof raw === 'number' && raw > 0 ? raw : 32;
-}
 import '@vscode/codicons/dist/codicon.css';
 import './index.css';
 
@@ -270,7 +271,7 @@ const App = () => {
             );
             const blockBase = Number(block.baseAddress ?? 0);
             const arrOff = Number(parentReg.offset ?? 0);
-            const elementBase = blockBase + arrOff + elementIndex * Number(parentReg.stride ?? 4);
+            const elementBase = blockBase + arrOff + instanceOffset(parentReg, elementIndex, 4);
             const absolute = elementBase + Number(newReg.offset ?? 0);
             handleSelect({
               id,
@@ -535,6 +536,25 @@ const App = () => {
     }
   };
 
+  // One document update for a count/stride/selector edit on the array at `arrayPath`: the
+  // value and the offset repack of its container are written together.
+  const commitArrayFootprintEdit = useCallback(
+    (arrayPath: YamlPath, key: ArrayFootprintKey, value: unknown) => {
+      const newText = applyArrayFootprintEdit(rawTextRef.current, arrayPath, key, value);
+      if (newText !== null && newText !== rawTextRef.current) {
+        updateRawText(newText);
+        sendUpdate(newText);
+      }
+    },
+    [rawTextRef, updateRawText, sendUpdate]
+  );
+
+  const handleArraySelectorChange = useCallback(
+    (arrayPath: YamlPath, selector: string | null) =>
+      commitArrayFootprintEdit(arrayPath, 'selector', selector),
+    [commitArrayFootprintEdit]
+  );
+
   // Wraps handleUpdate for array-level structure changes (insert/delete/
   // reorder from BlockEditor or MemoryMapEditor). The structural edit, the
   // layout repack and schema sanitization are applied in a single pass
@@ -554,45 +574,7 @@ const App = () => {
       if (isStrideOrCountEdit) {
         const selection = selectionRef.current;
         if (selection?.type === 'array') {
-          const rootObj = YamlService.safeParse(rawTextRef.current);
-          if (rootObj) {
-            const { root, selectionRootPath } = YamlPathResolver.getMapRootInfo(rootObj);
-            // Stamp the new stride/count onto the parsed array node so the
-            // layout engine accounts for the updated footprint.
-            const arrayPath = [...selectionRootPath, ...selection.path];
-            const arrayNode = YamlPathResolver.getAtPath(root, arrayPath) as
-              | Record<string, unknown>
-              | undefined;
-            if (arrayNode) {
-              arrayNode[path[0] as string] = value;
-
-              // The container (block for top-level arrays, parent array for
-              // nested ones) holds the sibling registers needing offset repack.
-              const containerPath = [...selectionRootPath, ...selection.path.slice(0, -2)];
-              const container = YamlPathResolver.getAtPath(root, containerPath) as
-                | Record<string, unknown>
-                | undefined;
-              if (container && Array.isArray(container.registers)) {
-                const width = blockRegWidth(container);
-                const laidOut = recomputeRegisterLayout(
-                  container.registers as LayoutRegister[],
-                  width
-                );
-                const sanitizedRegs = laidOut.map(
-                  (r) =>
-                    serializeValue(r as Record<string, unknown>, width) as Record<string, unknown>
-                );
-                const edits: { path: YamlPath; value: unknown }[] = [
-                  { path: [...containerPath, 'registers'], value: sanitizedRegs },
-                ];
-                const newText = YamlService.applyPathEdits(rawTextRef.current, edits);
-                if (newText !== rawTextRef.current) {
-                  updateRawText(newText);
-                  sendUpdate(newText);
-                }
-              }
-            }
-          }
+          commitArrayFootprintEdit(selection.path, path[0] as ArrayFootprintKey, value);
           return;
         }
         // Non-array stride/count edit: fall through to the plain update path.
@@ -656,7 +638,7 @@ const App = () => {
         sendUpdate(newText);
       }
     },
-    [handleUpdate, selectionRef, rawTextRef, updateRawText, sendUpdate]
+    [handleUpdate, selectionRef, rawTextRef, updateRawText, sendUpdate, commitArrayFootprintEdit]
   );
 
   /**
@@ -692,69 +674,70 @@ const App = () => {
    * Main UI
    */
   return (
-    <main className="flex-1 flex overflow-hidden relative">
-      {/* Toggle strip — always visible, never overlaps content */}
-      <div className="sidebar-toggle-strip">
-        <button
-          className="sidebar-toggle-btn p-2 rounded-md transition-colors vscode-icon-button"
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-          title={sidebarOpen ? 'Hide outline' : 'Show outline'}
-          aria-label={sidebarOpen ? 'Hide outline' : 'Show outline'}
-        >
-          <span
-            className={`codicon text-base ${sidebarOpen ? 'codicon-layout-sidebar-left' : 'codicon-layout-sidebar-left-off'}`}
-          ></span>
-        </button>
-        <button
-          className="sidebar-toggle-btn p-2 rounded-md transition-colors vscode-icon-button"
-          style={{ marginTop: 'auto', marginBottom: '8px' }}
-          onClick={() => vscode?.postMessage({ type: 'command', command: 'reportIssue' })}
-          title="Report Issue / Send Feedback"
-          aria-label="Report Issue / Send Feedback"
-        >
-          <span className="codicon codicon-feedback text-base"></span>
-        </button>
-      </div>
+    <VersionRefIssuesProvider memoryMap={memoryMap}>
+      <main className="flex-1 flex overflow-hidden relative">
+        {/* Toggle strip — always visible, never overlaps content */}
+        <div className="sidebar-toggle-strip">
+          <button
+            className="sidebar-toggle-btn p-2 rounded-md transition-colors vscode-icon-button"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            title={sidebarOpen ? 'Hide outline' : 'Show outline'}
+            aria-label={sidebarOpen ? 'Hide outline' : 'Show outline'}
+          >
+            <span
+              className={`codicon text-base ${sidebarOpen ? 'codicon-layout-sidebar-left' : 'codicon-layout-sidebar-left-off'}`}
+            ></span>
+          </button>
+          <button
+            className="sidebar-toggle-btn p-2 rounded-md transition-colors vscode-icon-button"
+            style={{ marginTop: 'auto', marginBottom: '8px' }}
+            onClick={() => vscode?.postMessage({ type: 'command', command: 'reportIssue' })}
+            title="Report Issue / Send Feedback"
+            aria-label="Report Issue / Send Feedback"
+          >
+            <span className="codicon codicon-feedback text-base"></span>
+          </button>
+        </div>
 
-      {/* Sidebar backdrop for mobile */}
-      {sidebarOpen && (
-        <div className="sidebar-backdrop active" onClick={() => setSidebarOpen(false)} />
-      )}
-      <aside
-        className={`sidebar flex flex-col shrink-0 overflow-y-auto ${sidebarOpen ? 'sidebar-open' : ''}`}
-        style={{ width: sidebarWidth }}
-      >
-        <Outline
-          ref={outlineRef}
-          memoryMap={memoryMap}
-          selectedId={selectedId}
-          onSelect={handleSelect}
-          onRename={handleOutlineRename}
-          onRegisterAction={handleRegisterAction}
-          onBlockAction={handleBlockAction}
-          onReorder={handleReorder}
-        />
-        <div
-          className="sidebar-resize-handle"
-          aria-hidden="true"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            sidebarResizingRef.current = true;
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            if (!sidebarResizingRef.current) {
-              return;
-            }
-            setSidebarWidth(Math.min(600, Math.max(260, e.clientX)));
-          }}
-          onPointerUp={() => {
-            sidebarResizingRef.current = false;
-          }}
-        />
-      </aside>
-      <section className="flex-1 overflow-hidden min-w-0">
-        <VersionRefIssuesProvider memoryMap={memoryMap}>
+        {/* Sidebar backdrop for mobile */}
+        {sidebarOpen && (
+          <div className="sidebar-backdrop active" onClick={() => setSidebarOpen(false)} />
+        )}
+        <aside
+          className={`sidebar flex flex-col shrink-0 overflow-y-auto ${sidebarOpen ? 'sidebar-open' : ''}`}
+          style={{ width: sidebarWidth }}
+        >
+          <Outline
+            ref={outlineRef}
+            memoryMap={memoryMap}
+            selectedId={selectedId}
+            onSelect={handleSelect}
+            onRename={handleOutlineRename}
+            onRegisterAction={handleRegisterAction}
+            onBlockAction={handleBlockAction}
+            onReorder={handleReorder}
+            onArraySelectorChange={handleArraySelectorChange}
+          />
+          <div
+            className="sidebar-resize-handle"
+            aria-hidden="true"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              sidebarResizingRef.current = true;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (!sidebarResizingRef.current) {
+                return;
+              }
+              setSidebarWidth(Math.min(600, Math.max(260, e.clientX)));
+            }}
+            onPointerUp={() => {
+              sidebarResizingRef.current = false;
+            }}
+          />
+        </aside>
+        <section className="flex-1 overflow-hidden min-w-0">
           <DetailsPanel
             ref={detailsRef}
             selectedType={selectedType}
@@ -772,9 +755,9 @@ const App = () => {
             arrayLayout={arrayLayout.layout}
             toggleArrayLayout={arrayLayout.toggle}
           />
-        </VersionRefIssuesProvider>
-      </section>
-    </main>
+        </section>
+      </main>
+    </VersionRefIssuesProvider>
   );
 };
 

@@ -183,6 +183,15 @@ alignment.
 Prefer an array over manually copied registers. It makes the repeated structure
 explicit and prevents small differences between channels.
 
+An array with many instances uses a large address range, because every instance
+has its own address. A banked array gives the registers of one instance a single
+address window and chooses the instance with a selector field. In the editor,
+right-click the array row in the Outline (or use its kebab button) and choose
+**Set Selector...** to bank an array; a banked array row then shows the selector
+after its count and stride. The editor repacks the registers of the block
+contiguously from offset 0. See
+[Banked register arrays](../reference/specification-schemas.md#banked-register-arrays).
+
 ### Memory regions
 
 A memory region reserves an address span that is not described as individual

@@ -209,3 +209,46 @@ describe('useVersionRefIssues and the issues context', () => {
     expect(result.current[0].message).toContain('No version register');
   });
 });
+
+describe('register array selector diagnostics', () => {
+  const banked = (selector: string) =>
+    mapOf([
+      {
+        name: 'SEL',
+        offset: 0,
+        fields: [{ name: 'INDEX', bits: '[3:0]', access: 'read-write' }],
+      },
+      {
+        name: 'CH',
+        offset: 0x10,
+        count: 4,
+        stride: 16,
+        selector,
+        registers: [{ name: 'GAIN', offset: 0 }],
+      },
+    ]);
+
+  it('adds the selector issues to the version issues, whatever the version context', () => {
+    const map = banked('GONE.INDEX');
+    for (const context of [{ status: 'none' } as VersionContext, resolved]) {
+      const issues = computeVersionRefIssues(map, context);
+      expect(issues).toHaveLength(1);
+      expect(issues[0].code).toBe('selector.register');
+      expect(issues[0].path).toEqual(['addressBlocks', 0, 'registers', 1]);
+    }
+  });
+
+  it('reports nothing for a valid selector', () => {
+    expect(computeVersionRefIssues(banked('SEL.INDEX'), { status: 'none' })).toEqual([]);
+  });
+
+  it('indexes the selector issue on the array register', () => {
+    const map = banked('SEL.FIELD_THAT_IS_MISSING');
+    const indexed = indexVersionRefIssues(map, computeVersionRefIssues(map, { status: 'none' }));
+    const array = map.addressBlocks[0].registers[1];
+    expect(indexed.registers.get(array)?.register.map((issue) => issue.code)).toEqual([
+      'selector.field',
+    ]);
+    expect(indexed.registers.has(map.addressBlocks[0].registers[0])).toBe(false);
+  });
+});

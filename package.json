@@ -1092,6 +1092,19 @@
             "default": 2,
             "description": "Number of spaces per indentation level in generated HDL and synthesis-tool sources. Ignored when indentStyle is tab."
           },
+          "ipcraft.generate.registerArrayStyle": {
+            "type": "string",
+            "enum": [
+              "flat",
+              "indexed"
+            ],
+            "enumDescriptions": [
+              "Unroll every register array into independent registers (CHANNEL_0_GAIN, CHANNEL_1_GAIN, ...)",
+              "Emit register arrays as array types indexed by the bus address, with one piece of register logic per element register"
+            ],
+            "default": "flat",
+            "description": "HDL shape of register arrays in generated register files. The address map is identical in both styles."
+          },
           "ipcraft.generate.scaffoldPack": {
             "type": "string",
             "default": "",
