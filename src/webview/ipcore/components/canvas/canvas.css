@@ -756,6 +756,17 @@
   background: var(--vscode-toolbar-hoverBackground);
 }
 
+.library-palette--collapsed {
+  width: 28px;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.library-palette--collapsed .library-palette__title {
+  writing-mode: vertical-rl;
+}
+
 .library-palette__hint {
   padding: 12px;
   font-size: 11px;

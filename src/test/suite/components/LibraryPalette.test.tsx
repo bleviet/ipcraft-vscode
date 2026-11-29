@@ -24,6 +24,14 @@ const WORKSPACE_BUS_LIBRARY = workspaceLibrary({
 });
 
 describe('LibraryPalette', () => {
+  beforeEach(() => {
+    sessionStorage.removeItem('ipcraft.libraryPaletteCollapsed');
+  });
+
+  afterEach(() => {
+    sessionStorage.removeItem('ipcraft.libraryPaletteCollapsed');
+  });
+
   it('renders the built-in bus protocols with an IPCraft vendor badge', () => {
     render(<LibraryPalette />);
     expect(screen.getByText('AXI4-Lite')).toBeInTheDocument();
@@ -131,5 +139,62 @@ describe('LibraryPalette', () => {
       'title',
       'VLNV: xilinx.com:busif:custom_fifo:1.0'
     );
+  });
+
+  it('collapses to a rail that hides the search and items, and offers an expand control', () => {
+    render(<LibraryPalette />);
+    const collapseButton = screen.getByRole('button', { name: 'Collapse library' });
+    expect(collapseButton).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(collapseButton);
+
+    expect(screen.queryByPlaceholderText('Search interfaces...')).not.toBeInTheDocument();
+    expect(screen.queryByText('AXI4-Lite')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Collapse library' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Expand library' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
+  it('restores the items and the typed search query when expanded again', () => {
+    render(<LibraryPalette />);
+    fireEvent.change(screen.getByPlaceholderText('Search interfaces...'), {
+      target: { value: 'lite' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse library' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Expand library' }));
+
+    expect(screen.getByPlaceholderText('Search interfaces...')).toHaveValue('lite');
+    expect(screen.getByText('AXI4-Lite')).toBeInTheDocument();
+    expect(screen.queryByText('AXI4-Full')).not.toBeInTheDocument();
+  });
+
+  it('keeps keyboard focus on the toggle button across collapse and expand', () => {
+    render(<LibraryPalette />);
+    expect(screen.getByRole('button', { name: 'Collapse library' })).not.toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse library' }));
+    expect(screen.getByRole('button', { name: 'Expand library' })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand library' }));
+    expect(screen.getByRole('button', { name: 'Collapse library' })).toHaveFocus();
+  });
+
+  it('persists the collapsed state in sessionStorage and restores it on mount', () => {
+    const { unmount } = render(<LibraryPalette />);
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse library' }));
+    expect(sessionStorage.getItem('ipcraft.libraryPaletteCollapsed')).toBe('true');
+    unmount();
+
+    const { unmount: unmountCollapsed } = render(<LibraryPalette />);
+    expect(screen.getByRole('button', { name: 'Expand library' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand library' }));
+    expect(sessionStorage.getItem('ipcraft.libraryPaletteCollapsed')).toBe('false');
+    unmountCollapsed();
+
+    render(<LibraryPalette />);
+    expect(screen.getByRole('button', { name: 'Collapse library' })).toBeInTheDocument();
   });
 });

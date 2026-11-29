@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useMemo, type DragEvent } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo, type DragEvent } from 'react';
 import { BUS_VLNV } from '../../../../shared/busVlnv';
 import type { NormalizedBusLibrary } from '../../../../shared/busContracts';
 import { DRAG_MIME, setActiveDragPayload, type LibraryDragPayload } from './canvasDragTypes';
@@ -172,12 +172,12 @@ function disambiguateLabels(items: LibraryDragPayload[]): LibraryDragPayload[] {
 }
 
 const LIBRARY_WIDTH_KEY = 'ipcraft.libraryPaletteWidth';
+const LIBRARY_COLLAPSED_KEY = 'ipcraft.libraryPaletteCollapsed';
 const LIBRARY_MIN_WIDTH = 180;
 const LIBRARY_MAX_WIDTH = 480;
 const LIBRARY_DEFAULT_WIDTH = 250;
 
 interface LibraryPaletteProps {
-  onCollapse?: () => void;
   busLibrary?: NormalizedBusLibrary;
 }
 
@@ -221,7 +221,7 @@ const PaletteItem: React.FC<{
  * fuzzy-filters every category (label, vendor, and name hint) so a large set
  * of discovered/custom interfaces stays easy to find.
  */
-export const LibraryPalette: React.FC<LibraryPaletteProps> = ({ onCollapse, busLibrary }) => {
+export const LibraryPalette: React.FC<LibraryPaletteProps> = ({ busLibrary }) => {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [query, setQuery] = useState('');
   const isSearching = query.trim().length > 0;
@@ -241,6 +241,38 @@ export const LibraryPalette: React.FC<LibraryPaletteProps> = ({ onCollapse, busL
     return LIBRARY_DEFAULT_WIDTH;
   });
   const panelWidthRef = useRef(panelWidth);
+
+  const [panelCollapsed, setPanelCollapsed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(LIBRARY_COLLAPSED_KEY) === 'true';
+    } catch {
+      // sessionStorage may be unavailable in some webview contexts
+      return false;
+    }
+  });
+
+  // Toggling swaps one toggle button for the other; move focus to the new one
+  // so a keyboard user is not dropped back to <body>.
+  const toggleButtonRef = useRef<HTMLButtonElement>(null);
+  const focusToggleRef = useRef(false);
+  useEffect(() => {
+    if (focusToggleRef.current) {
+      focusToggleRef.current = false;
+      toggleButtonRef.current?.focus();
+    }
+  }, [panelCollapsed]);
+
+  const togglePanel = useCallback(() => {
+    focusToggleRef.current = true;
+    setPanelCollapsed((prev) => {
+      try {
+        sessionStorage.setItem(LIBRARY_COLLAPSED_KEY, String(!prev));
+      } catch {
+        // ignore
+      }
+      return !prev;
+    });
+  }, []);
 
   const handleResizeMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -309,6 +341,25 @@ export const LibraryPalette: React.FC<LibraryPaletteProps> = ({ onCollapse, busL
 
   const hasResults = visibleCategories.some((category) => category.items.length > 0);
 
+  if (panelCollapsed) {
+    return (
+      <div className="library-palette library-palette--collapsed">
+        <button
+          ref={toggleButtonRef}
+          onClick={togglePanel}
+          className="library-palette__close"
+          title="Expand library"
+          aria-label="Expand library"
+          aria-expanded={false}
+          type="button"
+        >
+          <span className="codicon codicon-chevron-right"></span>
+        </button>
+        <span className="library-palette__title">Library</span>
+      </div>
+    );
+  }
+
   return (
     <div className="library-palette" style={{ width: panelWidth }}>
       {/* Resize handle on the right edge */}
@@ -317,17 +368,17 @@ export const LibraryPalette: React.FC<LibraryPaletteProps> = ({ onCollapse, busL
       {/* Header — always visible */}
       <div className="library-palette__header">
         <span className="library-palette__title">Library</span>
-        {onCollapse && (
-          <button
-            onClick={onCollapse}
-            className="library-palette__close"
-            title="Close library"
-            aria-label="Close library"
-            type="button"
-          >
-            <span className="codicon codicon-chevron-left"></span>
-          </button>
-        )}
+        <button
+          ref={toggleButtonRef}
+          onClick={togglePanel}
+          className="library-palette__close"
+          title="Collapse library"
+          aria-label="Collapse library"
+          aria-expanded={true}
+          type="button"
+        >
+          <span className="codicon codicon-chevron-left"></span>
+        </button>
       </div>
 
       {/* Search — always visible */}

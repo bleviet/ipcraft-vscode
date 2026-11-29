@@ -55,7 +55,8 @@ exists. Hover over a control to see its name and any shortcut.
 | Bus protocols | AXI, Avalon, streaming, and custom interfaces |
 
 Drag an item onto the canvas. IPCraft assigns an initial name; use the Inspector
-to change it.
+to change it. Use the chevron in the panel header to collapse the palette to a
+narrow rail, and the chevron on the rail to expand it again.
 
 ## Canvas
 
