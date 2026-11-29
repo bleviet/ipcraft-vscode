@@ -24,7 +24,9 @@ For the full rule and option reference, see
 
 ## Prerequisites
 
-- IPCraft 1.7.0 or newer (VS Code extension, the `ipcraft` CLI, or both)
+- IPCraft 1.7.0 or newer (VS Code extension, the `ipcraft` CLI, or both; the
+  migration prompt in **Start Register-Set Versioning** requires a release after
+  1.7.0)
 - Python 3.10 or newer with `cocotb`, `cocotbext-axi`, `pytest`, and `pyyaml`
 - GHDL for VHDL simulation, or Icarus Verilog for SystemVerilog simulation
 
@@ -74,10 +76,10 @@ Three details matter here:
 
 - `apiVersion: '1.3'` is required for any core whose memory map uses `$version`
   references or `versionHistory`. If you are adding versioning to an older
-  core, upgrade it with `ipcraft migrate sensor_ctrl.ip.yml` (or run
-  **IPCraft: Start Register-Set Versioning** or **IPCraft: Migrate .ip.yml /
-  .mm.yml to Latest Format** in VS Code, which upgrade `apiVersion` to `1.3`
-  automatically).
+  core, upgrade it with `ipcraft migrate sensor_ctrl.ip.yml` (or **IPCraft:
+  Migrate .ip.yml / .mm.yml to Latest Format** in VS Code; running **IPCraft:
+  Start Register-Set Versioning** on a pre-`1.3` core also prompts to migrate
+  it first).
 - `versionScheme: major.minor.patch` declares three 8-bit numeric components
   (`0`–`255`). In the IP Core editor, select the core symbol and choose
   **MAJOR.MINOR.PATCH** under **VLNV → Version scheme**.
@@ -481,11 +483,22 @@ Check the generated vendor files:
 
 ## Keep the `VERSION` register stable
 
-Try moving `VERSION` from offset `0x0` to `0x10` in `sensor_ctrl.mm.yml` and
-opening the file in the Memory Map editor (or running `ipcraft generate`).
-IPCraft warns that `VERSION` moved since version `1.0.0`, because a driver
-built for `1.0.0` would read the wrong address. Move it back to `0x0` to clear
-the warning.
+Try moving `VERSION` from offset `0x0` to `0x10` in `sensor_ctrl.mm.yml`:
+
+- In the **Memory Map editor**, IPCraft immediately warns that `VERSION` moved
+  since version `1.0.0`, because a driver built for `1.0.0` would read the
+  wrong address.
+- On the **CLI**, running `ipcraft generate` (or `ipcraft verify`) without a
+  policy fails because the register layout changed:
+  ```text
+  CSR_MAP: register layout changed since version 1.1.0; re-run with --register-set-policy adopt|overwrite
+  ```
+  If you proceed with `--register-set-policy overwrite` (or bump `vlnv.version`
+  and pass `adopt`), generation prints the stability warning
+  (`Version register REGS.VERSION moved from 0x0 to 0x10 since version 1.0.0`)
+  because stability checks are warnings, not errors.
+
+Move `VERSION` back to `0x0` to clear the warning.
 
 ## What to do next
 

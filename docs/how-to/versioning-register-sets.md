@@ -425,9 +425,9 @@ You can also turn it on yourself:
 The command records the core's version and the current layout as the first
 history entry of every imported memory map that has no history. A map that
 already has a history is left alone. If the owning `.ip.yml` declares an
-`apiVersion` older than `1.3`, the command upgrades it to `1.3` first so
-generation accepts the new history. For a `.mm.yml`, exactly one `.ip.yml` must
-import it.
+`apiVersion` older than `1.3`, the command asks for confirmation and migrates
+the `.ip.yml` to the latest format before writing `versionHistory`. For a
+`.mm.yml`, exactly one `.ip.yml` must import it.
 
 Only memory maps imported from a `.mm.yml` can be versioned. An inline memory map
 in the `.ip.yml` can use `$version` references, but its schema cannot hold a
@@ -614,8 +614,8 @@ history.
   `versionHistory`) needs `apiVersion: "1.3"` in its `.ip.yml`. Generation fails
   otherwise: `CSR_MAP: $version references and versionHistory need apiVersion
   '1.3' in the owning .ip.yml, ...`. `ipcraft migrate`, **IPCraft: Start
-  Register-Set Versioning**, and the IP Core editor's first edit (once the bus
-  library is loaded) stamp `1.3`. The requirement
+  Register-Set Versioning** (after confirmation), and the IP Core editor's first
+  edit (once the bus library is loaded) stamp `1.3`. The requirement
   exists for older IPCraft versions: they never schema-validate an imported
   `.mm.yml`, read `$version.major` as `0`, ignore `versionHistory`, and silently
   generate the version field as an ordinary register with a reset value of `0`.
