@@ -90,6 +90,7 @@ The matrix deliberately leaves these gaps visible:
 | `ipcraft-spec/examples/daq_controller/` | Main assertion-based register-semantics fixture |
 | `ipcraft-spec/examples/comprehensive_axi/` | AXI4-Lite, all access types except `write-self-clearing`, register-level reset, flat arrays, and nested groups |
 | `ipcraft-spec/examples/comprehensive_avalon/` | Avalon-MM, `write-self-clearing`, flat arrays, byte enable, and `monitorChangeOf` |
+| `ipcraft-spec/examples/banked_channels/` | Banked register array (`selector`, apiVersion 1.4) in both register array styles, including the generated cocotb tests |
 
 The suite implementation and commands are described in
 [How EDA integration tests work](eda-integration-tests.md) and

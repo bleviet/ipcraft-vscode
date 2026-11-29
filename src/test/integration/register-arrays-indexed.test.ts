@@ -55,6 +55,7 @@ describe('indexed register arrays: GHDL compile of the example cores', () => {
       expect.arrayContaining([
         'examples/comprehensive_axi_vhdl_indexed',
         'examples/comprehensive_avalon_vhdl_indexed',
+        'examples/banked_channels_vhdl_indexed',
         'examples/daq_controller_vhdl_indexed',
       ])
     );
@@ -341,6 +342,7 @@ describe('indexed register arrays: SystemVerilog', () => {
       expect.arrayContaining([
         'examples/comprehensive_axi_sv_indexed',
         'examples/comprehensive_avalon_sv_indexed',
+        'examples/banked_channels_sv_indexed',
         'examples/daq_controller_sv_indexed',
         'examples/multi_interface_accelerator_sv_indexed',
       ])
