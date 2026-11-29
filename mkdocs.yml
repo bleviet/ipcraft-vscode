@@ -76,6 +76,7 @@ nav:
       - Generate:
           - Generating a project: how-to/generating-a-project.md
           - Versioning register sets: how-to/versioning-register-sets.md
+          - "Tutorial: version an IP core and its registers": tutorials/version-an-ip-core.md
           - Scaffold packs: how-to/customizing-generated-files-with-scaffold-packs.md
           - "Tutorial: build and verify a scaffold pack": tutorials/build-and-verify-a-scaffold-pack.md
           - Running a cocotb simulation: how-to/run-cocotb-simulation.md
