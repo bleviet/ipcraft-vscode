@@ -91,6 +91,18 @@ nav:
       - Data Inspector:
           - Using the Data Inspector: how-to/use-data-inspector.md
           - How values are decoded: concepts/data-inspector.md
+      - "Tutorial: Build an FPGA IP (DE10-Nano)":
+          - Overview: tutorials/led/index.md
+          - "Part 1: What we'll build": tutorials/led/01-what-we-build.md
+          - "Part 2: Create the core": tutorials/led/02-create-the-core.md
+          - "Part 3: Add the registers": tutorials/led/03-add-the-registers.md
+          - "Part 4: Generate the RTL": tutorials/led/04-generate-the-rtl.md
+          - "Part 5: Write the user logic": tutorials/led/05-write-the-user-logic.md
+          - "Part 6: Verify in simulation": tutorials/led/06-verify-in-simulation.md
+          - "Part 7: Grow the design": tutorials/led/07-grow-the-design.md
+          - "Part 8: Into a system": tutorials/led/08-into-a-system.md
+          - "Part 9: Build with Quartus": tutorials/led/09-build-with-quartus.md
+          - "Part 10: On the board": tutorials/led/10-on-the-board.md
       - "Case study: DE10-Nano": tutorials/de10-nano-case-study.md
   - Reference:
       - Commands and settings: reference/commands.md
