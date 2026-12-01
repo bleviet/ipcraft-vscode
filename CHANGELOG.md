@@ -6,6 +6,13 @@ attention when you update, for example because generated files change.
 Contributors: the technical changelog, with modules, issues and pull requests,
 is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 
+## [Unreleased]
+
+### Fixed
+
+- **System viewer: outputs on the correct side of Vivado blocks.** Interrupt outputs of common AMD IPs (AXI DMA, VDMA, CDMA, GPIO, Quad SPI, IIC, UART Lite, Timer, Interrupt Controller) and the outputs of Concat and Slice are now drawn on the right of their block, and the pins they drive on the left, in the viewer, **Export image** and `ipcraft render`. A Vivado script does not record which way an IP pin points, so a pin whose direction IPCraft still cannot work out is drawn as a diamond, and its hover card says "direction unknown".
+- **System viewer: inline HDL blocks of Vivado 2025 and later.** The Inline Concat, Constant, Slice, Vector Logic and Reduced Logic blocks (`ilconcat`, `ilconstant`, `ilslice`, `ilvector_logic`, `ilreduced_logic`) are now shown as the IPs they are, with their outputs on the right, instead of as black boxes, and a reset driven by Inline Constant or Inline Logic is analyzed like one driven by Constant or Utility Logic.
+
 ## [1.7.0] - 2026-11-28
 
 ### New

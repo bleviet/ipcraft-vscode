@@ -184,7 +184,17 @@ describe('readBdTcl: zynq_dma_system fixture', () => {
       directionSource: 'connection',
     });
     expect(pin(graph, '/xlconcat_0', 'In2')).toMatchObject({ direction: 'in' });
-    expect(pin(graph, '/axi_dma_0', 'mm2s_introut').direction).toBe('unknown');
+  });
+
+  it('gives the interrupt and concat pins a direction: outputs by rule, their loads by connection', () => {
+    const out = { direction: 'out', directionSource: 'rule' };
+    const inFromNet = { direction: 'in', directionSource: 'connection' };
+    expect(pin(graph, '/axi_dma_0', 'mm2s_introut')).toMatchObject(out);
+    expect(pin(graph, '/axi_dma_0', 's2mm_introut')).toMatchObject(out);
+    expect(pin(graph, '/xlconcat_0', 'dout')).toMatchObject(out);
+    expect(pin(graph, '/xlconcat_0', 'In0')).toMatchObject(inFromNet);
+    expect(pin(graph, '/xlconcat_0', 'In1')).toMatchObject(inFromNet);
+    expect(pin(graph, '/processing_system7_0', 'IRQ_F2P')).toMatchObject(inFromNet);
   });
 
   it('classifies nets', () => {
@@ -677,6 +687,34 @@ describe('readBdTcl: known IP output pins', () => {
     expect(module.instances['/clk_wiz_0']).toMatchObject({ kind: 'module', moduleRef: 'clk_wiz' });
     expect(pin(module, '/clk_wiz_0', 'clk_out1').direction).toBe('unknown');
     expect(pin(module, '/blk_0', 'clk_a').direction).toBe('unknown');
+  });
+
+  it('keeps Vivado inline HDL cells as IP instances and gives their pins a direction', () => {
+    const inline = read(
+      [
+        'set processing_system7_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:processing_system7:5.5 processing_system7_0 ]',
+        'set xlconcat_0 [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconcat:1.0 xlconcat_0 ]',
+        'set xlconstant_0 [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconstant:1.0 xlconstant_0 ]',
+        'connect_bd_net -net zero [get_bd_pins xlconstant_0/dout] [get_bd_pins xlconcat_0/In1]',
+        'connect_bd_net -net irq [get_bd_pins xlconcat_0/dout] [get_bd_pins processing_system7_0/IRQ_F2P]',
+      ].join('\n')
+    );
+    expect(inline.instances['/xlconcat_0']).toMatchObject({
+      kind: 'ip',
+      vlnv: 'xilinx.com:inline_hdl:ilconcat:1.0',
+    });
+    expect(inline.instances['/xlconstant_0']).toMatchObject({
+      kind: 'ip',
+      vlnv: 'xilinx.com:inline_hdl:ilconstant:1.0',
+    });
+    expect(inline.diagnostics.filter((d) => d.message.includes('Unknown cell type'))).toEqual([]);
+    expect(inline.diagnostics.some((d) => d.message.includes('black box'))).toBe(false);
+    const out = { direction: 'out', directionSource: 'rule' };
+    const inFromNet = { direction: 'in', directionSource: 'connection' };
+    expect(pin(inline, '/xlconcat_0', 'dout')).toMatchObject(out);
+    expect(pin(inline, '/xlconstant_0', 'dout')).toMatchObject(out);
+    expect(pin(inline, '/xlconcat_0', 'In1')).toMatchObject(inFromNet);
+    expect(pin(inline, '/processing_system7_0', 'IRQ_F2P')).toMatchObject(inFromNet);
   });
 
   it('reads the pins of versal_clocks.tcl the same way', () => {

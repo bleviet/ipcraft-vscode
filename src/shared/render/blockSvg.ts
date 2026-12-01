@@ -204,7 +204,12 @@ function pinParts(
     markerSvg(
       place.edgeX,
       place.cy,
-      { ...row, hollow: row.unconnected, color: markColor(mark, palette) },
+      {
+        ...row,
+        hollow: row.unconnected,
+        color: markColor(mark, palette),
+        unknownDirection: row.direction === 'unknown',
+      },
       palette
     ),
     frequencySvg(

@@ -60,6 +60,7 @@ function PinRowView({
         category={row.category}
         hollow={row.unconnected}
         color={mark?.color}
+        unknownDirection={row.direction === 'unknown'}
         side={row.side}
       />
       {mark?.frequency && (

@@ -250,6 +250,23 @@ describe('resetRelease', () => {
     expect(resetRelease(constant, 'Dout')).toBeUndefined();
   });
 
+  it('knows the output of an inline constant as a constant', () => {
+    const constant = instance({ vlnv: 'xilinx.com:inline_hdl:ilconstant:1.0' });
+    expect(resetRelease(constant, 'dout')).toEqual({
+      async: false,
+      constant: true,
+      from: 'ilconstant, tied to a constant',
+    });
+  });
+
+  it.each([
+    ['ilvector_logic', 'Res', 'ilvector_logic, logic output'],
+    ['ilreduced_logic', 'Res', 'ilreduced_logic, logic output'],
+  ])('knows the inline %s %s as a logic driver', (name, pin, from) => {
+    const inline = instance({ vlnv: `xilinx.com:inline_hdl:${name}:1.0` });
+    expect(resetRelease(inline, pin)).toEqual({ async: false, from });
+  });
+
   it.each([
     ['util_vector_logic', 'Res', 'util_vector_logic, logic output'],
     ['util_reduced_logic', 'Res', 'util_reduced_logic, logic output'],
