@@ -108,6 +108,25 @@
         "path": "./syntaxes/systemverilog.tmLanguage.json"
       }
     ],
+    "semanticTokenTypes": [
+      {
+        "id": "hdlPort",
+        "description": "A port of the enclosing HDL entity"
+      },
+      {
+        "id": "hdlGeneric",
+        "description": "A generic of the enclosing HDL entity"
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "vhdl",
+        "scopes": {
+          "hdlPort": ["variable.other.constant.port.vhdl"],
+          "hdlGeneric": ["constant.numeric.generic.vhdl"]
+        }
+      }
+    ],
     "yamlValidation": [
       {
         "fileMatch": "*.pkt.yml",

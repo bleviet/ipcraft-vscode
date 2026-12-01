@@ -1,6 +1,10 @@
 /** @jest-environment node */
 import { tokenize, scopeOf } from './tokenizeHdl';
 
+// Scopes borrowed from the default themes' constant (port) and number (generic) colors.
+const PORT = 'variable.other.constant.port.vhdl';
+const GENERIC = 'constant.numeric.generic.vhdl';
+
 type Row = [source: string, text: string, scope: string];
 
 async function scopesFor(rows: Row[]): Promise<void> {
@@ -236,12 +240,17 @@ describe('VHDL grammar', () => {
       'next_sig <= sys_clk;',
     ].join('\n');
     const tokens = await tokenize('vhdl', source);
-    const port = 'variable.parameter.port.vhdl';
-    for (const formal of ['WIDTH', 'clk_i', 'data_i', 'cfg_i', 'dbg_o']) {
-      expect({ formal, scope: scopeOf(tokens, formal) }).toEqual({ formal, scope: port });
+    for (const formal of ['clk_i', 'data_i', 'cfg_i', 'dbg_o']) {
+      expect({ formal, scope: scopeOf(tokens, formal) }).toEqual({ formal, scope: PORT });
     }
-    const scoped = tokens.filter((t) => t.scopes.includes(port)).map((t) => t.text);
-    expect(scoped).toEqual(['WIDTH', 'clk_i', 'data_i', 'cfg_i', 'dbg_o']);
+    expect(scopeOf(tokens, 'WIDTH')).toBe(GENERIC);
+    expect(tokens.filter((t) => t.scopes.includes(PORT)).map((t) => t.text)).toEqual([
+      'clk_i',
+      'data_i',
+      'cfg_i',
+      'dbg_o',
+    ]);
+    expect(tokens.filter((t) => t.scopes.includes(GENERIC)).map((t) => t.text)).toEqual(['WIDTH']);
     expect(scopeOf(tokens, 'generic')).toBe('keyword.other.vhdl');
     expect(scopeOf(tokens, 'map')).toBe('keyword.other.vhdl');
     expect(scopeOf(tokens, 'others')).toBe('keyword.other.vhdl');
@@ -255,7 +264,7 @@ describe('VHDL grammar', () => {
       'vhdl',
       "case s is when IDLE => x <= (others => '0'); r <= (f => a); end case;"
     );
-    expect(tokens.some((t) => t.scopes.includes('variable.parameter.port.vhdl'))).toBe(false);
+    expect(tokens.some((t) => t.scopes.includes(PORT) || t.scopes.includes(GENERIC))).toBe(false);
   });
 
   it('scopes instance labels and the instantiated unit', async () => {
@@ -269,7 +278,7 @@ describe('VHDL grammar', () => {
       ['U1 : COMPONENT my_comp', 'my_comp', 'entity.name.type.component.vhdl'],
       ['u1 : my_comp port map (a => b);', 'u1', 'entity.name.label.vhdl'],
       ['u1 : my_comp port map (a => b);', 'my_comp', 'entity.name.type.component.vhdl'],
-      ['u1 : my_comp port map (a => b);', 'a', 'variable.parameter.port.vhdl'],
+      ['u1 : my_comp port map (a => b);', 'a', PORT],
       ['u_cfg : configuration work.cfg', 'cfg', 'entity.name.type.configuration.vhdl'],
     ]);
   });
@@ -314,14 +323,28 @@ describe('VHDL grammar', () => {
       'signal count : integer;',
     ].join('\n');
     const tokens = await tokenize('vhdl', source);
-    const port = 'variable.parameter.port.vhdl';
-    const scoped = tokens.filter((t) => t.scopes.includes(port)).map((t) => t.text);
-    expect(scoped).toEqual(['WIDTH', 'clk_i', 'rst_i', 'data_o', 'irq_o']);
+    const names = (scope: string): string[] =>
+      tokens.filter((t) => t.scopes.includes(scope)).map((t) => t.text);
+    expect(names(GENERIC)).toEqual(['WIDTH']);
+    expect(names(PORT)).toEqual(['clk_i', 'rst_i', 'data_o', 'irq_o']);
     expect(scopeOf(tokens, 'in')).toBe('storage.modifier.vhdl');
     expect(scopeOf(tokens, 'std_logic_vector')).toBe('support.type.vhdl');
     expect(scopeOf(tokens, ':=')).toBe('keyword.operator.vhdl');
     expect(scopeOf(tokens, '-- clock: rising edge')).toBe('comment.line.double-dash.vhdl');
     expect(scopeOf(tokens, 'signal')).toBe('storage.modifier.vhdl');
+  });
+
+  it('keeps generics and ports apart in clauses and maps', async () => {
+    await scopesFor([
+      ['generic (A, B : integer; C : boolean := true);', 'A', GENERIC],
+      ['generic (A, B : integer; C : boolean := true);', 'B', GENERIC],
+      ['generic (A, B : integer; C : boolean := true);', 'C', GENERIC],
+      ['port (x, y : in bit; z : out bit);', 'x', PORT],
+      ['port (x, y : in bit; z : out bit);', 'y', PORT],
+      ['port (x, y : in bit; z : out bit);', 'z', PORT],
+      ['u : entity work.f generic map (W => 8) port map (clk => c);', 'W', GENERIC],
+      ['u : entity work.f generic map (W => 8) port map (clk => c);', 'clk', PORT],
+    ]);
   });
 
   it('scopes synthesis pragmas in comments and attribute names', async () => {
@@ -386,8 +409,7 @@ describe('VHDL grammar', () => {
       '  signal t : bit;',
     ].join('\n');
     const tokens = await tokenize('vhdl', source);
-    const port = 'variable.parameter.port.vhdl';
-    expect(tokens.filter((t) => t.scopes.includes(port)).map((t) => t.text)).toEqual([
+    expect(tokens.filter((t) => t.scopes.includes(PORT)).map((t) => t.text)).toEqual([
       'a',
       'b',
       'x',

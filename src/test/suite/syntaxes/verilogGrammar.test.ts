@@ -1,6 +1,10 @@
 /** @jest-environment node */
 import { tokenize, scopeOf } from './tokenizeHdl';
 
+// Scopes borrowed from the default themes' constant (port) and number (generic) colors.
+const PORT = 'variable.other.constant.port.verilog';
+const GENERIC = 'constant.numeric.generic.verilog';
+
 type Row = [source: string, text: string, scope: string];
 
 async function scopesFor(rows: Row[]): Promise<void> {
@@ -203,14 +207,37 @@ describe('Verilog grammar', () => {
       ');',
     ].join('\n');
     const tokens = await tokenize('verilog', source);
-    const port = 'variable.parameter.port.verilog';
-    const scoped = tokens.filter((t) => t.scopes.includes(port)).map((t) => t.text);
-    expect(scoped).toEqual(['WIDTH', 'clk_i', 'data_i', 'irq_o']);
+    const names = (scope: string): string[] =>
+      tokens.filter((t) => t.scopes.includes(scope)).map((t) => t.text);
+    expect(names(GENERIC)).toEqual(['WIDTH']);
+    expect(names(PORT)).toEqual(['clk_i', 'data_i', 'irq_o']);
+  });
+
+  it('scopes parameter overrides as generics and keeps delays and headers sane', async () => {
+    await scopesFor([
+      ['core #(.W(8), .D(4)) u (.clk(c));', 'W', GENERIC],
+      ['core #(.W(8), .D(4)) u (.clk(c));', 'D', GENERIC],
+      ['core #(.W(8), .D(4)) u (.clk(c));', 'clk', PORT],
+      ['core #(.W(8)) u_core (', 'u_core', 'entity.name.label.verilog'],
+      ['assign #(5) a = b;', '5', 'constant.numeric.verilog'],
+      ['module m #(parameter W = 8) (input clk);', 'parameter', 'storage.type.verilog'],
+      ['module m #(parameter W = 8) (input clk);', 'clk', PORT],
+    ]);
+    const multi = await tokenize('verilog', 'core #(\n  .W(8),\n  .X(f(1))\n) u (\n  .clk(c)\n);');
+    expect(multi.filter((t) => t.scopes.includes(GENERIC)).map((t) => t.text)).toEqual(['W', 'X']);
+    expect(multi.filter((t) => t.scopes.includes(PORT)).map((t) => t.text)).toEqual(['clk']);
+    for (const source of ['assign #(5) a = b;', 'module m #(parameter W = 8) (input clk);']) {
+      const tokens = await tokenize('verilog', source);
+      expect({ source, hit: tokens.some((t) => t.scopes.includes(GENERIC)) }).toEqual({
+        source,
+        hit: false,
+      });
+    }
   });
 
   it('does not scope hierarchical references or real numbers as ports', async () => {
     const tokens = await tokenize('verilog', 'x = a.b(c) + s[0].f + top.u.sig + 1.5;');
-    expect(tokens.some((t) => t.scopes.includes('variable.parameter.port.verilog'))).toBe(false);
+    expect(tokens.some((t) => t.scopes.includes(PORT) || t.scopes.includes(GENERIC))).toBe(false);
   });
 
   it('scopes the module type and instance name of an instantiation', async () => {
@@ -252,8 +279,7 @@ describe('Verilog grammar', () => {
       'verilog',
       'module top (input wire clk_i, output reg [7:0] q_o, inout io);'
     );
-    const port = 'variable.parameter.port.verilog';
-    expect(tokens.filter((t) => t.scopes.includes(port)).map((t) => t.text)).toEqual([
+    expect(tokens.filter((t) => t.scopes.includes(PORT)).map((t) => t.text)).toEqual([
       'clk_i',
       'q_o',
       'io',
@@ -262,10 +288,10 @@ describe('Verilog grammar', () => {
     expect(scopeOf(tokens, 'output')).toBe('storage.modifier.verilog');
     expect(scopeOf(tokens, '7')).toBe('constant.numeric.verilog');
     await scopesFor([
-      ['input clk;', 'clk', port],
-      ['output [WIDTH-1:0] data; // bus', 'data', port],
-      ['  input  wire        rst_ni,', 'rst_ni', port],
-      ['  output reg signed [3:0] acc', 'acc', port],
+      ['input clk;', 'clk', PORT],
+      ['output [WIDTH-1:0] data; // bus', 'data', PORT],
+      ['  input  wire        rst_ni,', 'rst_ni', PORT],
+      ['  output reg signed [3:0] acc', 'acc', PORT],
     ]);
   });
 

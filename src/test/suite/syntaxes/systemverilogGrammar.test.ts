@@ -3,6 +3,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { tokenize, scopeOf, syntaxesDir } from './tokenizeHdl';
 
+// Scopes borrowed from the default themes' constant (port) and number (generic) colors.
+const PORT = 'variable.other.constant.port.verilog';
+const GENERIC = 'constant.numeric.generic.verilog';
+
 type Row = [source: string, text: string, scope: string];
 
 async function scopesFor(rows: Row[]): Promise<void> {
@@ -187,8 +191,8 @@ describe('SystemVerilog grammar', () => {
       ['$display("x");', '$display', 'support.function.system.verilog'],
       ['`define X 1', '`define', 'keyword.control.directive.verilog'],
       ['a = b + c;', '+', 'keyword.operator.verilog'],
-      ['core u (.clk(clk), .rst);', 'clk', 'variable.parameter.port.verilog'],
-      ['core u (.clk(clk), .rst);', 'rst', 'variable.parameter.port.verilog'],
+      ['core u (.clk(clk), .rst);', 'clk', PORT],
+      ['core u (.clk(clk), .rst);', 'rst', PORT],
     ]);
   });
 
@@ -209,11 +213,10 @@ describe('SystemVerilog grammar', () => {
   });
 
   it('scopes SystemVerilog port declarations and instantiations', async () => {
-    const port = 'variable.parameter.port.verilog';
     await scopesFor([
-      ['  input  logic [7:0] data_i,', 'data_i', port],
-      ['  input  axi_pkg::req_t req_i,', 'req_i', port],
-      ['  output var logic valid_o', 'valid_o', port],
+      ['  input  logic [7:0] data_i,', 'data_i', PORT],
+      ['  input  axi_pkg::req_t req_i,', 'req_i', PORT],
+      ['  output var logic valid_o', 'valid_o', PORT],
       ['axi_bridge #(.T(req_t)) u_br (', 'axi_bridge', 'entity.name.type.module.verilog'],
       ['axi_bridge #(.T(req_t)) u_br (', 'u_br', 'entity.name.label.verilog'],
     ]);
@@ -227,6 +230,15 @@ describe('SystemVerilog grammar', () => {
         hit: false,
       });
     }
+  });
+
+  it('scopes SystemVerilog parameter overrides as generics', async () => {
+    await scopesFor([
+      ['axi_bridge #(.T(req_t), .W(8)) u_br (.clk(c));', 'T', GENERIC],
+      ['axi_bridge #(.T(req_t), .W(8)) u_br (.clk(c));', 'W', GENERIC],
+      ['axi_bridge #(.T(req_t), .W(8)) u_br (.clk(c));', 'clk', PORT],
+      ['uvm_config_db #(int)::set(null, "*", "v", 1);', 'int', 'storage.type.systemverilog'],
+    ]);
   });
 
   it('keeps SystemVerilog scopes inside port declarations, parameter lists and attributes', async () => {

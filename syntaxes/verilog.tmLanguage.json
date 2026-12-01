@@ -189,7 +189,7 @@
       }
     },
     {
-      "comment": "Port declaration: the declared name is the last identifier before , ; ) = [ or the line end",
+      "comment": "Port declaration: the declared name is the last identifier before , ; ) = [ or the line end. The scope is borrowed from the default themes' constant (azure) color.",
       "match": "\\b(input|output|inout)\\b((?:\\s+[A-Za-z_][\\w$]*(?:::[A-Za-z_][\\w$]*)*|\\s*\\[[^\\]]*\\])*?)\\s*\\b(?!(?:pulsestyle_ondetect|pulsestyle_onevent|noshowcancelled|sync_accept_on|sync_reject_on|showcancelled|timeprecision|always_latch|endinterface|endprimitive|illegal_bins|interconnect|randsequence|s_eventually|s_until_with|always_comb|endclocking|endfunction|endgenerate|endproperty|endsequence|first_match|ignore_bins|macromodule|constraint|covergroup|coverpoint|endchecker|endpackage|endprogram|endspecify|eventually|implements|localparam|s_nexttime|throughout|until_with|wait_order|accept_on|always_ff|automatic|endconfig|endmodule|interface|intersect|join_none|parameter|primitive|protected|reject_on|shortreal|specparam|clocking|continue|deassign|defparam|endclass|endgroup|endtable|forkjoin|function|generate|instance|join_any|nexttime|priority|property|pulldown|randcase|realtime|restrict|rtranif0|rtranif1|s_always|scalared|sequence|shortint|timeunit|unsigned|vectored|wildcard|chandle|checker|context|default|disable|endcase|endtask|extends|foreach|forever|implies|initial|integer|liblist|library|longint|matches|modport|negedge|nettype|package|posedge|program|release|s_until|specify|strong0|strong1|supply0|supply1|tranif0|tranif1|typedef|unique0|untyped|virtual|always|assert|assign|assume|before|binsof|bufif0|bufif1|config|design|expect|export|extern|genvar|global|highz0|highz1|ifnone|import|incdir|inside|medium|module|notif0|notif1|output|packed|pullup|repeat|return|signed|static|string|strong|struct|tagged|triand|trireg|unique|within|alias|begin|break|casex|casez|class|const|cover|cross|event|final|force|inout|input|large|local|logic|pull0|pull1|randc|rcmos|rnmos|rpmos|rtran|small|solve|super|table|trior|union|until|uwire|weak0|weak1|while|bind|bins|byte|case|cell|cmos|dist|edge|else|enum|fork|join|nand|nmos|null|pmos|pure|rand|real|soft|task|this|time|tran|tri0|tri1|type|void|wait|wand|weak|wire|with|xnor|and|bit|buf|end|for|iff|int|let|new|nor|not|ref|reg|tri|use|var|wor|xor|do|if|or)\\b)([A-Za-z_][\\w$]*)(?=\\s*(?:[,;)=]|//|/\\*|$))",
       "captures": {
         "1": {
@@ -207,7 +207,7 @@
           ]
         },
         "3": {
-          "name": "variable.parameter.port.verilog"
+          "name": "variable.other.constant.port.verilog"
         }
       }
     },
@@ -228,11 +228,32 @@
       "match": "\\b(?:module|endmodule|macromodule|function|endfunction|task|endtask|primitive|endprimitive|specify|endspecify|table|endtable|defparam|specparam|config|endconfig|design|instance|cell|liblist|library|use|incdir|noshowcancelled|showcancelled|pulsestyle_onevent|pulsestyle_ondetect|scalared|vectored|small|medium|large|highz0|highz1|strong0|strong1|weak0|weak1|pull0|pull1|and|nand|or|nor|xor|xnor|not|buf|bufif0|bufif1|notif0|notif1|nmos|pmos|rnmos|rpmos|cmos|rcmos|tran|tranif0|tranif1|rtran|rtranif0|rtranif1|pullup|pulldown|edge|ifnone)\\b"
     },
     {
-      "comment": "Named connection .port(signal) / implicit .port: the port of the instantiated module, scoped apart from the connected signal.",
+      "comment": "Parameter value assignment #( ... ): named parameter connections .W(8) are generics, scoped apart from ports. The scope is borrowed from the default themes' number (green) color. Placed before the .port rule so it wins inside #( ... ). $base, not $self, keeps SystemVerilog scopes.",
+      "begin": "#\\s*\\(",
+      "end": "\\)",
+      "patterns": [
+        {
+          "match": "(?<![\\w$\\])])\\.([A-Za-z_][\\w$]*)(?=\\s*[(,)])",
+          "captures": {
+            "1": {
+              "name": "constant.numeric.generic.verilog"
+            }
+          }
+        },
+        {
+          "include": "#parens"
+        },
+        {
+          "include": "$base"
+        }
+      ]
+    },
+    {
+      "comment": "Named connection .port(signal) / implicit .port: the port of the instantiated module, scoped apart from the connected signal. The scope is borrowed from the default themes' constant (azure) color.",
       "match": "(?<![\\w$\\])])\\.([A-Za-z_][\\w$]*)(?=\\s*[(,)])",
       "captures": {
         "1": {
-          "name": "variable.parameter.port.verilog"
+          "name": "variable.other.constant.port.verilog"
         }
       }
     },
