@@ -8,9 +8,13 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 
 ## [Unreleased]
 
+### Added
+
+- **VHDL: ports and generics colored wherever they are used.** The ports and generics of a VHDL entity are now colored in the entity and in its architectures, not only where they are declared or connected by name: `S_AwValid` in `if S_AwValid = '1' then` and in `In_Valid => S_AwValid` has the same color as in the port list. In the default themes ports are azure and generics are green like numbers. The formals of an instantiated unit (`In_Valid =>`) keep the colors of the port map. This works inside one file: an architecture whose entity is in another file is not colored.
+
 ### Changed
 
-- **HDL syntax highlighting: ports apart from signals in instantiations.** In a VHDL `port map` or `generic map`, the formal before `=>` (the port of the instantiated unit) is now colored differently from the signal connected to it; the same holds for Verilog and SystemVerilog named connections (`.port(signal)`, `#(.WIDTH(8))`, implicit `.port`). Declared ports and generics (`clk_i : in std_logic`, `input wire clk_i`) get the same color, so a port looks alike where it is declared and where it is connected.
+- **HDL syntax highlighting: ports apart from signals in instantiations.** In a VHDL `port map` or `generic map`, the formal before `=>` (the port of the instantiated unit) is now colored differently from the signal connected to it; the same holds for Verilog and SystemVerilog named connections (`.port(signal)`, `#(.WIDTH(8))`, implicit `.port`). Declared ports (`clk_i : in std_logic`, `input wire clk_i`) get the same color as connected ones, and generics (`WIDTH : natural`, `generic map (WIDTH => 8)`, `#(.WIDTH(8))`) have a color of their own, so a name looks alike where it is declared and where it is connected. In the default themes ports are azure and generics are green like numbers.
 - **HDL syntax highlighting: design structure.** Instance labels and the instantiated unit (`u_core : entity work.core`, `core #(...) u_core (`), statement labels (`p_reg : process`, `begin : g_lane`), the names after `end` (`end process p_reg;`, `end architecture rtl;`, `endmodule : top`), synthesis pragmas in comments (`-- synthesis translate_off`, `// synopsys ...`) and attribute names (`attribute keep of ...`, `(* keep = "true" *)`) are now highlighted.
 
 ### Fixed

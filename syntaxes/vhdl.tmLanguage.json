@@ -328,8 +328,8 @@
       }
     },
     {
-      "comment": "Port/generic clause of an entity, component or block: declared names get the formal scope used in maps.",
-      "begin": "(?i)\\b(port|generic)\\b(?!\\s+map\\b)",
+      "comment": "Port clause of an entity, component or block: declared names get the formal scope used in maps. The scope is borrowed from the default themes' constant (azure) color.",
+      "begin": "(?i)\\b(port)\\b(?!\\s+map\\b)",
       "beginCaptures": {
         "1": {
           "name": "keyword.other.vhdl"
@@ -348,7 +348,7 @@
               "match": "(?i)\\b(?!(?:signal|constant|variable|file|type|function|procedure|package|impure|pure)\\b)([a-z]\\w*)(?=\\s*(?:,\\s*[a-z]\\w*\\s*)*:(?!=))",
               "captures": {
                 "1": {
-                  "name": "variable.parameter.port.vhdl"
+                  "name": "variable.other.constant.port.vhdl"
                 }
               }
             },
@@ -369,8 +369,49 @@
       ]
     },
     {
-      "comment": "Port/generic map: identifiers before => are formals (ports of the instantiated unit), scoped apart from the actuals.",
-      "begin": "(?i)\\b(port|generic)\\s+(map)\\b",
+      "comment": "Generic clause of an entity, component or block: declared names get the formal scope used in maps. The scope is borrowed from the default themes' number (green) color.",
+      "begin": "(?i)\\b(generic)\\b(?!\\s+map\\b)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.vhdl"
+        }
+      },
+      "end": "(?<=\\))|(?=;)|(?i:(?=\\b(?:end|begin|architecture|entity|package|configuration|library|use)\\b))",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "begin": "\\(",
+          "end": "\\)|(?i:(?=\\b(?:end|begin|architecture|entity|package|configuration|library|use)\\b))",
+          "patterns": [
+            {
+              "match": "(?i)\\b(?!(?:signal|constant|variable|file|type|function|procedure|package|impure|pure)\\b)([a-z]\\w*)(?=\\s*(?:,\\s*[a-z]\\w*\\s*)*:(?!=))",
+              "captures": {
+                "1": {
+                  "name": "constant.numeric.generic.vhdl"
+                }
+              }
+            },
+            {
+              "begin": "\\(",
+              "end": "\\)",
+              "patterns": [
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "include": "$self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comment": "Port map: identifiers before => are formals (ports of the instantiated unit), scoped apart from the actuals. The scope is borrowed from the default themes' constant (azure) color.",
+      "begin": "(?i)\\b(port)\\s+(map)\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.other.vhdl"
@@ -392,7 +433,51 @@
               "match": "(?i)\\b(?!others\\b)([a-z]\\w*)(?=\\s*(?:\\([^()]*\\))?\\s*=>)",
               "captures": {
                 "1": {
-                  "name": "variable.parameter.port.vhdl"
+                  "name": "variable.other.constant.port.vhdl"
+                }
+              }
+            },
+            {
+              "begin": "\\(",
+              "end": "\\)",
+              "patterns": [
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "include": "$self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comment": "Generic map: identifiers before => are formals (generics of the instantiated unit), scoped apart from the actuals. The scope is borrowed from the default themes' number (green) color.",
+      "begin": "(?i)\\b(generic)\\s+(map)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.vhdl"
+        },
+        "2": {
+          "name": "keyword.other.vhdl"
+        }
+      },
+      "end": "(?<=\\))|(?=;)|(?i:(?=\\b(?:end|begin|architecture|entity|package|configuration|library|use)\\b))",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "begin": "\\(",
+          "end": "\\)|(?i:(?=\\b(?:end|begin|architecture|entity|package|configuration|library|use)\\b))",
+          "patterns": [
+            {
+              "match": "(?i)\\b(?!others\\b)([a-z]\\w*)(?=\\s*(?:\\([^()]*\\))?\\s*=>)",
+              "captures": {
+                "1": {
+                  "name": "constant.numeric.generic.vhdl"
                 }
               }
             },

@@ -142,6 +142,19 @@ Invariants: `parse.ts` keeps `resetValue: number` (0 for a token) plus `versionR
 once, in `resolveIpCoreVersionRefs` (`src/generator/registerProcessor.ts`), before any
 consumer reads the maps.
 
+## HDL semantic highlighting
+
+The bundled TextMate grammars color a port or generic where it is declared or connected by name.
+They cannot color its uses inside the architecture, so a document semantic token provider adds
+that for VHDL. Pure analysis lives in `src/shared/vhdlSemantic/` (no `vscode` import); the
+provider only converts offsets to positions.
+
+| Module | Layer | Responsibility |
+|--------|-------|----------------|
+| `src/shared/vhdlSemantic/lexVhdl.ts` | Pure | Single-pass lexer: identifiers and structural symbols; comments, strings, bit strings, character literals, numbers and extended identifiers are skipped |
+| `src/shared/vhdlSemantic/interfaceReferences.ts` | Pure | `findVhdlInterfaceReferences`: reads the generic and port lists of each entity and returns every use of those names in the entity and its architectures |
+| `src/providers/VhdlSemanticTokens.ts` | Host | `registerVhdlSemanticTokens`: the `hdlPort` and `hdlGeneric` token types, mapped by `contributes.semanticTokenScopes` to the grammar's port and generic scopes |
+
 ## Build and Packaging
 
 | Output | Location |

@@ -1,12 +1,15 @@
 /** @jest-environment node */
 import * as fs from 'fs';
 import * as path from 'path';
+import { VHDL_SEMANTIC_TOKEN_TYPES } from '../../../providers/VhdlSemanticTokens';
 import { repoRoot } from './tokenizeHdl';
 
 interface Manifest {
   contributes: {
     languages: { id: string; extensions: string[]; configuration: string }[];
     grammars: { language: string; scopeName: string; path: string }[];
+    semanticTokenTypes: { id: string }[];
+    semanticTokenScopes: { language: string; scopes: Record<string, string[]> }[];
   };
 }
 
@@ -46,5 +49,29 @@ describe('HDL language contributions', () => {
     expect(extensions.vhdl).toEqual(['.vhd', '.vhdl', '.vho', '.vht']);
     expect(extensions.verilog).toEqual(['.v', '.vh', '.vl']);
     expect(extensions.systemverilog).toEqual(['.sv', '.svh']);
+  });
+
+  it('contributes semantic token types that match the provider legend', () => {
+    expect(manifest.contributes.semanticTokenTypes.map((t) => t.id)).toEqual([
+      ...VHDL_SEMANTIC_TOKEN_TYPES,
+    ]);
+  });
+
+  it('maps the VHDL semantic token types to scopes the VHDL grammar emits', () => {
+    const vhdl = manifest.contributes.semanticTokenScopes.find((s) => s.language === 'vhdl');
+    expect(Object.keys(vhdl?.scopes ?? {}).sort()).toEqual([...VHDL_SEMANTIC_TOKEN_TYPES].sort());
+    const grammarText = fs.readFileSync(
+      path.join(repoRoot, 'syntaxes/vhdl.tmLanguage.json'),
+      'utf8'
+    );
+    for (const scopes of Object.values(vhdl?.scopes ?? {})) {
+      expect(scopes.length).toBeGreaterThan(0);
+      for (const scope of scopes) {
+        expect({ scope, emitted: grammarText.includes(`"${scope}"`) }).toEqual({
+          scope,
+          emitted: true,
+        });
+      }
+    }
   });
 });

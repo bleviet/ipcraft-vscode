@@ -206,3 +206,29 @@ export class Disposable {
     this.disposeFn();
   }
 }
+
+export class SemanticTokensLegend {
+  constructor(
+    public tokenTypes: string[],
+    public tokenModifiers: string[] = []
+  ) {}
+}
+
+/** Records every push so tests can assert the emitted tokens. */
+export class SemanticTokensBuilder {
+  pushes: Array<
+    [line: number, char: number, length: number, tokenType: number, modifiers?: number]
+  > = [];
+
+  push(line: number, char: number, length: number, tokenType: number, modifiers?: number): void {
+    this.pushes.push([line, char, length, tokenType, modifiers]);
+  }
+
+  build(): { resultId?: string; data: Uint32Array; pushes: SemanticTokensBuilder['pushes'] } {
+    return { data: new Uint32Array(), pushes: this.pushes };
+  }
+}
+
+export const languages = {
+  registerDocumentSemanticTokensProvider: jest.fn(() => ({ dispose: jest.fn() })),
+};

@@ -4,6 +4,7 @@ import { Logger, LogLevel } from './utils/Logger';
 import { MemoryMapEditorProvider } from './providers/MemoryMapEditorProvider';
 import { registerRuntimeBusLibraryInvalidation } from './services/loadRuntimeBusLibrary';
 import { registerPacketFormatLanguage } from './providers/PacketFormatLanguage';
+import { registerVhdlSemanticTokens } from './providers/VhdlSemanticTokens';
 import { IpCoreEditorProvider } from './providers/IpCoreEditorProvider';
 import { resolveResourceRoots, ResourceRoots } from './services/ResourceRoots';
 import { ReportsTreeProvider } from './providers/ReportsTreeProvider';
@@ -123,6 +124,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   registerRuntimeBusLibraryInvalidation(context);
   registerPacketFormatLanguage(context);
+  registerVhdlSemanticTokens(context);
   const exportTargets = new ExportTargets();
   const renderAssets = new RenderAssets();
 
