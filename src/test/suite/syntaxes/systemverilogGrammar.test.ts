@@ -1,5 +1,7 @@
 /** @jest-environment node */
-import { tokenize, scopeOf } from './tokenizeHdl';
+import * as fs from 'fs';
+import * as path from 'path';
+import { tokenize, scopeOf, syntaxesDir } from './tokenizeHdl';
 
 type Row = [source: string, text: string, scope: string];
 
@@ -185,7 +187,84 @@ describe('SystemVerilog grammar', () => {
       ['$display("x");', '$display', 'support.function.system.verilog'],
       ['`define X 1', '`define', 'keyword.control.directive.verilog'],
       ['a = b + c;', '+', 'keyword.operator.verilog'],
+      ['core u (.clk(clk), .rst);', 'clk', 'variable.parameter.port.verilog'],
+      ['core u (.clk(clk), .rst);', 'rst', 'variable.parameter.port.verilog'],
     ]);
+  });
+
+  it('scopes the names after end labels', async () => {
+    await scopesFor([
+      ['end : g_lane', 'g_lane', 'entity.name.label.systemverilog'],
+      ['join_none : f_bg', 'f_bg', 'entity.name.label.systemverilog'],
+      ['endmodule : top', 'top', 'entity.name.type.module.systemverilog'],
+      ['endmodule : top', 'endmodule', 'keyword.other.verilog'],
+      ['endinterface : bus_if', 'bus_if', 'entity.name.type.interface.systemverilog'],
+      ['endinterface : bus_if', 'endinterface', 'keyword.other.systemverilog'],
+      ['endpackage : pkg', 'pkg', 'entity.name.type.package.systemverilog'],
+      ['endclass : drv', 'drv', 'entity.name.type.class.systemverilog'],
+      ['endprogram : tb', 'tb', 'entity.name.type.program.systemverilog'],
+      ['endfunction : f', 'f', 'entity.name.function.systemverilog'],
+      ['endtask : t', 't', 'entity.name.function.systemverilog'],
+    ]);
+  });
+
+  it('scopes SystemVerilog port declarations and instantiations', async () => {
+    const port = 'variable.parameter.port.verilog';
+    await scopesFor([
+      ['  input  logic [7:0] data_i,', 'data_i', port],
+      ['  input  axi_pkg::req_t req_i,', 'req_i', port],
+      ['  output var logic valid_o', 'valid_o', port],
+      ['axi_bridge #(.T(req_t)) u_br (', 'axi_bridge', 'entity.name.type.module.verilog'],
+      ['axi_bridge #(.T(req_t)) u_br (', 'u_br', 'entity.name.label.verilog'],
+    ]);
+    for (const source of ['return f (x);', 'unique case (s)', 'foreach (a[i])', 'assert (x);']) {
+      const tokens = await tokenize('systemverilog', source);
+      expect({
+        source,
+        hit: tokens.some((t) => t.scopes.some((x) => x.startsWith('entity.name'))),
+      }).toEqual({
+        source,
+        hit: false,
+      });
+    }
+  });
+
+  it('keeps SystemVerilog scopes inside port declarations, parameter lists and attributes', async () => {
+    await scopesFor([
+      ['  input  logic [7:0] data_i,', 'logic', 'storage.type.systemverilog'],
+      ['  input string name,', 'string', 'storage.type.systemverilog'],
+      ['  output var logic v', 'var', 'storage.type.systemverilog'],
+      ['task automatic tick(input int n = 1);', 'int', 'storage.type.systemverilog'],
+      ['foo #(.T(int), .P(1ns)) u (', 'int', 'storage.type.systemverilog'],
+      ['foo #(.T(int), .P(1ns)) u (', '1ns', 'constant.numeric.time.systemverilog'],
+      ['foo #(\n  .T(int)\n) u (', 'int', 'storage.type.systemverilog'],
+      ["(* keep = '1 *) logic x;", "'1", 'constant.numeric.systemverilog'],
+    ]);
+  });
+
+  it('never scopes a keyword as an instantiated module or instance name', async () => {
+    const keywords = new Set<string>();
+    for (const file of ['verilog.tmLanguage.json', 'systemverilog.tmLanguage.json']) {
+      const grammar = JSON.parse(fs.readFileSync(path.join(syntaxesDir, file), 'utf8')) as {
+        patterns: { name?: string; match?: string }[];
+      };
+      for (const rule of grammar.patterns) {
+        const list = rule.name && rule.match ? /^\\b\(\?:([\w|]+)\)\\b$/.exec(rule.match) : null;
+        list?.[1].split('|').forEach((k) => keywords.add(k));
+      }
+    }
+    expect(keywords.size).toBeGreaterThan(200);
+    for (const kw of keywords) {
+      for (const source of [`${kw} foo (a);`, `foo ${kw} (a);`, `) ${kw} (a);`]) {
+        const tokens = await tokenize('systemverilog', source);
+        const hit = tokens.some(
+          (t) =>
+            t.scopes.includes('entity.name.label.verilog') ||
+            (t.text === kw && t.scopes.includes('entity.name.type.module.verilog'))
+        );
+        expect({ source, hit }).toEqual({ source, hit: false });
+      }
+    }
   });
 
   it('keeps keywords inside comments and strings as comment/string', async () => {

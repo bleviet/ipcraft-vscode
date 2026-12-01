@@ -4,13 +4,7 @@
   "scopeName": "source.vhdl",
   "patterns": [
     {
-      "name": "comment.line.double-dash.vhdl",
-      "match": "--.*$"
-    },
-    {
-      "name": "comment.block.vhdl",
-      "begin": "/\\*",
-      "end": "\\*/"
+      "include": "#comments"
     },
     {
       "name": "constant.numeric.bit-string.vhdl",
@@ -124,6 +118,301 @@
       }
     },
     {
+      "comment": "Instantiation: label : entity lib.unit(arch) | component unit | configuration lib.cfg",
+      "match": "(?i)^\\s*([a-z]\\w*)\\s*:\\s*(?:(entity)\\s+(?:([a-z]\\w*)\\s*\\.\\s*)?([a-z]\\w*)(?:\\s*\\(\\s*([a-z]\\w*)\\s*\\))?|(component)\\s+([a-z]\\w*)|(configuration)\\s+(?:([a-z]\\w*)\\s*\\.\\s*)?([a-z]\\w*))",
+      "captures": {
+        "1": {
+          "name": "entity.name.label.vhdl"
+        },
+        "2": {
+          "name": "keyword.other.vhdl"
+        },
+        "3": {
+          "name": "entity.name.namespace.vhdl"
+        },
+        "4": {
+          "name": "entity.name.type.entity.vhdl"
+        },
+        "5": {
+          "name": "entity.name.type.architecture.vhdl"
+        },
+        "6": {
+          "name": "keyword.other.vhdl"
+        },
+        "7": {
+          "name": "entity.name.type.component.vhdl"
+        },
+        "8": {
+          "name": "keyword.other.vhdl"
+        },
+        "9": {
+          "name": "entity.name.namespace.vhdl"
+        },
+        "10": {
+          "name": "entity.name.type.configuration.vhdl"
+        }
+      }
+    },
+    {
+      "comment": "Component instantiation without the keyword, recognized when the map follows on the same line",
+      "match": "(?i)^\\s*([a-z]\\w*)\\s*:\\s*([a-z]\\w*)(?=\\s+(?:port|generic)\\s+map\\b)",
+      "captures": {
+        "1": {
+          "name": "entity.name.label.vhdl"
+        },
+        "2": {
+          "name": "entity.name.type.component.vhdl"
+        }
+      }
+    },
+    {
+      "comment": "Statement label",
+      "match": "(?i)^\\s*([a-z]\\w*)\\s*:\\s*(?=(?:postponed\\s+)?(?:process|block|for|if|case|assert|while|loop|with)\\b)",
+      "captures": {
+        "1": {
+          "name": "entity.name.label.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(end\\s+(?:postponed\\s+)?(?:process|block|generate|loop|if|case))\\s+([a-z]\\w*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.label.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(end\\s+entity)\\s+([a-z]\\w*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.type.entity.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(end\\s+architecture)\\s+([a-z]\\w*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.type.architecture.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(end\\s+component)\\s+([a-z]\\w*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.type.component.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(end\\s+package)(?:\\s+(body))?\\s+([a-z]\\w*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "keyword.other.vhdl"
+        },
+        "3": {
+          "name": "entity.name.type.package.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(end\\s+configuration)\\s+([a-z]\\w*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.type.configuration.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(end\\s+(?:function|procedure))\\s+([a-z]\\w*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.function.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(end\\s+(?:record|units|context|protected))(?:\\s+(body))?\\s+([a-z]\\w*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "keyword.other.vhdl"
+        },
+        "3": {
+          "name": "entity.name.type.vhdl"
+        }
+      }
+    },
+    {
+      "comment": "end name; without the unit keyword",
+      "match": "(?i)\\b(end)\\s+(?!(?:process|block|generate|loop|if|case|units|record|protected|for|entity|architecture|component|package|configuration|context|function|procedure|postponed)\\b)([a-z]\\w*)(?=\\s*;)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.vhdl"
+        }
+      }
+    },
+    {
+      "match": "(?i)\\b(attribute)\\s+([a-z]\\w*)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.vhdl"
+        },
+        "2": {
+          "name": "entity.other.attribute-name.vhdl"
+        }
+      }
+    },
+    {
+      "comment": "Port/generic clause of an entity, component or block: declared names get the formal scope used in maps.",
+      "begin": "(?i)\\b(port|generic)\\b(?!\\s+map\\b)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.vhdl"
+        }
+      },
+      "end": "(?<=\\))|(?=;)|(?i:(?=\\b(?:end|begin|architecture|entity|package|configuration|library|use)\\b))",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "begin": "\\(",
+          "end": "\\)|(?i:(?=\\b(?:end|begin|architecture|entity|package|configuration|library|use)\\b))",
+          "patterns": [
+            {
+              "match": "(?i)\\b(?!(?:signal|constant|variable|file|type|function|procedure|package|impure|pure)\\b)([a-z]\\w*)(?=\\s*(?:,\\s*[a-z]\\w*\\s*)*:(?!=))",
+              "captures": {
+                "1": {
+                  "name": "variable.parameter.port.vhdl"
+                }
+              }
+            },
+            {
+              "begin": "\\(",
+              "end": "\\)",
+              "patterns": [
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "include": "$self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comment": "Port/generic map: identifiers before => are formals (ports of the instantiated unit), scoped apart from the actuals.",
+      "begin": "(?i)\\b(port|generic)\\s+(map)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.vhdl"
+        },
+        "2": {
+          "name": "keyword.other.vhdl"
+        }
+      },
+      "end": "(?<=\\))|(?=;)|(?i:(?=\\b(?:end|begin|architecture|entity|package|configuration|library|use)\\b))",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "begin": "\\(",
+          "end": "\\)|(?i:(?=\\b(?:end|begin|architecture|entity|package|configuration|library|use)\\b))",
+          "patterns": [
+            {
+              "match": "(?i)\\b(?!others\\b)([a-z]\\w*)(?=\\s*(?:\\([^()]*\\))?\\s*=>)",
+              "captures": {
+                "1": {
+                  "name": "variable.parameter.port.vhdl"
+                }
+              }
+            },
+            {
+              "begin": "\\(",
+              "end": "\\)",
+              "patterns": [
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "include": "$self"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "constant.numeric.vhdl",
       "match": "\\b\\d[\\d_]*#[0-9a-fA-F_]+(?:\\.[0-9a-fA-F_]+)?#(?:[eE][+-]?\\d+)?"
     },
@@ -174,5 +463,30 @@
       "name": "keyword.operator.vhdl",
       "match": "\\?\\?|\\?(?:=|/=|<=|>=|<|>)|<>|<=|:=|=>|\\*\\*|/=|>=|[=<>+\\-*/&]"
     }
-  ]
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "comment": "A comment whose first word is a tool directive: synthesis translate_off, pragma ..., altera message_off ...",
+          "name": "comment.line.double-dash.vhdl",
+          "match": "--[ \\t]*((?:pragma|synthesis|synopsys|altera|xilinx|rtl_synthesis|cadence|exemplar|coverage)[ \\t]+\\w+).*$",
+          "captures": {
+            "1": {
+              "name": "keyword.control.directive.pragma.vhdl"
+            }
+          }
+        },
+        {
+          "name": "comment.line.double-dash.vhdl",
+          "match": "--.*$"
+        },
+        {
+          "name": "comment.block.vhdl",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    }
+  }
 }

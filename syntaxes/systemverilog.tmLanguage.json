@@ -4,6 +4,126 @@
   "scopeName": "source.systemverilog",
   "patterns": [
     {
+      "match": "\\b(join_any|join_none|join|end)\\s*:\\s*([A-Za-z_][\\w$]*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.label.systemverilog"
+        }
+      }
+    },
+    {
+      "match": "\\b(endmodule)\\s*:\\s*([A-Za-z_][\\w$]*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.type.module.systemverilog"
+        }
+      }
+    },
+    {
+      "match": "\\b(endinterface)\\s*:\\s*([A-Za-z_][\\w$]*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.type.interface.systemverilog"
+        }
+      }
+    },
+    {
+      "match": "\\b(endpackage)\\s*:\\s*([A-Za-z_][\\w$]*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.type.package.systemverilog"
+        }
+      }
+    },
+    {
+      "match": "\\b(endclass)\\s*:\\s*([A-Za-z_][\\w$]*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.type.class.systemverilog"
+        }
+      }
+    },
+    {
+      "match": "\\b(endprogram)\\s*:\\s*([A-Za-z_][\\w$]*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.type.program.systemverilog"
+        }
+      }
+    },
+    {
+      "match": "\\b(endfunction|endtask)\\s*:\\s*([A-Za-z_][\\w$]*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.function.systemverilog"
+        }
+      }
+    },
+    {
+      "match": "\\b(endproperty|endsequence|endclocking|endgroup|endchecker)\\s*:\\s*([A-Za-z_][\\w$]*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.label.systemverilog"
+        }
+      }
+    },
+    {
       "name": "constant.numeric.time.systemverilog",
       "match": "\\b\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:fs|ps|ns|us|ms|s|step)\\b"
     },

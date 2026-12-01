@@ -4,6 +4,16 @@
   "scopeName": "source.verilog",
   "patterns": [
     {
+      "comment": "A comment whose first word is a tool directive: synthesis translate_off, pragma ..., altera message_off ...",
+      "name": "comment.line.double-slash.verilog",
+      "match": "//[ \\t]*((?:synopsys|synthesis|pragma|altera|xilinx|cadence|rtl_synthesis|exemplar|ambit|coverage)[ \\t]+\\w+).*$",
+      "captures": {
+        "1": {
+          "name": "keyword.control.directive.pragma.verilog"
+        }
+      }
+    },
+    {
       "name": "comment.line.double-slash.verilog",
       "match": "//.*$"
     },
@@ -15,13 +25,14 @@
     {
       "name": "string.quoted.double.verilog",
       "begin": "\"",
-      "end": "\"|(?<!\\\\)$",
+      "end": "\"|(?<![\\\\\\n])$",
       "patterns": [
         {
           "name": "constant.character.escape.verilog",
-          "match": "\\\\."
+          "match": "\\\\[^\\n]"
         }
-      ]
+      ],
+      "comment": "A backslash before the line end continues the string on the next line. The tokenizer appends a line break to each line, so the end also rejects the position after it."
     },
     {
       "name": "constant.numeric.verilog",
@@ -109,6 +120,98 @@
       ]
     },
     {
+      "comment": "Attribute instance (* name = value, ... *); not the @(*) sensitivity list",
+      "name": "meta.attribute.verilog",
+      "begin": "\\(\\*(?!\\s*\\))",
+      "end": "\\*\\)|(?=;)",
+      "patterns": [
+        {
+          "match": "(?:(?<=\\(\\*)|(?<=,))\\s*([A-Za-z_][\\w$]*)",
+          "captures": {
+            "1": {
+              "name": "entity.other.attribute-name.verilog"
+            }
+          }
+        },
+        {
+          "include": "$base"
+        }
+      ]
+    },
+    {
+      "comment": "Module instantiation with a parameter list: the instance name follows the (possibly multi-line) #( ... )",
+      "begin": "^\\s*(?!(?:pulsestyle_ondetect|pulsestyle_onevent|noshowcancelled|sync_accept_on|sync_reject_on|showcancelled|timeprecision|always_latch|endinterface|endprimitive|illegal_bins|interconnect|randsequence|s_eventually|s_until_with|always_comb|endclocking|endfunction|endgenerate|endproperty|endsequence|first_match|ignore_bins|macromodule|constraint|covergroup|coverpoint|endchecker|endpackage|endprogram|endspecify|eventually|implements|localparam|s_nexttime|throughout|until_with|wait_order|accept_on|always_ff|automatic|endconfig|endmodule|interface|intersect|join_none|parameter|primitive|protected|reject_on|shortreal|specparam|clocking|continue|deassign|defparam|endclass|endgroup|endtable|forkjoin|function|generate|instance|join_any|nexttime|priority|property|pulldown|randcase|realtime|restrict|rtranif0|rtranif1|s_always|scalared|sequence|shortint|timeunit|unsigned|vectored|wildcard|chandle|checker|context|default|disable|endcase|endtask|extends|foreach|forever|implies|initial|integer|liblist|library|longint|matches|modport|negedge|nettype|package|posedge|program|release|s_until|specify|strong0|strong1|supply0|supply1|tranif0|tranif1|typedef|unique0|untyped|virtual|always|assert|assign|assume|before|binsof|bufif0|bufif1|config|design|expect|export|extern|genvar|global|highz0|highz1|ifnone|import|incdir|inside|medium|module|notif0|notif1|output|packed|pullup|repeat|return|signed|static|string|strong|struct|tagged|triand|trireg|unique|within|alias|begin|break|casex|casez|class|const|cover|cross|event|final|force|inout|input|large|local|logic|pull0|pull1|randc|rcmos|rnmos|rpmos|rtran|small|solve|super|table|trior|union|until|uwire|weak0|weak1|while|bind|bins|byte|case|cell|cmos|dist|edge|else|enum|fork|join|nand|nmos|null|pmos|pure|rand|real|soft|task|this|time|tran|tri0|tri1|type|void|wait|wand|weak|wire|with|xnor|and|bit|buf|end|for|iff|int|let|new|nor|not|ref|reg|tri|use|var|wor|xor|do|if|or)\\b)([A-Za-z_][\\w$]*)(?=\\s*#\\s*\\((?![^;]*\\)\\s*::))",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.type.module.verilog"
+        }
+      },
+      "end": "(?<!::)\\b(?!(?:pulsestyle_ondetect|pulsestyle_onevent|noshowcancelled|sync_accept_on|sync_reject_on|showcancelled|timeprecision|always_latch|endinterface|endprimitive|illegal_bins|interconnect|randsequence|s_eventually|s_until_with|always_comb|endclocking|endfunction|endgenerate|endproperty|endsequence|first_match|ignore_bins|macromodule|constraint|covergroup|coverpoint|endchecker|endpackage|endprogram|endspecify|eventually|implements|localparam|s_nexttime|throughout|until_with|wait_order|accept_on|always_ff|automatic|endconfig|endmodule|interface|intersect|join_none|parameter|primitive|protected|reject_on|shortreal|specparam|clocking|continue|deassign|defparam|endclass|endgroup|endtable|forkjoin|function|generate|instance|join_any|nexttime|priority|property|pulldown|randcase|realtime|restrict|rtranif0|rtranif1|s_always|scalared|sequence|shortint|timeunit|unsigned|vectored|wildcard|chandle|checker|context|default|disable|endcase|endtask|extends|foreach|forever|implies|initial|integer|liblist|library|longint|matches|modport|negedge|nettype|package|posedge|program|release|s_until|specify|strong0|strong1|supply0|supply1|tranif0|tranif1|typedef|unique0|untyped|virtual|always|assert|assign|assume|before|binsof|bufif0|bufif1|config|design|expect|export|extern|genvar|global|highz0|highz1|ifnone|import|incdir|inside|medium|module|notif0|notif1|output|packed|pullup|repeat|return|signed|static|string|strong|struct|tagged|triand|trireg|unique|within|alias|begin|break|casex|casez|class|const|cover|cross|event|final|force|inout|input|large|local|logic|pull0|pull1|randc|rcmos|rnmos|rpmos|rtran|small|solve|super|table|trior|union|until|uwire|weak0|weak1|while|bind|bins|byte|case|cell|cmos|dist|edge|else|enum|fork|join|nand|nmos|null|pmos|pure|rand|real|soft|task|this|time|tran|tri0|tri1|type|void|wait|wand|weak|wire|with|xnor|and|bit|buf|end|for|iff|int|let|new|nor|not|ref|reg|tri|use|var|wor|xor|do|if|or)\\b)([A-Za-z_][\\w$]*)(?=\\s*\\()|(?=;)",
+      "endCaptures": {
+        "1": {
+          "name": "entity.name.label.verilog"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#parens"
+        },
+        {
+          "include": "$base"
+        }
+      ]
+    },
+    {
+      "comment": "Module instantiation without parameters: type name (",
+      "match": "^\\s*(?!(?:pulsestyle_ondetect|pulsestyle_onevent|noshowcancelled|sync_accept_on|sync_reject_on|showcancelled|timeprecision|always_latch|endinterface|endprimitive|illegal_bins|interconnect|randsequence|s_eventually|s_until_with|always_comb|endclocking|endfunction|endgenerate|endproperty|endsequence|first_match|ignore_bins|macromodule|constraint|covergroup|coverpoint|endchecker|endpackage|endprogram|endspecify|eventually|implements|localparam|s_nexttime|throughout|until_with|wait_order|accept_on|always_ff|automatic|endconfig|endmodule|interface|intersect|join_none|parameter|primitive|protected|reject_on|shortreal|specparam|clocking|continue|deassign|defparam|endclass|endgroup|endtable|forkjoin|function|generate|instance|join_any|nexttime|priority|property|pulldown|randcase|realtime|restrict|rtranif0|rtranif1|s_always|scalared|sequence|shortint|timeunit|unsigned|vectored|wildcard|chandle|checker|context|default|disable|endcase|endtask|extends|foreach|forever|implies|initial|integer|liblist|library|longint|matches|modport|negedge|nettype|package|posedge|program|release|s_until|specify|strong0|strong1|supply0|supply1|tranif0|tranif1|typedef|unique0|untyped|virtual|always|assert|assign|assume|before|binsof|bufif0|bufif1|config|design|expect|export|extern|genvar|global|highz0|highz1|ifnone|import|incdir|inside|medium|module|notif0|notif1|output|packed|pullup|repeat|return|signed|static|string|strong|struct|tagged|triand|trireg|unique|within|alias|begin|break|casex|casez|class|const|cover|cross|event|final|force|inout|input|large|local|logic|pull0|pull1|randc|rcmos|rnmos|rpmos|rtran|small|solve|super|table|trior|union|until|uwire|weak0|weak1|while|bind|bins|byte|case|cell|cmos|dist|edge|else|enum|fork|join|nand|nmos|null|pmos|pure|rand|real|soft|task|this|time|tran|tri0|tri1|type|void|wait|wand|weak|wire|with|xnor|and|bit|buf|end|for|iff|int|let|new|nor|not|ref|reg|tri|use|var|wor|xor|do|if|or)\\b)([A-Za-z_][\\w$]*)\\s+(?!(?:pulsestyle_ondetect|pulsestyle_onevent|noshowcancelled|sync_accept_on|sync_reject_on|showcancelled|timeprecision|always_latch|endinterface|endprimitive|illegal_bins|interconnect|randsequence|s_eventually|s_until_with|always_comb|endclocking|endfunction|endgenerate|endproperty|endsequence|first_match|ignore_bins|macromodule|constraint|covergroup|coverpoint|endchecker|endpackage|endprogram|endspecify|eventually|implements|localparam|s_nexttime|throughout|until_with|wait_order|accept_on|always_ff|automatic|endconfig|endmodule|interface|intersect|join_none|parameter|primitive|protected|reject_on|shortreal|specparam|clocking|continue|deassign|defparam|endclass|endgroup|endtable|forkjoin|function|generate|instance|join_any|nexttime|priority|property|pulldown|randcase|realtime|restrict|rtranif0|rtranif1|s_always|scalared|sequence|shortint|timeunit|unsigned|vectored|wildcard|chandle|checker|context|default|disable|endcase|endtask|extends|foreach|forever|implies|initial|integer|liblist|library|longint|matches|modport|negedge|nettype|package|posedge|program|release|s_until|specify|strong0|strong1|supply0|supply1|tranif0|tranif1|typedef|unique0|untyped|virtual|always|assert|assign|assume|before|binsof|bufif0|bufif1|config|design|expect|export|extern|genvar|global|highz0|highz1|ifnone|import|incdir|inside|medium|module|notif0|notif1|output|packed|pullup|repeat|return|signed|static|string|strong|struct|tagged|triand|trireg|unique|within|alias|begin|break|casex|casez|class|const|cover|cross|event|final|force|inout|input|large|local|logic|pull0|pull1|randc|rcmos|rnmos|rpmos|rtran|small|solve|super|table|trior|union|until|uwire|weak0|weak1|while|bind|bins|byte|case|cell|cmos|dist|edge|else|enum|fork|join|nand|nmos|null|pmos|pure|rand|real|soft|task|this|time|tran|tri0|tri1|type|void|wait|wand|weak|wire|with|xnor|and|bit|buf|end|for|iff|int|let|new|nor|not|ref|reg|tri|use|var|wor|xor|do|if|or)\\b)([A-Za-z_][\\w$]*)(?=\\s*\\()",
+      "captures": {
+        "1": {
+          "name": "entity.name.type.module.verilog"
+        },
+        "2": {
+          "name": "entity.name.label.verilog"
+        }
+      }
+    },
+    {
+      "match": "\\b(begin|fork)\\s*:\\s*([A-Za-z_][\\w$]*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        "2": {
+          "name": "entity.name.label.verilog"
+        }
+      }
+    },
+    {
+      "comment": "Port declaration: the declared name is the last identifier before , ; ) = [ or the line end",
+      "match": "\\b(input|output|inout)\\b((?:\\s+[A-Za-z_][\\w$]*(?:::[A-Za-z_][\\w$]*)*|\\s*\\[[^\\]]*\\])*?)\\s*\\b(?!(?:pulsestyle_ondetect|pulsestyle_onevent|noshowcancelled|sync_accept_on|sync_reject_on|showcancelled|timeprecision|always_latch|endinterface|endprimitive|illegal_bins|interconnect|randsequence|s_eventually|s_until_with|always_comb|endclocking|endfunction|endgenerate|endproperty|endsequence|first_match|ignore_bins|macromodule|constraint|covergroup|coverpoint|endchecker|endpackage|endprogram|endspecify|eventually|implements|localparam|s_nexttime|throughout|until_with|wait_order|accept_on|always_ff|automatic|endconfig|endmodule|interface|intersect|join_none|parameter|primitive|protected|reject_on|shortreal|specparam|clocking|continue|deassign|defparam|endclass|endgroup|endtable|forkjoin|function|generate|instance|join_any|nexttime|priority|property|pulldown|randcase|realtime|restrict|rtranif0|rtranif1|s_always|scalared|sequence|shortint|timeunit|unsigned|vectored|wildcard|chandle|checker|context|default|disable|endcase|endtask|extends|foreach|forever|implies|initial|integer|liblist|library|longint|matches|modport|negedge|nettype|package|posedge|program|release|s_until|specify|strong0|strong1|supply0|supply1|tranif0|tranif1|typedef|unique0|untyped|virtual|always|assert|assign|assume|before|binsof|bufif0|bufif1|config|design|expect|export|extern|genvar|global|highz0|highz1|ifnone|import|incdir|inside|medium|module|notif0|notif1|output|packed|pullup|repeat|return|signed|static|string|strong|struct|tagged|triand|trireg|unique|within|alias|begin|break|casex|casez|class|const|cover|cross|event|final|force|inout|input|large|local|logic|pull0|pull1|randc|rcmos|rnmos|rpmos|rtran|small|solve|super|table|trior|union|until|uwire|weak0|weak1|while|bind|bins|byte|case|cell|cmos|dist|edge|else|enum|fork|join|nand|nmos|null|pmos|pure|rand|real|soft|task|this|time|tran|tri0|tri1|type|void|wait|wand|weak|wire|with|xnor|and|bit|buf|end|for|iff|int|let|new|nor|not|ref|reg|tri|use|var|wor|xor|do|if|or)\\b)([A-Za-z_][\\w$]*)(?=\\s*(?:[,;)=]|//|/\\*|$))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "$base"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "$base"
+            }
+          ]
+        },
+        "3": {
+          "name": "variable.parameter.port.verilog"
+        }
+      }
+    },
+    {
       "name": "keyword.control.verilog",
       "match": "\\b(?:always|initial|if|else|case|casex|casez|endcase|default|for|while|repeat|forever|begin|end|fork|join|generate|endgenerate|assign|deassign|force|release|disable|wait|posedge|negedge)\\b"
     },
@@ -125,8 +228,31 @@
       "match": "\\b(?:module|endmodule|macromodule|function|endfunction|task|endtask|primitive|endprimitive|specify|endspecify|table|endtable|defparam|specparam|config|endconfig|design|instance|cell|liblist|library|use|incdir|noshowcancelled|showcancelled|pulsestyle_onevent|pulsestyle_ondetect|scalared|vectored|small|medium|large|highz0|highz1|strong0|strong1|weak0|weak1|pull0|pull1|and|nand|or|nor|xor|xnor|not|buf|bufif0|bufif1|notif0|notif1|nmos|pmos|rnmos|rpmos|cmos|rcmos|tran|tranif0|tranif1|rtran|rtranif0|rtranif1|pullup|pulldown|edge|ifnone)\\b"
     },
     {
+      "comment": "Named connection .port(signal) / implicit .port: the port of the instantiated module, scoped apart from the connected signal.",
+      "match": "(?<![\\w$\\])])\\.([A-Za-z_][\\w$]*)(?=\\s*[(,)])",
+      "captures": {
+        "1": {
+          "name": "variable.parameter.port.verilog"
+        }
+      }
+    },
+    {
       "name": "keyword.operator.verilog",
       "match": "<<<|>>>|===|!==|<<|>>|<=|>=|==|!=|&&|\\|\\||\\*\\*|~&|~\\||~\\^|\\^~|[-+*/%<>=!~&|^]"
     }
-  ]
+  ],
+  "repository": {
+    "parens": {
+      "begin": "\\(",
+      "end": "\\)",
+      "patterns": [
+        {
+          "include": "#parens"
+        },
+        {
+          "include": "$base"
+        }
+      ]
+    }
+  }
 }
