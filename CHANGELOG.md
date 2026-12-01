@@ -6,10 +6,13 @@ attention when you update, for example because generated files change.
 Contributors: the technical changelog, with modules, issues and pull requests,
 is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 
-## [Unreleased]
+## [1.8.0] - 2026-12-01
 
 ### Added
 
+- **Banked register arrays.** A register array with `selector: REGISTER.FIELD` uses the address range of one instance, and a read-write selector field chooses the instance that software reads and writes, so many channels fit in a small address window. Set or change the selector from the array's context menu in the Outline of the Memory Map editor; the array row then shows which field selects it. The generated VHDL and SystemVerilog and the cocotb testbench support it. A memory map that uses `selector` needs file format `apiVersion` 1.4.
+- **Register arrays as HDL arrays.** The new setting `ipcraft.generate.registerArrayStyle` (command line: `--register-array-style`) chooses how register arrays appear in the generated register file: `flat` (the default) unrolls them into separate registers as before, `indexed` emits array types indexed by the bus address, with one piece of register logic per element register. The address map is the same either way.
+- **Collapsible Library panel.** In the IP Core canvas, the chevron in the Library header collapses the panel to a narrow rail, and the chevron on the rail opens it again. Its search text, collapsed categories and width are kept.
 - **VHDL: ports and generics colored wherever they are used.** The ports and generics of a VHDL entity are now colored in the entity and in its architectures, not only where they are declared or connected by name: `S_AwValid` in `if S_AwValid = '1' then` and in `In_Valid => S_AwValid` has the same color as in the port list. In the default themes ports are azure and generics are green like numbers. The formals of an instantiated unit (`In_Valid =>`) keep the colors of the port map. This works inside one file: an architecture whose entity is in another file is not colored.
 
 ### Changed
@@ -19,6 +22,10 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 
 ### Fixed
 
+- **64-bit version registers.** A constant `$version` register of 64 bits now gets its exact value in the generated VHDL, SystemVerilog and `component.xml`. ([#339](https://github.com/bleviet/ipcraft-vscode/issues/339))
+- **VHDL top level of a core with only a version register.** The generated top level of a core without user ports compiles again; a stray comma after `rst` in the port maps is gone. ([#340](https://github.com/bleviet/ipcraft-vscode/issues/340))
+- **Platform Designer `_hw.tcl` with free-text versions.** A version with spaces or Tcl special characters now produces valid Tcl. ([#341](https://github.com/bleviet/ipcraft-vscode/issues/341))
+- **Start versioning on older IP cores.** **Start Register-Set Versioning** now updates an `.ip.yml` older than file format 1.3 first, so the next generation no longer fails. ([#342](https://github.com/bleviet/ipcraft-vscode/issues/342))
 - **Verilog strings continued on the next line.** A string that continues after a backslash at the end of a line is now highlighted as one string, instead of the rest of the following line being colored as a string.
 - **System viewer: outputs on the correct side of Vivado blocks.** Interrupt outputs of common AMD IPs (AXI DMA, VDMA, CDMA, GPIO, Quad SPI, IIC, UART Lite, Timer, Interrupt Controller) and the outputs of Concat and Slice are now drawn on the right of their block, and the pins they drive on the left, in the viewer, **Export image** and `ipcraft render`. A Vivado script does not record which way an IP pin points, so a pin whose direction IPCraft still cannot work out is drawn as a diamond, and its hover card says "direction unknown".
 - **System viewer: inline HDL blocks of Vivado 2025 and later.** The Inline Concat, Constant, Slice, Vector Logic and Reduced Logic blocks (`ilconcat`, `ilconstant`, `ilslice`, `ilvector_logic`, `ilreduced_logic`) are now shown as the IPs they are, with their outputs on the right, instead of as black boxes, and a reset driven by Inline Constant or Inline Logic is analyzed like one driven by Constant or Utility Logic.
