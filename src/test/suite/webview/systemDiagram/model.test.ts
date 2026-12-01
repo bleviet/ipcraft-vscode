@@ -151,6 +151,15 @@ describe('system diagram model', () => {
     expect(pinHoverLines({ ...pin, signalType: 'clk' }, [])).toContain('signal clk');
   });
 
+  it('says only that the direction is unknown for a pin without one', () => {
+    const pin = {
+      name: 'irq',
+      direction: 'unknown' as const,
+      directionSource: 'unknown' as const,
+    };
+    expect(pinHoverLines(pin, [])).toEqual(['irq', 'direction unknown', 'unconnected']);
+  });
+
   it('formats the address range: unknown for qsys, auto otherwise', () => {
     const segment = (range?: string): AddressSegment => ({
       addressSpace: 'a',

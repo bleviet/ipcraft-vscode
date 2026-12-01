@@ -1,7 +1,7 @@
 /** Pin markers, net badges and external port tags as native SVG, mirroring PinMarker, NetBadgeView and BoundaryNode. */
 
 import type { NetCategory } from '../../domain/systemGraph';
-import { CIRCLE_MARKER, SQUARE_MARKER, SQUARE_MARKER_RADIUS } from '../pinGlyph';
+import { CIRCLE_MARKER, diamondDiagonal, SQUARE_MARKER, SQUARE_MARKER_RADIUS } from '../pinGlyph';
 import type { BoundaryNodeData } from '../../webview/systemDiagram/layout/diagramTypes';
 import {
   BADGE_GAP,
@@ -13,7 +13,7 @@ import { portShapePath } from '../../webview/systemDiagram/layout/portShape';
 import { borderDash, changeBorder, isGhost, portSignSvg } from './changeSvg';
 import { frequencySvg, markColor } from './decorSvg';
 import type { Palette } from './palette';
-import { element } from './svg';
+import { element, num } from './svg';
 import { drawText } from './textSvg';
 
 const HOLLOW_STROKE = 1.5;
@@ -27,9 +27,14 @@ export interface MarkerSpec {
   hollow?: boolean;
   /** Overrides the category color: the clock domain of a clock pin in the domain mode. */
   color?: string;
+  /** The pin has no known direction: drawn as a diamond. */
+  unknownDirection?: boolean;
 }
 
-/** A pin marker centred on `(cx, cy)`: an 8 px square for an interface, a 6 px circle for a signal. */
+/**
+ * A pin marker centred on `(cx, cy)`: an 8 px square for an interface, a 6 px circle for a signal,
+ * a diamond for a pin of unknown direction.
+ */
 export function markerSvg(cx: number, cy: number, spec: MarkerSpec, palette: Palette): string {
   const size = spec.isInterface ? SQUARE_MARKER : CIRCLE_MARKER;
   const color = spec.color ?? palette.category[spec.category ?? 'signal'];
@@ -38,6 +43,12 @@ export function markerSvg(cx: number, cy: number, spec: MarkerSpec, palette: Pal
   const paint = spec.hollow
     ? { fill: palette.background, stroke: color, 'stroke-width': HOLLOW_STROKE }
     : { fill: color };
+  if (spec.unknownDirection) {
+    // The CSS border is inset at right angles to each rotated edge, so the corners move in by inset * sqrt(2).
+    const r = diamondDiagonal(size) / 2 - inset * Math.SQRT2;
+    const points = `${num(cx)},${num(cy - r)} ${num(cx + r)},${num(cy)} ${num(cx)},${num(cy + r)} ${num(cx - r)},${num(cy)}`;
+    return element('polygon', { points, ...paint });
+  }
   if (spec.isInterface) {
     return element('rect', {
       x: cx - size / 2 + inset,

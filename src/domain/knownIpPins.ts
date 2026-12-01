@@ -77,13 +77,40 @@ export const STATUS_OUTPUT_PINS: readonly PinRule[] = [
   { ip: 'clk_wizard', pin: /^locked$/ },
 ];
 
-/** Outputs of constants, logic and registers that drive resets; named like {@link RESET_OUTPUTS}. */
+/**
+ * Outputs of constants, logic and registers that drive resets; named like {@link RESET_OUTPUTS}.
+ * The `il*` entries are the Vivado inline HDL equivalents of the IPs above them.
+ */
 export const LOGIC_OUTPUTS = {
   xlconstant: { ip: 'xlconstant', pin: /^dout$/ },
   utilVectorLogic: { ip: 'util_vector_logic', pin: /^Res$/ },
   utilReducedLogic: { ip: 'util_reduced_logic', pin: /^Res$/ },
+  ilconstant: { ip: 'ilconstant', pin: /^dout$/ },
+  ilVectorLogic: { ip: 'ilvector_logic', pin: /^Res$/ },
+  ilReducedLogic: { ip: 'ilreduced_logic', pin: /^Res$/ },
   axiGpio: { ip: 'axi_gpio', pin: /^gpio2?_io_o$/ },
 } satisfies Record<string, PinRule>;
+
+/** Interrupt outputs of AMD peripheral IPs. */
+export const INTERRUPT_OUTPUT_PINS: readonly PinRule[] = [
+  { ip: 'axi_dma', pin: /^(?:mm2s|s2mm)_introut$/ },
+  { ip: 'axi_vdma', pin: /^(?:mm2s|s2mm)_introut$/ },
+  { ip: 'axi_cdma', pin: /^cdma_introut$/ },
+  { ip: 'axi_gpio', pin: /^ip2intc_irpt$/ },
+  { ip: 'axi_quad_spi', pin: /^ip2intc_irpt$/ },
+  { ip: 'axi_iic', pin: /^iic2intc_irpt$/ },
+  { ip: 'axi_uartlite', pin: /^interrupt$/ },
+  { ip: 'axi_timer', pin: /^interrupt$/ },
+  { ip: 'axi_intc', pin: /^irq$/ },
+];
+
+/** Outputs of the concat and slice glue IPs, and of their inline HDL equivalents. */
+export const GLUE_OUTPUT_PINS: readonly PinRule[] = [
+  { ip: 'xlconcat', pin: /^dout$/ },
+  { ip: 'xlslice', pin: /^Dout$/ },
+  { ip: 'ilconcat', pin: /^dout$/ },
+  { ip: 'ilslice', pin: /^Dout$/ },
+];
 
 /** Every IP pin known to be an output. */
 export const KNOWN_OUTPUT_PINS: readonly PinRule[] = [
@@ -91,6 +118,8 @@ export const KNOWN_OUTPUT_PINS: readonly PinRule[] = [
   ...Object.values(RESET_OUTPUTS),
   ...STATUS_OUTPUT_PINS,
   ...Object.values(LOGIC_OUTPUTS),
+  ...INTERRUPT_OUTPUT_PINS,
+  ...GLUE_OUTPUT_PINS,
 ];
 
 /** Whether pin `pinName` of `instance` is a known output of its IP. */

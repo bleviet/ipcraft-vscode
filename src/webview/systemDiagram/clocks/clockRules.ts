@@ -220,6 +220,21 @@ export const RESET_SOURCE_RULES: readonly ResetSourceRule[] = [
     driver: 'logic',
     from: 'util_reduced_logic, logic output',
   },
+  {
+    ...LOGIC_OUTPUTS.ilconstant,
+    driver: 'constant',
+    from: 'ilconstant, tied to a constant',
+  },
+  {
+    ...LOGIC_OUTPUTS.ilVectorLogic,
+    driver: 'logic',
+    from: 'ilvector_logic, logic output',
+  },
+  {
+    ...LOGIC_OUTPUTS.ilReducedLogic,
+    driver: 'logic',
+    from: 'ilreduced_logic, logic output',
+  },
   { ...LOGIC_OUTPUTS.axiGpio, driver: 'logic', from: 'axi_gpio, GPIO output' },
 ];
 

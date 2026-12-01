@@ -160,7 +160,12 @@ export interface PinHoverTarget {
 
 /** Hover card text of a pin: the full name first, then one fact per line. */
 export function pinHoverLines(pin: HoverPin, netNames: readonly string[]): string[] {
-  const lines = [pin.name, `${pin.direction} · from ${pin.directionSource}`];
+  const lines = [
+    pin.name,
+    pin.direction === 'unknown'
+      ? 'direction unknown'
+      : `${pin.direction} · from ${pin.directionSource}`,
+  ];
   if (pin.interfaceType) {
     lines.push(`interface ${pin.interfaceType}`);
   } else if (pin.signalType) {

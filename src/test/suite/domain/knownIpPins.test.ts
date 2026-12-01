@@ -106,6 +106,65 @@ describe('knownOutput', () => {
   });
 
   it.each([
+    ['axi_dma', 'mm2s_introut'],
+    ['axi_dma', 's2mm_introut'],
+    ['axi_vdma', 'mm2s_introut'],
+    ['axi_vdma', 's2mm_introut'],
+    ['axi_cdma', 'cdma_introut'],
+    ['axi_gpio', 'ip2intc_irpt'],
+    ['axi_quad_spi', 'ip2intc_irpt'],
+    ['axi_iic', 'iic2intc_irpt'],
+    ['axi_uartlite', 'interrupt'],
+    ['axi_timer', 'interrupt'],
+    ['axi_intc', 'irq'],
+  ])('knows the interrupt output %s %s', (name, pin) => {
+    expect(knownOutput(ip(name), pin)).toBe(true);
+  });
+
+  it.each([
+    ['xlconcat', 'dout'],
+    ['xlslice', 'Dout'],
+  ])('knows the glue output %s %s', (name, pin) => {
+    expect(knownOutput(ip(name), pin)).toBe(true);
+  });
+
+  it.each([
+    ['ilconcat', 'dout'],
+    ['ilslice', 'Dout'],
+    ['ilconstant', 'dout'],
+    ['ilvector_logic', 'Res'],
+    ['ilreduced_logic', 'Res'],
+  ])('knows the inline HDL output %s %s', (name, pin) => {
+    const inline = instance({ vlnv: `xilinx.com:inline_hdl:${name}:1.0` });
+    expect(knownOutput(inline, pin)).toBe(true);
+  });
+
+  it.each([
+    ['ilconcat', 'In0'],
+    ['ilslice', 'Din'],
+    ['ilslice', 'dout'],
+    ['ilconstant', 'Dout'],
+    ['ilvector_logic', 'Op1'],
+    ['ilreduced_logic', 'res'],
+  ])('does not take the inline HDL near-miss pin %s %s', (name, pin) => {
+    const inline = instance({ vlnv: `xilinx.com:inline_hdl:${name}:1.0` });
+    expect(knownOutput(inline, pin)).toBe(false);
+  });
+
+  it.each([
+    ['xlconcat', 'In0'],
+    ['xlconcat', 'dout_x'],
+    ['xlslice', 'Din'],
+    ['xlslice', 'dout'],
+    ['axi_dma', 'mm2s_introut_x'],
+    ['axi_dma', 'axi_resetn'],
+    ['axi_timer', 'interrupt_x'],
+    ['axi_intc', 'intr'],
+  ])('does not take the near-miss pin %s %s', (name, pin) => {
+    expect(knownOutput(ip(name), pin)).toBe(false);
+  });
+
+  it.each([
     ['clk_wizard', 'clk_in1'],
     ['clk_wizard', 'resetn'],
     ['clk_wizard', 'clk_out1_ce'],

@@ -56,7 +56,9 @@ export function createCell(env: CommandEnv, words: readonly Word[]): string | un
   }
   const vlnv = flagValue(env, opts, '-vlnv');
   const moduleRef = flagValue(env, opts, '-reference');
-  const type = flagValue(env, opts, '-type') ?? (vlnv ? 'ip' : undefined);
+  const declaredType = flagValue(env, opts, '-type') ?? (vlnv ? 'ip' : undefined);
+  // Vivado inline HDL cells (ilconcat, ilslice, ...) are IPs with a `xilinx.com:inline_hdl` VLNV.
+  const type = declaredType === 'inline_hdl' ? 'ip' : declaredType;
   const container = type === 'container' && moduleRef !== undefined ? moduleRef : undefined;
   if (type !== 'ip' && type !== 'hier' && type !== 'module' && type !== 'container') {
     env.builder.report('warning', `Unknown cell type: ${type ?? 'none'}`, env.line);

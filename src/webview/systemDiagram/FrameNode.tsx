@@ -62,6 +62,7 @@ function FramePin({ row, highlighted, review, focused, mark, change, onHoverPin 
           category={row.category}
           hollow={row.unconnected}
           color={mark?.color}
+          unknownDirection={row.direction === 'unknown'}
           side={row.side}
           {...place}
         />
