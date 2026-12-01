@@ -194,6 +194,151 @@ describe('Verilog grammar', () => {
     expect(tokens.some((t) => t.scopes.some((s) => s.startsWith('support.function')))).toBe(false);
   });
 
+  it('scopes named port and parameter connections apart from their signals', async () => {
+    const source = [
+      'core #(.WIDTH(8)) u_core (',
+      '  .clk_i   (sys_clk),',
+      '  .data_i  (bus.data[7:0]),',
+      '  .irq_o   ()',
+      ');',
+    ].join('\n');
+    const tokens = await tokenize('verilog', source);
+    const port = 'variable.parameter.port.verilog';
+    const scoped = tokens.filter((t) => t.scopes.includes(port)).map((t) => t.text);
+    expect(scoped).toEqual(['WIDTH', 'clk_i', 'data_i', 'irq_o']);
+  });
+
+  it('does not scope hierarchical references or real numbers as ports', async () => {
+    const tokens = await tokenize('verilog', 'x = a.b(c) + s[0].f + top.u.sig + 1.5;');
+    expect(tokens.some((t) => t.scopes.includes('variable.parameter.port.verilog'))).toBe(false);
+  });
+
+  it('scopes the module type and instance name of an instantiation', async () => {
+    await scopesFor([
+      ['core u_core (', 'core', 'entity.name.type.module.verilog'],
+      ['core u_core (', 'u_core', 'entity.name.label.verilog'],
+      ['  my_ram ram0(.a(a));', 'my_ram', 'entity.name.type.module.verilog'],
+      ['  my_ram ram0(.a(a));', 'ram0', 'entity.name.label.verilog'],
+      ['core #(.W(8)) u_core (', 'core', 'entity.name.type.module.verilog'],
+      ['core #(.W(8)) u_core (', 'u_core', 'entity.name.label.verilog'],
+    ]);
+    const multi = await tokenize('verilog', 'core #(\n  .W(8)\n) u_core (\n  .clk(clk)\n);');
+    expect(scopeOf(multi, 'core')).toBe('entity.name.type.module.verilog');
+    expect(scopeOf(multi, 'u_core')).toBe('entity.name.label.verilog');
+  });
+
+  it('does not scope statements as instantiations', async () => {
+    for (const source of [
+      'else if (x) y = 1;',
+      'foo = bar (x);',
+      'assign x = f (y);',
+      'always @ (posedge clk)',
+      'initial begin',
+      'disable blk;',
+      ') & func (b)',
+      'a <= b;',
+    ]) {
+      const tokens = await tokenize('verilog', source);
+      const scopes = tokens.flatMap((t) => t.scopes);
+      expect({ source, label: scopes.some((x) => x.startsWith('entity.name')) }).toEqual({
+        source,
+        label: false,
+      });
+    }
+  });
+
+  it('scopes declared port names', async () => {
+    const tokens = await tokenize(
+      'verilog',
+      'module top (input wire clk_i, output reg [7:0] q_o, inout io);'
+    );
+    const port = 'variable.parameter.port.verilog';
+    expect(tokens.filter((t) => t.scopes.includes(port)).map((t) => t.text)).toEqual([
+      'clk_i',
+      'q_o',
+      'io',
+    ]);
+    expect(scopeOf(tokens, 'wire')).toBe('storage.type.verilog');
+    expect(scopeOf(tokens, 'output')).toBe('storage.modifier.verilog');
+    expect(scopeOf(tokens, '7')).toBe('constant.numeric.verilog');
+    await scopesFor([
+      ['input clk;', 'clk', port],
+      ['output [WIDTH-1:0] data; // bus', 'data', port],
+      ['  input  wire        rst_ni,', 'rst_ni', port],
+      ['  output reg signed [3:0] acc', 'acc', port],
+    ]);
+  });
+
+  it('scopes block labels after begin and fork', async () => {
+    await scopesFor([
+      ['for (i = 0; i < 4; i = i + 1) begin : g_lane', 'g_lane', 'entity.name.label.verilog'],
+      ['begin: blk', 'blk', 'entity.name.label.verilog'],
+      ['fork : f_all', 'f_all', 'entity.name.label.verilog'],
+    ]);
+  });
+
+  it('scopes synthesis pragmas in comments and attribute instances', async () => {
+    const pragma = 'keyword.control.directive.pragma.verilog';
+    await scopesFor([
+      ['// synopsys translate_off', 'synopsys translate_off', pragma],
+      ['//synthesis translate_on', 'synthesis translate_on', pragma],
+      ['// pragma protect', 'pragma protect', pragma],
+      ['(* keep = "true" *) reg r;', 'keep', 'entity.other.attribute-name.verilog'],
+      ['(* dont_touch, mark_debug = "yes" *)', 'mark_debug', 'entity.other.attribute-name.verilog'],
+      ['(* dont_touch, mark_debug = "yes" *)', 'dont_touch', 'entity.other.attribute-name.verilog'],
+      ['(* keep = "true" *) reg r;', 'reg', 'storage.type.verilog'],
+    ]);
+    const prose = await tokenize('verilog', '// the synthesis tool is slow');
+    expect(prose.map((t) => t.scopes.at(-1))).toEqual(['comment.line.double-slash.verilog']);
+    for (const source of ['always @(*)', 'always @( * )', 'always @*']) {
+      const tokens = await tokenize('verilog', source);
+      expect(tokens.some((t) => t.scopes.some((x) => x.includes('attribute')))).toBe(false);
+    }
+  });
+
+  it('continues a string after a backslash at the line end', async () => {
+    const tokens = await tokenize('verilog', 'x = "a\\\nb" + c;\nwire w;');
+    expect(scopeOf(tokens, 'b')).toBe('string.quoted.double.verilog');
+    expect(tokens.find((t) => t.text.includes('c;'))?.scopes.at(-1)).toBe('source.verilog');
+    expect(scopeOf(tokens, 'wire')).toBe('storage.type.verilog');
+  });
+
+  it('closes an attribute instance after a string continued on the next line', async () => {
+    const tokens = await tokenize(
+      'verilog',
+      '(* A = "x\\\ny" *)\nmodule m (a, b, c);\nassign z = {p, q};'
+    );
+    expect(
+      tokens
+        .filter((t) => t.scopes.includes('meta.attribute.verilog'))
+        .map((t) => t.text)
+        .join('')
+    ).toBe('(* A = "x\\y" *)');
+  });
+
+  it('ends an attribute instance that never closes at the statement end', async () => {
+    const tokens = await tokenize('verilog', '(* keep\nmodule m (a, b, c);\nassign z = {p, q};');
+    const tail = tokens.filter((t) => t.text.includes('q'));
+    expect(tail.length).toBeGreaterThan(0);
+    expect(tail.flatMap((t) => t.scopes)).not.toContain('meta.attribute.verilog');
+    expect(scopeOf(tokens, 'assign')).toBe('keyword.control.verilog');
+  });
+
+  it('does not take a parameterized class scope call for an instantiation', async () => {
+    for (const source of [
+      'uvm_config_db #(virtual bus_if)::set(null, "*", "vif", vif);',
+      '  uvm_config_db#(int)::get(this, "", "n", n);',
+    ]) {
+      const tokens = await tokenize('systemverilog', source);
+      const hit = tokens.some((t) =>
+        t.scopes.some(
+          (x) => x === 'entity.name.label.verilog' || x === 'entity.name.type.module.verilog'
+        )
+      );
+      expect({ source, hit }).toEqual({ source, hit: false });
+    }
+  });
+
   it('is case-sensitive', async () => {
     const tokens = await tokenize('verilog', 'MODULE Wire x;');
     expect(tokens.map((t) => t.scopes.join(' '))).toEqual(['source.verilog']);

@@ -179,9 +179,10 @@ describe('VHDL grammar', () => {
     ]);
   });
 
-  it('does not capture the library of a direct entity instantiation', async () => {
+  it('scopes the library of a direct entity instantiation as a namespace, not the entity', async () => {
     const tokens = await tokenize('vhdl', 'u0 : entity work.foo port map (a => b);');
-    expect(tokens.some((t) => t.scopes.some((s) => s.startsWith('entity.name')))).toBe(false);
+    expect(scopeOf(tokens, 'work')).toBe('entity.name.namespace.vhdl');
+    expect(scopeOf(tokens, 'foo')).toBe('entity.name.type.entity.vhdl');
     expect(scopeOf(tokens, 'entity')).toBe('keyword.other.vhdl');
   });
 
@@ -219,6 +220,179 @@ describe('VHDL grammar', () => {
     expect(scopeOf(box, '<>')).toBe('keyword.operator.vhdl');
     const cond = await tokenize('vhdl', 'if ?? a then');
     expect(scopeOf(cond, '??')).toBe('keyword.operator.vhdl');
+  });
+
+  it('scopes formals in port and generic maps apart from their actuals', async () => {
+    const source = [
+      'u_core : entity work.core',
+      '  generic map (WIDTH => 8)',
+      '  port map',
+      '  (',
+      '    clk_i => sys_clk, -- clock',
+      '    data_i(7 downto 0) => bus_data(15 downto 8),',
+      "    cfg_i => (mode => fast, others => '0'),",
+      '    dbg_o => open',
+      '  );',
+      'next_sig <= sys_clk;',
+    ].join('\n');
+    const tokens = await tokenize('vhdl', source);
+    const port = 'variable.parameter.port.vhdl';
+    for (const formal of ['WIDTH', 'clk_i', 'data_i', 'cfg_i', 'dbg_o']) {
+      expect({ formal, scope: scopeOf(tokens, formal) }).toEqual({ formal, scope: port });
+    }
+    const scoped = tokens.filter((t) => t.scopes.includes(port)).map((t) => t.text);
+    expect(scoped).toEqual(['WIDTH', 'clk_i', 'data_i', 'cfg_i', 'dbg_o']);
+    expect(scopeOf(tokens, 'generic')).toBe('keyword.other.vhdl');
+    expect(scopeOf(tokens, 'map')).toBe('keyword.other.vhdl');
+    expect(scopeOf(tokens, 'others')).toBe('keyword.other.vhdl');
+    expect(scopeOf(tokens, 'open')).toBe('keyword.other.vhdl');
+    expect(scopeOf(tokens, '-- clock')).toBe('comment.line.double-dash.vhdl');
+    expect(scopeOf(tokens, 'downto')).toBe('keyword.other.vhdl');
+  });
+
+  it('does not scope case choices or aggregates outside a map as formals', async () => {
+    const tokens = await tokenize(
+      'vhdl',
+      "case s is when IDLE => x <= (others => '0'); r <= (f => a); end case;"
+    );
+    expect(tokens.some((t) => t.scopes.includes('variable.parameter.port.vhdl'))).toBe(false);
+  });
+
+  it('scopes instance labels and the instantiated unit', async () => {
+    await scopesFor([
+      ['u_core : entity work.core', 'u_core', 'entity.name.label.vhdl'],
+      ['u_core : entity work.core', 'entity', 'keyword.other.vhdl'],
+      ['u_core : entity work.core', 'work', 'entity.name.namespace.vhdl'],
+      ['u_core : entity work.core', 'core', 'entity.name.type.entity.vhdl'],
+      ['u_core : entity work.core(rtl)', 'rtl', 'entity.name.type.architecture.vhdl'],
+      ['U1 : COMPONENT my_comp', 'U1', 'entity.name.label.vhdl'],
+      ['U1 : COMPONENT my_comp', 'my_comp', 'entity.name.type.component.vhdl'],
+      ['u1 : my_comp port map (a => b);', 'u1', 'entity.name.label.vhdl'],
+      ['u1 : my_comp port map (a => b);', 'my_comp', 'entity.name.type.component.vhdl'],
+      ['u1 : my_comp port map (a => b);', 'a', 'variable.parameter.port.vhdl'],
+      ['u_cfg : configuration work.cfg', 'cfg', 'entity.name.type.configuration.vhdl'],
+    ]);
+  });
+
+  it('scopes statement labels and the names after end', async () => {
+    await scopesFor([
+      ['p_reg : process (clk)', 'p_reg', 'entity.name.label.vhdl'],
+      ['p_reg : process (clk)', 'process', 'keyword.control.vhdl'],
+      ['g_lane : for i in 0 to 3 generate', 'g_lane', 'entity.name.label.vhdl'],
+      ['g_opt : if USE_X generate', 'g_opt', 'entity.name.label.vhdl'],
+      ['b_top : block', 'b_top', 'entity.name.label.vhdl'],
+      ['chk : assert a = b', 'chk', 'entity.name.label.vhdl'],
+      ['chk : postponed process', 'chk', 'entity.name.label.vhdl'],
+      ['end process p_reg;', 'p_reg', 'entity.name.label.vhdl'],
+      ['end process p_reg;', 'process', 'keyword.control.vhdl'],
+      ['end generate g_lane;', 'g_lane', 'entity.name.label.vhdl'],
+      ['end loop l_outer;', 'l_outer', 'entity.name.label.vhdl'],
+      ['end entity core;', 'core', 'entity.name.type.entity.vhdl'],
+      ['end architecture rtl;', 'rtl', 'entity.name.type.architecture.vhdl'],
+      ['end component my_comp;', 'my_comp', 'entity.name.type.component.vhdl'],
+      ['end package pkg;', 'pkg', 'entity.name.type.package.vhdl'],
+      ['end package body pkg;', 'pkg', 'entity.name.type.package.vhdl'],
+      ['end function f;', 'f', 'entity.name.function.vhdl'],
+      ['end rtl;', 'rtl', 'entity.name.vhdl'],
+      ['END Core;', 'Core', 'entity.name.vhdl'],
+    ]);
+    const plain = await tokenize('vhdl', 'end if;\nend case;\nend record;\nend;');
+    expect(plain.some((t) => t.scopes.some((x) => x.startsWith('entity.name')))).toBe(false);
+  });
+
+  it('scopes declared ports and generics like the formals that connect to them', async () => {
+    const source = [
+      'entity core is',
+      '  generic (WIDTH : natural := 8);',
+      '  port',
+      '  (',
+      '    clk_i, rst_i : in  std_logic; -- clock: rising edge',
+      "    data_o       : out std_logic_vector(WIDTH - 1 downto 0) := (others => '0');",
+      '    signal irq_o : out std_logic',
+      '  );',
+      'end entity core;',
+      'signal count : integer;',
+    ].join('\n');
+    const tokens = await tokenize('vhdl', source);
+    const port = 'variable.parameter.port.vhdl';
+    const scoped = tokens.filter((t) => t.scopes.includes(port)).map((t) => t.text);
+    expect(scoped).toEqual(['WIDTH', 'clk_i', 'rst_i', 'data_o', 'irq_o']);
+    expect(scopeOf(tokens, 'in')).toBe('storage.modifier.vhdl');
+    expect(scopeOf(tokens, 'std_logic_vector')).toBe('support.type.vhdl');
+    expect(scopeOf(tokens, ':=')).toBe('keyword.operator.vhdl');
+    expect(scopeOf(tokens, '-- clock: rising edge')).toBe('comment.line.double-dash.vhdl');
+    expect(scopeOf(tokens, 'signal')).toBe('storage.modifier.vhdl');
+  });
+
+  it('scopes synthesis pragmas in comments and attribute names', async () => {
+    await scopesFor([
+      [
+        '-- synthesis translate_off',
+        'synthesis translate_off',
+        'keyword.control.directive.pragma.vhdl',
+      ],
+      ['--pragma translate_on', 'pragma translate_on', 'keyword.control.directive.pragma.vhdl'],
+      ['-- synopsys full_case', 'synopsys full_case', 'keyword.control.directive.pragma.vhdl'],
+      [
+        '-- altera message_off 10036',
+        'altera message_off',
+        'keyword.control.directive.pragma.vhdl',
+      ],
+      ['-- synthesis translate_off', '-- ', 'comment.line.double-dash.vhdl'],
+      ['attribute mark_debug : string;', 'mark_debug', 'entity.other.attribute-name.vhdl'],
+      ['attribute keep of sig : signal is "true";', 'keep', 'entity.other.attribute-name.vhdl'],
+    ]);
+    const prose = await tokenize('vhdl', '-- the synthesis tool is slow');
+    expect(prose.map((t) => t.scopes.at(-1))).toEqual(['comment.line.double-dash.vhdl']);
+  });
+
+  it('keeps body a keyword after end package and end protected', async () => {
+    await scopesFor([
+      ['end package body pkg;', 'body', 'keyword.other.vhdl'],
+      ['END PACKAGE BODY Pkg;', 'BODY', 'keyword.other.vhdl'],
+      ['end protected body p;', 'body', 'keyword.other.vhdl'],
+      ['end protected body p;', 'p', 'entity.name.type.vhdl'],
+    ]);
+  });
+
+  it('does not take capitalized prose for a pragma', async () => {
+    for (const source of [
+      '-- Synthesis: the next part',
+      '-- Xilinx recommends this',
+      '-- Coverage is low',
+    ]) {
+      const tokens = await tokenize('vhdl', source);
+      expect({ source, scopes: tokens.map((t) => t.scopes.at(-1)) }).toEqual({
+        source,
+        scopes: ['comment.line.double-dash.vhdl'],
+      });
+    }
+  });
+
+  it('ends an unterminated port clause at the end of the declaration', async () => {
+    const source = [
+      'entity e is',
+      '  port (',
+      '    a : in bit;',
+      '    b : in bit',
+      '  ;',
+      'end entity;',
+      'architecture rtl of e is',
+      '  signal s : bit;',
+      'begin',
+      '  u : entity work.f port map (x => s',
+      'end architecture;',
+      'architecture a2 of e is',
+      '  signal t : bit;',
+    ].join('\n');
+    const tokens = await tokenize('vhdl', source);
+    const port = 'variable.parameter.port.vhdl';
+    expect(tokens.filter((t) => t.scopes.includes(port)).map((t) => t.text)).toEqual([
+      'a',
+      'b',
+      'x',
+    ]);
+    expect(scopeOf(tokens, 'architecture')).toBe('keyword.other.vhdl');
   });
 
   it('is case-insensitive in declarations', async () => {

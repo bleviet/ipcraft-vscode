@@ -8,8 +8,14 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 
 ## [Unreleased]
 
+### Changed
+
+- **HDL syntax highlighting: ports apart from signals in instantiations.** In a VHDL `port map` or `generic map`, the formal before `=>` (the port of the instantiated unit) is now colored differently from the signal connected to it; the same holds for Verilog and SystemVerilog named connections (`.port(signal)`, `#(.WIDTH(8))`, implicit `.port`). Declared ports and generics (`clk_i : in std_logic`, `input wire clk_i`) get the same color, so a port looks alike where it is declared and where it is connected.
+- **HDL syntax highlighting: design structure.** Instance labels and the instantiated unit (`u_core : entity work.core`, `core #(...) u_core (`), statement labels (`p_reg : process`, `begin : g_lane`), the names after `end` (`end process p_reg;`, `end architecture rtl;`, `endmodule : top`), synthesis pragmas in comments (`-- synthesis translate_off`, `// synopsys ...`) and attribute names (`attribute keep of ...`, `(* keep = "true" *)`) are now highlighted.
+
 ### Fixed
 
+- **Verilog strings continued on the next line.** A string that continues after a backslash at the end of a line is now highlighted as one string, instead of the rest of the following line being colored as a string.
 - **System viewer: outputs on the correct side of Vivado blocks.** Interrupt outputs of common AMD IPs (AXI DMA, VDMA, CDMA, GPIO, Quad SPI, IIC, UART Lite, Timer, Interrupt Controller) and the outputs of Concat and Slice are now drawn on the right of their block, and the pins they drive on the left, in the viewer, **Export image** and `ipcraft render`. A Vivado script does not record which way an IP pin points, so a pin whose direction IPCraft still cannot work out is drawn as a diamond, and its hover card says "direction unknown".
 - **System viewer: inline HDL blocks of Vivado 2025 and later.** The Inline Concat, Constant, Slice, Vector Logic and Reduced Logic blocks (`ilconcat`, `ilconstant`, `ilslice`, `ilvector_logic`, `ilreduced_logic`) are now shown as the IPs they are, with their outputs on the right, instead of as black boxes, and a reset driven by Inline Constant or Inline Logic is analyzed like one driven by Constant or Utility Logic.
 
