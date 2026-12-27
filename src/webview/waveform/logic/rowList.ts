@@ -20,6 +20,7 @@ import {
   entryKey,
   headerKeys,
   headerRow,
+  keysAround,
   keysBelow,
   selectedEntries,
   visibleEntryRows,
@@ -115,7 +116,7 @@ const STAYING: ReadonlySet<RowListAction['type']> = new Set([
 /** The rows and the selection after an action; `reduceRowList` adds the rest. */
 type RowListContent = Omit<RowList, 'reveal' | 'packets' | 'changedRows'>;
 
-function createRowList(entries: readonly WaveEntry[], selection: Selection): RowListContent {
+export function createRowList(entries: readonly WaveEntry[], selection: Selection): RowListContent {
   const rows = visibleEntryRows(entries);
   return {
     entries,
@@ -237,7 +238,8 @@ function withAdded(
   return { ...list, selection: selectOnly(keys[active]), reveal: { first, last } };
 }
 
-function rangeOfActive(list: RowListContent): RowList['reveal'] {
+/** Asks for the active row to be in view. */
+export function rangeOfActive(list: RowListContent): RowList['reveal'] {
   const row = activeRow(list);
   return { first: row, last: row };
 }
@@ -330,41 +332,43 @@ function rename(list: RowList, name: string): RowListContent {
   if (target?.kind !== 'group' && target?.kind !== 'divider') {
     return list;
   }
-  return trimmed === '' && target.kind === 'group'
+  return target.name === trimmed || (trimmed === '' && target.kind === 'group')
     ? { ...list, renaming: null }
     : createRowList(replaceEntry(entries, target, { ...target, name: trimmed }), selection);
 }
 
-/** Changes the rows of the packet formats. What the user selected stays, or goes to a row above. */
+/**
+ * The list with other entries. What is selected stays, or goes to the nearest entry around it that
+ * has a row.
+ */
+export function withEntries(
+  list: Pick<RowListContent, 'entries' | 'selection' | 'renaming'>,
+  entries: readonly WaveEntry[]
+): RowListContent {
+  const { selection, renaming } = list;
+  const next = createRowList(entries, EMPTY_SELECTION);
+  const remaining = (key: number | null): number | null =>
+    key === null
+      ? null
+      : (keysAround(list.entries, key).find((each) => next.keys.includes(each)) ?? null);
+  const active = remaining(selection.active);
+  const keys = new Set(next.keys.filter((key) => selection.keys.has(key)));
+  if (active !== null) {
+    keys.add(active);
+  }
+  return {
+    ...next,
+    selection: coverRows(next.rows, { keys, active, anchor: remaining(selection.anchor) }),
+    renaming: renaming !== null && next.keys.includes(renaming) ? renaming : null,
+  };
+}
+
+/** Changes the rows of the packet formats. */
 function setPackets(list: RowList, packets: PacketSources): RowList {
   const entries = withPacketRows(list.entries, packets);
-  if (entries === list.entries) {
-    return { ...list, packets };
-  }
-  const { rows, keys, selection, renaming } = list;
-  const next = createRowList(entries, EMPTY_SELECTION);
-  const existing = new Set(next.keys);
-  const remaining = (key: number | null): number | null => {
-    let row = key === null ? -1 : keys.indexOf(key);
-    while (row !== -1 && !existing.has(keys[row])) {
-      row = headerRow(rows, row);
-    }
-    return row === -1 ? null : keys[row];
-  };
-  const active = remaining(selection.active);
-  const kept = [...selection.keys].filter((key) => existing.has(key));
-  return {
-    ...list,
-    ...next,
-    selection: coverRows(next.rows, {
-      keys: new Set(active === null ? kept : [...kept, active]),
-      active,
-      anchor: remaining(selection.anchor),
-    }),
-    renaming: renaming !== null && existing.has(renaming) ? renaming : null,
-    packets,
-    changedRows: { before: keys },
-  };
+  return entries === list.entries
+    ? { ...list, packets }
+    : { ...list, ...withEntries(list, entries), packets, changedRows: { before: list.keys } };
 }
 
 export function reduceRowList(list: RowList, action: RowListAction): RowList {

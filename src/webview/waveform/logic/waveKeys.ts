@@ -2,7 +2,7 @@
 
 import type { Edge } from './edges';
 import type { WaveEntry } from './rowEntries';
-import type { RowListAction } from './rowList';
+import type { RowHistoryAction } from './rowHistory';
 
 export type WaveAction =
   | { type: 'zoomIn' }
@@ -21,7 +21,7 @@ export type WaveAction =
   /** For the stream of the active row; its clock comes first when that is missing. */
   | { type: 'pickPacketFormat' }
   | { type: 'leave' }
-  | RowListAction;
+  | RowHistoryAction;
 
 interface KeyPress {
   key: string;
@@ -37,6 +37,20 @@ interface KeyPress {
 export function isSelectAll(press: KeyPress): boolean {
   const isCommand = (press.ctrlKey || press.metaKey) && !press.altKey && !press.shiftKey;
   return isCommand && press.key.toLowerCase() === 'a';
+}
+
+/** Undo with Ctrl+Z, redo with Ctrl+Y or Ctrl+Shift+Z; on macOS with Cmd. */
+export function historyKeyAction(
+  press: KeyPress
+): Extract<WaveAction, { type: 'undo' | 'redo' }> | null {
+  if (!(press.ctrlKey || press.metaKey) || press.altKey) {
+    return null;
+  }
+  const key = press.key.toLowerCase();
+  if (key === 'z') {
+    return { type: press.shiftKey ? 'redo' : 'undo' };
+  }
+  return key === 'y' && !press.shiftKey ? { type: 'redo' } : null;
 }
 
 /** The keys that open a context menu. */
@@ -85,7 +99,7 @@ const KIND_ACTIONS: Record<WaveEntry['kind'], Record<string, WaveAction>> = {
   },
 };
 
-/** A held key must not go on removing rows, which has no undo, or opening lists. */
+/** A held key must not go on removing rows, more than the user meant to, or opening lists. */
 const ONCE: ReadonlySet<WaveAction['type']> = new Set(['remove', 'pickPacketFormat']);
 
 /** @param activeKind what the active row shows. */

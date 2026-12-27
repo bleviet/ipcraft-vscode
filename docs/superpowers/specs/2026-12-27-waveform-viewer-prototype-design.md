@@ -13,7 +13,7 @@ cursors with the time between them; progress and errors while opening.
 
 Out of scope: WLF, saved layouts, reload after a rerun, register and bus
 decoding, dividers, nested groups, reordering, undo, analog rendering, files outside
-the local file system of the extension host.
+the local file system of the extension host. Later parts add some of these.
 
 ## Architecture
 
@@ -218,7 +218,7 @@ selection is active: edge jumps and snapping use it.
 - `Ctrl` + click that deselects a row leaves the scroll position alone.
 - Selecting a group header stands for its signals in Group, Delete and radix, so
   its visible signals are drawn as selected too.
-- `Delete` never removes what the user cannot see coming, as there is no undo:
+- `Delete` never removes what the user cannot see coming, also with undo (Part I):
   a held key deletes once; when no selected row is in view, the first press only
   scrolls to the selection; after a delete the next signal becomes active, and a
   group header only when no signal row is left.
@@ -558,3 +558,50 @@ Left out for now: `*.pktmap.yml` (a format per producer on a shared stream),
 memory-mapped interfaces, checking `constraints`, and reassembling words by
 `tkeep` or `empty`.
 
+## Part I: undo and redo
+
+`Ctrl+Z` takes back the last change of the rows, `Ctrl+Y` or `Ctrl+Shift+Z` does
+it again (`Cmd` on macOS). Two toolbar buttons do the same and are disabled when
+there is nothing to undo or redo.
+
+### What is a step
+
+| A step each | Not a step |
+|---|---|
+| Adding signals, with the groups made for them | Selecting, scrolling, zooming, cursors |
+| Removing rows | Collapsing and expanding |
+| Changing the radix of the selection | Choosing a packet format or a clock |
+| Grouping, with the name typed right after | An action that changes nothing: the same name or radix, adding signals that are all shown |
+| Inserting a divider, with the name typed right after | |
+| Ungrouping | |
+| Renaming | |
+
+- A new step drops what could be redone. What is not a step does not.
+- The last 100 steps are kept, for as long as the editor is open.
+- Canceling the name of a new group or divider keeps it; it is one step.
+- Renaming later, also directly after naming a new group, is a step of its own.
+
+### What comes back
+
+- The rows as before the step: order, groups, names, dividers, radixes, and the
+  selection from that moment, so removed rows come back selected. Redo gives the
+  rows and the selection from right after the step. The view scrolls to the
+  active row only when that is out of view. Zoom and cursors stay.
+- Groups, signals and fields that the user has collapsed or expanded since stay
+  so, except that groups around a row that comes back selected open.
+- Packet formats stay as they are now: rows that come back get the format that
+  their stream has at that moment, also when it was changed or removed in between.
+  A step that did not touch the packet rows of a stream leaves them as they are.
+  An undo of a change to rows of a format that is gone can thus show nothing.
+
+### Controls
+
+- The keys work everywhere in the viewer, also with the focus in the signal tree
+  or on a button, and leave the focus where it is. In the search field and while a
+  name is edited they undo and redo the typing there, and only there. They do
+  nothing while a menu is open.
+- A held key repeats.
+- An undo button pressed while a name is edited accepts the name first, as all
+  buttons do.
+- Undo in the viewer must never change the text of the search field, nor another
+  editor.

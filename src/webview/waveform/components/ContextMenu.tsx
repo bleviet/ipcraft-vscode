@@ -3,6 +3,7 @@ import {
   useClampedMenuPosition,
   type MenuPosition,
 } from '../../shared/hooks/useClampedMenuPosition';
+import { historyKeyAction } from '../logic/waveKeys';
 
 export interface ContextMenuItem {
   label: string;
@@ -82,7 +83,10 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
     };
     // The keys of the menu are no commands of the list below it.
     event.stopPropagation();
-    if (event.key === 'Escape' || event.key === 'Tab') {
+    if (historyKeyAction(event)) {
+      // The browser would undo what was typed in the search box.
+      event.preventDefault();
+    } else if (event.key === 'Escape' || event.key === 'Tab') {
       event.preventDefault();
       onClose();
     } else if (event.key === 'Enter' || event.key === ' ') {

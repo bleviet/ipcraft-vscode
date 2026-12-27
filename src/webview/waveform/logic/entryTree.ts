@@ -43,6 +43,26 @@ export function changeEntries(
   return isChanged ? next : entries;
 }
 
+/**
+ * Changes entries at every level without moving any. `change` gets the entry before its members
+ * change. It may only give it other members when it leaves the old ones as they are.
+ */
+export function mapEntries(
+  entries: readonly WaveEntry[],
+  change: (entry: WaveEntry) => WaveEntry
+): readonly WaveEntry[] {
+  let isChanged = false;
+  const next = entries.map((entry) => {
+    const old = membersOf(entry);
+    const members = old.length === 0 ? old : mapEntries(old, change);
+    const changed = change(entry);
+    const result = members === old ? changed : ({ ...changed, members } as WaveEntry);
+    isChanged ||= result !== entry;
+    return result;
+  });
+  return isChanged ? next : entries;
+}
+
 export function removeEntries(
   entries: readonly WaveEntry[],
   removed: readonly WaveEntry[]
@@ -213,23 +233,11 @@ export function setSelectedRadix(
       (entry) => entry.radix !== radix && (entry.kind === 'field' || radix !== 'format')
     )
   );
-  const update = (members: readonly WaveEntry[]): readonly WaveEntry[] => {
-    let isChanged = false;
-    const next = members.map((entry) => {
-      const inside = update(membersOf(entry));
-      if (inside === membersOf(entry) && !changed.has(entry)) {
-        return entry;
-      }
-      isChanged = true;
-      return {
-        ...entry,
-        ...(inside !== membersOf(entry) && { members: inside }),
-        ...(changed.has(entry) && { radix }),
-      } as WaveEntry;
-    });
-    return isChanged ? next : members;
-  };
-  return changed.size > 0 ? update(entries) : entries;
+  return changed.size > 0
+    ? mapEntries(entries, (entry) =>
+        changed.has(entry) ? ({ ...entry, radix } as WaveEntry) : entry
+      )
+    : entries;
 }
 
 /** Opens the groups around a signal, at every level. */

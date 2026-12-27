@@ -22,6 +22,8 @@ interface WaveToolbarProps {
   radix: SelectedRadix | undefined;
   /** The active row has a wave, whose changes the cursor can jump to. */
   canJump: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
   canGroup: boolean;
   canUngroup: boolean;
   onAction: (action: WaveAction) => void;
@@ -33,6 +35,8 @@ export function WaveToolbar({
   view,
   radix,
   canJump,
+  canUndo,
+  canRedo,
   canGroup,
   canUngroup,
   onAction,
@@ -79,6 +83,21 @@ export function WaveToolbar({
           </span>
         </ToolButton>
       ))}
+      <span className="wave-tool-separator" />
+      <ToolButton
+        title="Undo (Ctrl+Z)"
+        disabled={!canUndo}
+        onClick={() => onAction({ type: 'undo' })}
+      >
+        <ToolIcon name="discard" />
+      </ToolButton>
+      <ToolButton
+        title="Redo (Ctrl+Y)"
+        disabled={!canRedo}
+        onClick={() => onAction({ type: 'redo' })}
+      >
+        <ToolIcon name="redo" />
+      </ToolButton>
       <span className="wave-tool-separator" />
       <ToolButton
         title="Group the selected signals (G)"

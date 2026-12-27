@@ -151,7 +151,7 @@ export function WaveArea({
     const action = waveKeyAction(event, activeEntry(list)?.kind);
     if (action) {
       event.preventDefault();
-      // Removing rows has no undo, so the user must see what goes.
+      // The user must see what goes, or would not know that there is something to undo.
       const isUnseen = action.type === 'remove' && !rowsInView().some(rows.isSelected);
       onAction(isUnseen ? { type: 'reveal' } : action);
     }

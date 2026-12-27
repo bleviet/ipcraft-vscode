@@ -1,5 +1,6 @@
 import type { WaveEntry } from '../../../../webview/waveform/logic/rowEntries';
 import {
+  historyKeyAction,
   isLabelsKey,
   waveKeyAction,
   wheelIntent,
@@ -153,5 +154,33 @@ describe('wheelIntent', () => {
     expect(turn({ deltaY: -120, ctrlKey: true })).toEqual({ type: 'zoom', factor: Math.SQRT2 });
     const pinch = turn({ deltaY: 2, ctrlKey: true });
     expect(pinch.type === 'zoom' && pinch.factor).toBeCloseTo(0.973, 3);
+  });
+});
+
+describe('historyKeyAction', () => {
+  const action = (key: string, modifiers = {}) => historyKeyAction(keyPress(key, modifiers));
+  const ctrlKey = true;
+  const metaKey = true;
+  const shiftKey = true;
+
+  it('undoes and redoes with Ctrl or Cmd', () => {
+    for (const command of [{ ctrlKey }, { metaKey }]) {
+      expect(action('z', command)).toEqual({ type: 'undo' });
+      expect(action('y', command)).toEqual({ type: 'redo' });
+      expect(action('Z', { ...command, shiftKey })).toEqual({ type: 'redo' });
+      // Caps Lock.
+      expect(action('Z', command)).toEqual({ type: 'undo' });
+      expect(action('z', { ...command, shiftKey })).toEqual({ type: 'redo' });
+      expect(action('Y', command)).toEqual({ type: 'redo' });
+      expect(action('z', { ...command, repeat: true })).toEqual({ type: 'undo' });
+    }
+  });
+
+  it('takes no other keys', () => {
+    expect(action('z')).toBeNull();
+    expect(action('y')).toBeNull();
+    expect(action('Y', { ctrlKey, shiftKey })).toBeNull();
+    expect(action('z', { ctrlKey, altKey: true })).toBeNull();
+    expect(action('x', { ctrlKey })).toBeNull();
   });
 });

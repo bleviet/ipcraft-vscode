@@ -4,6 +4,7 @@ import type { WaveformToExtensionMessage } from '../../../shared/messages/wavefo
 import { usePacketStreams } from '../hooks/usePacketStreams';
 import { useRowList } from '../hooks/useRowList';
 import { useSignalsInView } from '../hooks/useSignalsInView';
+import { useTextUndo } from '../hooks/useTextUndo';
 import { initialColumnWidths, MIN_TREE_WIDTH } from '../logic/columnWidths';
 import { createGroupPlanner, findScopeInterfaces } from '../logic/groupPlan';
 import type { OpenedMessage } from '../logic/messageState';
@@ -16,7 +17,7 @@ import { createRowViewSource, jumpTimes, type RowView } from '../logic/rowView';
 import type { SignalPages } from '../logic/signalPages';
 import { buildSignalTree } from '../logic/signalTree';
 import { findStreams } from '../logic/streams';
-import { isSelectAll, type WaveAction } from '../logic/waveKeys';
+import { historyKeyAction, isSelectAll, type WaveAction } from '../logic/waveKeys';
 import { createWaveRows } from '../logic/waveRows';
 import { WaveView } from '../WaveView';
 import { ColumnResizer } from './ColumnResizer';
@@ -54,7 +55,7 @@ export function WaveWorkbench({
   const streams = useMemo(() => findStreams(tree, interfaces), [tree, interfaces]);
   const { formats } = packets;
   const sources = useMemo(() => packetSources(streams, formats), [streams, formats]);
-  const [list, dispatch] = useRowList(sources);
+  const { list, canUndo, canRedo, dispatch } = useRowList(sources);
   const [initialWidths] = useState(() => initialColumnWidths(window.innerWidth));
   const [treeWidth, setTreeWidth] = useState(initialWidths.tree);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -98,21 +99,28 @@ export function WaveWorkbench({
     searchRef.current?.select();
   }, []);
 
+  useTextUndo();
   // Unlike the other keys, Ctrl+F works everywhere, as in the other viewers. Ctrl+A belongs to
-  // the lists and the text inputs; elsewhere it must not select the text of the page.
+  // the lists and the text inputs; elsewhere it must not select the text of the page. Undo is for
+  // the rows, also with none to undo: the browser's own would change the search text. In a text
+  // input `useTextUndo` keeps it from coming here.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
+      const historyAction = historyKeyAction(event);
       const isFind = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f';
       if (isFind && !event.shiftKey && !event.altKey) {
         event.preventDefault();
         focusSearch();
+      } else if (historyAction) {
+        event.preventDefault();
+        dispatch(historyAction);
       } else if (isSelectAll(event) && !(event.target instanceof HTMLInputElement)) {
         event.preventDefault();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [focusSearch]);
+  }, [focusSearch, dispatch]);
 
   /**
    * The buttons do not take the focus, so a name can still be edited when one is pressed. Moving
@@ -174,6 +182,8 @@ export function WaveWorkbench({
         view={view}
         radix={radix}
         canJump={activeView !== null}
+        canUndo={canUndo}
+        canRedo={canRedo}
         canGroup={canGroup(list)}
         canUngroup={hasSelectedGroup(list)}
         onAction={runAction}

@@ -113,6 +113,20 @@ export function entryKey(entry: WaveEntry): number {
   return entry.kind === 'signal' ? entry.varIndex : -entry.id;
 }
 
+/** The key of an entry and of all entries around it, the innermost first; empty without it. */
+export function keysAround(entries: readonly WaveEntry[], key: number): number[] {
+  for (const entry of entries) {
+    if (entryKey(entry) === key) {
+      return [key];
+    }
+    const inside = keysAround(membersOf(entry), key);
+    if (inside.length > 0) {
+      return [...inside, entryKey(entry)];
+    }
+  }
+  return [];
+}
+
 /** The rows in display order, without those that collapsed groups hide. */
 export function visibleEntryRows(entries: readonly WaveEntry[]): ListRow[] {
   const rows: ListRow[] = [];
