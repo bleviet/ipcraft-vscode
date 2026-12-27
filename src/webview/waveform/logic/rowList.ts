@@ -1,7 +1,8 @@
 /** The rows of the wave area with their groups and selection, and what the user does to them. */
 
 import { addVars } from './addVars';
-import { createRowMoves } from './dropPlace';
+import { addVarsAt, type VarScopes } from './addVarsAt';
+import { createRowMoves, createSignalPlaces } from './dropPlace';
 import {
   dissolveGroups,
   groupableEntries,
@@ -71,6 +72,11 @@ export interface RowList {
 
 export type RowListAction =
   | { type: 'add'; request: AddRequest }
+  /**
+   * Adds signals at a place, also those that are shown elsewhere, and selects them. `vars` are
+   * those of the run, by index.
+   */
+  | { type: 'addAt'; request: AddRequest; vars: VarScopes; place: Place }
   | { type: 'click'; key: number; modifiers: SelectModifiers }
   /** Makes a row the active one and keeps a selection that it is part of. */
   | { type: 'activate'; key: number }
@@ -118,6 +124,7 @@ const STAYING: ReadonlySet<RowListAction['type']> = new Set([
   'rename',
   'cancelRename',
   'drop',
+  'addAt',
 ]);
 
 /** The rows and the selection after an action; `reduceRowList` adds the rest. */
@@ -344,6 +351,16 @@ function rename(list: RowList, name: string): RowListContent {
     : createRowList(replaceEntry(entries, target, { ...target, name: trimmed }), selection);
 }
 
+function addAt(list: RowList, request: AddRequest, vars: VarScopes, place: Place): RowListContent {
+  if (request.varIndices.length === 0 || !createSignalPlaces(list).canGo(place)) {
+    return list;
+  }
+  const next = addVarsAt(list.entries, request, vars, place);
+  const entries = withPacketRows(next.entries, list.packets);
+  const selection = movedSelection(next.block, EMPTY_SELECTION);
+  return withEntries({ entries, selection, renaming: null }, entries);
+}
+
 /** Moves rows to a place, or by one place up (-1) or down (1), and selects them. */
 function moveRows(
   list: RowList,
@@ -444,6 +461,8 @@ function applyAction(
       return collapse(list, action.key ?? selection.active, action.isCollapsed);
     case 'insertDivider':
       return insertDividerAbove(list);
+    case 'addAt':
+      return addAt(list, action.request, action.vars, action.place);
     case 'drop':
       return moveRows(list, action.keys, action.place);
     case 'moveRows':

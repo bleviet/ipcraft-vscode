@@ -32,21 +32,25 @@ interface ShownRows {
   keys: readonly number[];
 }
 
-/** Some rows and the places for them, in a list that does not change. */
-export interface RowMoves {
-  /** The outermost of them, in display order; empty when no row has one of the keys. */
-  moved: readonly WaveEntry[];
-  /** Whether a row is one of them or below one. */
-  isMoved: (row: number) => boolean;
+/** The places for some signals, in a list that does not change. */
+export interface DropPlaces {
   /**
-   * The place under the pointer; null where they cannot go or are already.
+   * The place under the pointer; null where they cannot go.
    * @param x from the left end of the rows.
    * @param y from the top of the first row.
    */
   placeAt: (x: number, y: number) => DropPlace | null;
+  canGo: (place: Place) => boolean;
+}
+
+/** Some rows and the places for them, which are none where they are already. */
+export interface RowMoves extends DropPlaces {
+  /** The outermost of them, in display order; empty when no row has one of the keys. */
+  moved: readonly WaveEntry[];
+  /** Whether a row is one of them or below one. */
+  isMoved: (row: number) => boolean;
   /** The next place above (-1) or below (1) that they can go to. */
   placeBeside: (direction: 1 | -1) => DropPlace | null;
-  canGo: (place: Place) => boolean;
 }
 
 /** Whether a selected row is only selected because it is in a group, and that is the selection. */
@@ -77,7 +81,7 @@ function findSiblings(
 }
 
 /** Tells the places apart that change nothing: those at the rows, when these are one block. */
-function samePlaces(
+export function samePlaces(
   entries: readonly WaveEntry[],
   moved: readonly WaveEntry[]
 ): (place: Place) => boolean {
@@ -155,16 +159,29 @@ function headersOf(rows: readonly ListRow[]): Int32Array {
 
 /** The rows with some keys, and where they can go. */
 export function createRowMoves(list: ShownRows, wanted: ReadonlySet<number>): RowMoves {
-  const { entries, rows, keys } = list;
-  const moved = movableEntries(entries, wanted);
-  const movedKeys = new Set(moved.map(entryKey));
-  const headers = headersOf(rows);
+  const moved = movableEntries(list.entries, wanted);
   if (moved.length === 0) {
     const none = (): null => null;
     return { moved, isMoved: () => false, placeAt: none, placeBeside: none, canGo: () => false };
   }
-  const isSame = samePlaces(entries, moved);
-  const canContain = createContainerCheck(moved);
+  return createMoves(list, moved, createContainerCheck(moved), samePlaces(list.entries, moved));
+}
+
+/** Where signals from elsewhere can go. */
+export function createSignalPlaces(list: ShownRows): DropPlaces {
+  const isOutsideStreams = (around: readonly WaveEntry[]): boolean =>
+    around.every(({ kind }) => kind === 'group');
+  return createMoves(list, [], isOutsideStreams, () => false);
+}
+
+function createMoves(
+  { rows, keys }: ShownRows,
+  moved: readonly WaveEntry[],
+  canContain: (around: readonly WaveEntry[]) => boolean,
+  isSame: (place: Place) => boolean
+): RowMoves {
+  const movedKeys = new Set(moved.map(entryKey));
+  const headers = headersOf(rows);
 
   const isMoved = (row: number): boolean => {
     let each = row;

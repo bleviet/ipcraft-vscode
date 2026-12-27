@@ -1,13 +1,14 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { WaveTimescale } from '../../../shared/messages/waveform';
 import type { MenuPosition } from '../../shared/hooks/useClampedMenuPosition';
 import { useHeldScroll } from '../hooks/useHeldScroll';
 import type { StreamChoices } from '../hooks/usePacketStreams';
-import { useRowDrag } from '../hooks/useRowDrag';
 import { useRowLabels } from '../hooks/useRowLabels';
+import { useWaveDrag, type PressSignals } from '../hooks/useWaveDrag';
 import { useWaveWheel } from '../hooks/useWaveWheel';
 import { MIN_COLUMN_WIDTH, type ColumnWidths } from '../logic/columnWidths';
+import type { Place } from '../logic/moveEntries';
 import { movedText } from '../logic/movedText';
 import {
   HEADER_HEIGHT,
@@ -47,6 +48,12 @@ interface WaveAreaProps {
   /** The widths the columns start with; resizing by the user takes over. */
   initialWidths: ColumnWidths;
   isPanelShown: boolean;
+  /** Tells the runs of the file apart. */
+  runId: number;
+  /** Gets what the panel calls when a button goes down on an entry, which can be dragged here. */
+  pressSignalsRef: React.Ref<PressSignals>;
+  /** Signals of the panel were dropped. */
+  onDropSignals: (varIndices: readonly number[], place: Place) => void;
   dispatch: (action: RowListAction) => void;
   onAction: (action: WaveAction) => void;
   /** The rows in view changed. */
@@ -63,6 +70,9 @@ export function WaveArea({
   timescale,
   initialWidths,
   isPanelShown,
+  runId,
+  pressSignalsRef,
+  onDropSignals,
   dispatch,
   onAction,
   onView,
@@ -103,7 +113,9 @@ export function WaveArea({
     onPick: (key) => dispatch({ type: 'select', key }),
   });
 
-  const drag = useRowDrag({ gridRef, scrollerRef, list, dispatch });
+  const drag = useWaveDrag({ gridRef, scrollerRef, list, runId, dispatch, onDropSignals });
+  // The drag is here, so that the panel and the toolbar do not render with each move of it.
+  useImperativeHandle(pressSignalsRef, () => drag.onPressSignals, [drag.onPressSignals]);
 
   const rowsInView = (): number[] => {
     const { scrollTop, clientHeight } = scrollerRef.current!;
@@ -208,7 +220,7 @@ export function WaveArea({
               valueWidth={valueWidth}
               drag={drag.shown}
               dispatch={dispatch}
-              onPress={drag.onPress}
+              onPress={drag.onPressRow}
               onView={onView}
               onMenu={openMenu}
               onRenameEnd={focusGrid}
@@ -249,9 +261,7 @@ export function WaveArea({
       <div role="status" className="sr-only">
         {moved}
       </div>
-      {drag.shown && (
-        <DragLabel moves={drag.shown.moves} labelRef={drag.labelRef} nameOf={rows.nameOf} />
-      )}
+      {drag.shown && <DragLabel drag={drag.shown} labelRef={drag.labelRef} nameOf={rows.nameOf} />}
       {menu && (
         <RowMenu
           list={list}

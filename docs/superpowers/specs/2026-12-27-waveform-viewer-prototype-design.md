@@ -862,3 +862,47 @@ streams:
   starts on the arrow or in the input of a name.
 - With all 175 000 signals of the big design shown, a move of the pointer costs less than
   8 ms and a drop less than about 0.1 s, also inside one group with that many rows.
+
+## Part N: dragging signals from the signal panel into the waves
+
+### What the user sees
+
+- Entries of the tree and of the search results can be dragged into the wave window.
+  Distance, label, line, highlighted header, scrolling at the edges, keys, `Escape` and
+  cancelling are those of Part M. The label says the name of a single entry, else
+  "12 signals".
+- Dragging a selected entry takes the whole selection along. Another entry is selected
+  first, alone, or with `Ctrl` in addition to the others. A module stands for the same
+  signals as with a double-click. Its arrow starts no drag, nor does a touch.
+- The whole wave window takes the drop: names, values, waves, the free room below them,
+  and the empty window. Elsewhere there is no line, and a release changes nothing.
+- After the drop the signals are selected, the focus is in the waves, and nothing
+  scrolls. The selection, the search and the scroll position of the panel stay.
+
+### Where signals land
+
+- Where the line shows, as one block in the order of the tree. That goes before the rule
+  that signals join the group made for them earlier: the user has pointed at a place.
+- New groups for modules, interfaces and channels are made as with "Add selected", in
+  this place. For what has such a group already no second one is made, as there must be
+  only one that signals added later join: the signals land without a group then.
+- Signals that are in the waves already move to the place, so that a drop always does
+  what the line shows. They keep their radix and packet rows. A group made for a module,
+  interface or channel moves as a whole, with its name and everything in it, when the
+  place is not in it and the dragged signals have all those of its module that are in it.
+  Signals of other modules that the user has put there go along and hold nothing back, and
+  so do those that are not in this run, as they cannot be dragged.
+- That is the same as adding the signals as before and then moving them to the place.
+  Other groups stay as they are, also whether they are collapsed. Groups left without a
+  signal disappear, as in Part M.
+- The places are those of Part M for signals, so not between packet rows. The line also
+  shows where a release would change nothing; that makes no undo step.
+
+### Rules
+
+- A drop is one undo step.
+- A new run ends the drag, as its hierarchy can be another one. Other changes of the rows
+  during the drag do not.
+- With 175 000 signals dragged at once, the drag starts within about 50 ms, a move of the
+  pointer costs less than 8 ms, and the drop takes no longer than "Add all signals" and
+  a move together.

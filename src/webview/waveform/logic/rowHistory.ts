@@ -62,6 +62,7 @@ const MAX_STEPS = 100;
 /** The actions that are a step when they change the entries. */
 const STEP_ACTIONS: ReadonlySet<RowHistoryAction['type']> = new Set([
   'add',
+  'addAt',
   'remove',
   'setRadix',
   'group',

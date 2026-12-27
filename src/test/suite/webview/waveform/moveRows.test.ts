@@ -17,7 +17,7 @@ const click = (key: number, more = {}): RowHistoryAction => ({
 });
 const ctrlClick = (key: number): RowHistoryAction => click(key, { ctrlKey: true });
 const dut: GroupOrigin = {
-  ...{ key: '0', name: 'u_dut', scopePath: 'tb.u_dut', rank: 0 },
+  ...{ key: '0', name: 'u_dut', scope: 0, scopePath: 'tb.u_dut', rank: 0 },
   layout: { module: 'tb.u_dut' },
 };
 const add = (varIndices: number[], origin: GroupOrigin | null = null): RowHistoryAction => ({

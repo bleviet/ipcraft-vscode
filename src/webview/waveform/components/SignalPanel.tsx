@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import type { MenuPosition } from '../../shared/hooks/useClampedMenuPosition';
+import type { DraggedSignals, PressSignals } from '../hooks/useWaveDrag';
 import type { WaveEntry } from '../logic/rowEntries';
 import {
   activateKey,
@@ -11,6 +12,7 @@ import {
   selectAll,
   selectOnly,
   type Selection,
+  type SelectModifiers,
 } from '../logic/selection';
 import { createShownMarks } from '../logic/shownSignals';
 import { createSignalSearch } from '../logic/signalSearch';
@@ -19,14 +21,18 @@ import {
   flattenTree,
   isScopeKey,
   nodeKey,
+  nodeName,
   rootScopes,
   varsOfSelection,
   type SignalTree as SignalTreeModel,
+  type TreeNode,
 } from '../logic/signalTree';
 import { treeKeyResult } from '../logic/treeKeys';
 import { isMenuKey, isSelectAll, waveKeyAction } from '../logic/waveKeys';
 import { ContextMenu, menuPositionOf, type ContextMenuItem } from './ContextMenu';
 import { SignalTree, TREE_ID, treeRowId } from './SignalTree';
+
+const countText = (count: number): string => `${count} ${count === 1 ? 'signal' : 'signals'}`;
 
 interface SignalPanelProps {
   tree: SignalTreeModel;
@@ -35,6 +41,8 @@ interface SignalPanelProps {
   /** What is in the waves; null while the panel is hidden. */
   waveEntries: readonly WaveEntry[] | null;
   onAdd: (varIndices: number[]) => void;
+  /** A button went down on an entry, which can be the start of a drag. */
+  onPressEntry: PressSignals;
   /** Escape in the empty search box. */
   onLeave: () => void;
   onHide: () => void;
@@ -47,6 +55,7 @@ export function SignalPanel({
   width,
   waveEntries,
   onAdd,
+  onPressEntry,
   onLeave,
   onHide,
 }: SignalPanelProps) {
@@ -102,6 +111,20 @@ export function SignalPanel({
     onAdd(varsOfSelection(tree, selection.keys, withBelow));
   const addAll = (): void =>
     onAdd(isSearching ? varsOfSelection(tree, new Set(keys)) : allVars(tree));
+
+  /** Selects an entry that is dragged, as a click does, unless it goes with the others. */
+  const dragSelection = (node: TreeNode, modifiers: SelectModifiers): DraggedSignals | null => {
+    const key = nodeKey(node);
+    const isSelected = selection.keys.has(key);
+    const dragged = isSelected ? selection : clickKey(selection, keys, key, modifiers);
+    if (!isSelected) {
+      setSelection(dragged);
+    }
+    const varIndices = varsOfSelection(tree, dragged.keys);
+    const { length: count } = varIndices;
+    const label = dragged.keys.size === 1 ? nodeName(hierarchy, node) : countText(count);
+    return count > 0 ? { varIndices, label } : null;
+  };
 
   const onListKey = (event: React.KeyboardEvent): void => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) {
@@ -225,6 +248,10 @@ export function SignalPanel({
         onSelect={(node, modifiers) =>
           setSelection(clickKey(selection, keys, nodeKey(node), modifiers))
         }
+        onPress={(event, node) => {
+          const { shiftKey, ctrlKey, metaKey } = event;
+          onPressEntry(event, () => dragSelection(node, { shiftKey, ctrlKey, metaKey }));
+        }}
         onToggle={toggle}
         onAdd={(node) => {
           // The clicks of a double-click with Ctrl select the entry and deselect it again.

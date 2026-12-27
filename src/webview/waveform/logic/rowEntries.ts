@@ -75,6 +75,8 @@ export interface GroupOrigin {
   /** Unique in the file, and the same in every run of it. */
   key: string;
   name: string;
+  /** Index of the module, for an interface or a channel of the one that it is in. */
+  scope: number;
   /** Dotted full path of the module; null for an interface or a channel. */
   scopePath: string | null;
   /** The first variable of the file in it, whose place gives the order beside others. */

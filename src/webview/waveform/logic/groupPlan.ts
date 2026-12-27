@@ -59,8 +59,8 @@ export function groupOrigin(
 ): GroupOrigin {
   const { module, interface: busInterface, channel = '' } = layout;
   return busInterface === undefined
-    ? { key: `${scope}`, name, scopePath: module, rank, layout }
-    : { key: `${scope} ${busInterface} ${channel}`, name, scopePath: null, rank, layout };
+    ? { key: `${scope}`, name, scope, scopePath: module, rank, layout }
+    : { key: `${scope} ${busInterface} ${channel}`, name, scope, scopePath: null, rank, layout };
 }
 
 function planScope(

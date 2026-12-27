@@ -4,12 +4,13 @@ import type {
   WaveStreamFormat,
 } from '../../../../shared/messages/waveform';
 import type { LayoutRow } from '../../../../shared/waveLayout';
-import { createGroupPlanner } from '../../../../webview/waveform/logic/groupPlan';
+import { createGroupPlanner, type AddRequest } from '../../../../webview/waveform/logic/groupPlan';
 import { layoutRows } from '../../../../webview/waveform/logic/layoutRows';
 import {
   reduceWaveformMessage,
   type OpenedState,
 } from '../../../../webview/waveform/logic/messageState';
+import type { Place } from '../../../../webview/waveform/logic/moveEntries';
 import { packetSources } from '../../../../webview/waveform/logic/packetState';
 import { signalsOf } from '../../../../webview/waveform/logic/rowEntries';
 import {
@@ -74,12 +75,26 @@ export function pathOf({ state }: LayoutPage, index: number): string {
   return `${scope === -1 ? '' : `${scopePath(hierarchy, scope)}.`}${name}${range}`;
 }
 
-/** Adds the variables of the file whose paths fit. */
-export function add(page: LayoutPage, fits: RegExp): LayoutPage {
+function requestOf(page: LayoutPage, wanted: RegExp | ReadonlySet<number>): AddRequest {
   const { tree, interfaces } = page.state.run;
-  const varIndices = allVars(tree).filter((index) => fits.test(pathOf(page, index)));
-  return act(page, { type: 'add', request: createGroupPlanner(tree, interfaces)(varIndices) });
+  const varIndices = allVars(tree).filter((index) =>
+    wanted instanceof RegExp ? wanted.test(pathOf(page, index)) : wanted.has(index)
+  );
+  return createGroupPlanner(tree, interfaces)(varIndices);
 }
+
+/** Adds the variables of the file whose paths fit. */
+export const add = (page: LayoutPage, fits: RegExp): LayoutPage =>
+  act(page, { type: 'add', request: requestOf(page, fits) });
+/** Drops them, or those with the indices, at a place. */
+export const addAt = (
+  page: LayoutPage,
+  wanted: RegExp | ReadonlySet<number>,
+  place: Place
+): LayoutPage => {
+  const { vars } = page.state.run.tree.hierarchy;
+  return act(page, { type: 'addAt', request: requestOf(page, wanted), vars, place });
+};
 
 /** What the page sends to save, as it arrives at the host. */
 export const save = ({ state, history }: LayoutPage): LayoutRow[] =>

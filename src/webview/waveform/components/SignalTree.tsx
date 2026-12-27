@@ -28,6 +28,7 @@ interface TreeRowProps {
   showPath: boolean;
   mark: ShownMark | undefined;
   onSelect: (modifiers: SelectModifiers) => void;
+  onPress: (event: React.PointerEvent) => void;
   onToggle: () => void;
   onAdd: () => void;
   onMenu: (position: MenuPosition) => void;
@@ -43,6 +44,7 @@ function TreeRow({
   showPath,
   mark,
   onSelect,
+  onPress,
   onToggle,
   onAdd,
   onMenu,
@@ -64,6 +66,7 @@ function TreeRow({
       className="wave-tree-row"
       style={{ top, height: TREE_ROW_HEIGHT, paddingLeft: 4 + node.depth * INDENT }}
       title={mark ? `${fullName}\n${mark.text}` : fullName}
+      onPointerDown={onPress}
       onClick={(event) => {
         const { shiftKey, ctrlKey, metaKey } = event;
         onSelect({ shiftKey, ctrlKey, metaKey });
@@ -77,8 +80,9 @@ function TreeRow({
         <span
           aria-hidden="true"
           className="wave-tree-twistie"
+          // The row drags, selects and adds.
+          onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
-            // The row selects and adds.
             event.stopPropagation();
             onToggle();
           }}
@@ -115,6 +119,8 @@ interface SignalTreeProps {
   showPaths: boolean;
   markOf: MarkOf | null;
   onSelect: (node: TreeNode, modifiers: SelectModifiers) => void;
+  /** A button went down on a node. */
+  onPress: (event: React.PointerEvent, node: TreeNode) => void;
   onToggle: (scope: number) => void;
   /** Adds the selection and the node. */
   onAdd: (node: TreeNode) => void;
@@ -132,6 +138,7 @@ export function SignalTree({
   showPaths,
   markOf,
   onSelect,
+  onPress,
   onToggle,
   onAdd,
   onMenu,
@@ -185,6 +192,7 @@ export function SignalTree({
             showPath={showPaths}
             mark={markOf?.(node)}
             onSelect={(modifiers) => onSelect(node, modifiers)}
+            onPress={(event) => onPress(event, node)}
             onToggle={() => {
               keepsPlaceRef.current = true;
               onToggle(node.index);

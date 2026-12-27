@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useSyncExternalStore } from 'react';
-import type { ShownDrag } from '../hooks/useRowDrag';
+import type { ShownDrag } from '../hooks/useWaveDrag';
 import { useVisibleRows } from '../hooks/useVisibleRows';
 import { collapsedState, entryKey } from '../logic/rowEntries';
 import { HEADER_HEIGHT, ROW_HEIGHT, type RowRange } from '../logic/rowGeometry';
@@ -26,7 +26,7 @@ interface WaveTableProps {
   renaming: number;
   nameWidth: number;
   valueWidth: number;
-  /** Null while no rows are dragged. */
+  /** Null while nothing is dragged. */
   drag: ShownDrag | null;
   dispatch: (action: RowListAction) => void;
   onPress: (event: React.PointerEvent, key: number) => void;
@@ -76,7 +76,7 @@ export function WaveTable({
       rowKey: key,
       isSelected: rows.isSelected(index),
       isActive: index === rows.active,
-      isDragged: drag?.moves.isMoved(index) ?? false,
+      isDragged: drag?.moves?.isMoved(index) ?? false,
       depth,
       nameWidth,
       dispatch,

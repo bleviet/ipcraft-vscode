@@ -30,7 +30,10 @@ export function movableEntries(
   return groupableEntries(entries, selectedEntries(entries, keys));
 }
 
-/** Moves entries, given in display order, as one block. The place must not be inside of them. */
+/**
+ * Puts entries at a place as one block, and takes those with their keys away from where they were.
+ * The place must not be inside of them.
+ */
 export function moveEntries(
   entries: readonly WaveEntry[],
   moved: readonly WaveEntry[],
@@ -56,12 +59,12 @@ export function moveEntries(
   } else {
     withBlock = [...entries, block];
   }
-  const gone = new Set(moved);
+  const gone = new Set(moved.map(entryKey));
   return changeEntries(withBlock, (entry) => {
     if (entry === block) {
       return moved;
     }
-    return gone.has(entry) ? [] : entry;
+    return gone.has(entryKey(entry)) ? [] : entry;
   });
 }
 

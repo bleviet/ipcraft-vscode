@@ -119,6 +119,15 @@ export function nodeKey({ kind, index }: Pick<TreeNode, 'kind' | 'index'>): numb
   return kind === 'var' ? index : -1 - index;
 }
 
+/** The name of a node, a variable with its range. */
+export function nodeName({ scopes, vars }: WaveHierarchy, { kind, index }: TreeNode): string {
+  if (kind === 'scope') {
+    return scopes[index].name;
+  }
+  const { name, range = '' } = vars[index];
+  return name + range;
+}
+
 export function isScopeKey(key: number): boolean {
   return key < 0;
 }

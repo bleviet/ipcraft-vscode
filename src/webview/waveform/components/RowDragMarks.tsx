@@ -1,9 +1,9 @@
 import React from 'react';
-import type { ShownDrag } from '../hooks/useRowDrag';
+import type { ShownDrag } from '../hooks/useWaveDrag';
 import { HEADER_HEIGHT, nameIndent, ROW_HEIGHT } from '../logic/rowGeometry';
 import type { WaveRows } from '../logic/waveRows';
 
-/** Behind the rows: marks the one that the dragged rows go into, if any. */
+/** Behind the rows: marks the one that they go into, if any. */
 export function DropTarget({ place, width }: Pick<ShownDrag, 'place'> & { width: number }) {
   return place && place.header !== -1 ? (
     <div
@@ -14,7 +14,7 @@ export function DropTarget({ place, width }: Pick<ShownDrag, 'place'> & { width:
   ) : null;
 }
 
-/** Above the rows and the waves: the line where the dragged rows will be. */
+/** Above the rows and the waves: the line where the dragged rows or signals will be. */
 export function DropLine({ place, count }: Pick<ShownDrag, 'place'> & { count: number }) {
   if (!place) {
     return null;
@@ -36,16 +36,18 @@ export function DropLine({ place, count }: Pick<ShownDrag, 'place'> & { count: n
 }
 
 interface DragLabelProps {
-  moves: ShownDrag['moves'];
+  drag: ShownDrag;
   labelRef: React.Ref<HTMLDivElement>;
   nameOf: WaveRows['nameOf'];
 }
 
 /** What is dragged, beside the pointer. */
-export function DragLabel({ moves: { moved }, labelRef, nameOf }: DragLabelProps) {
+export function DragLabel({ drag: { moves, label }, labelRef, nameOf }: DragLabelProps) {
+  const moved = moves?.moved ?? [];
+  const rowsLabel = moved.length === 1 ? nameOf(moved[0]) || 'Divider' : `${moved.length} rows`;
   return (
     <div ref={labelRef} aria-hidden="true" className="wave-drag-label">
-      {moved.length === 1 ? nameOf(moved[0]) || 'Divider' : `${moved.length} rows`}
+      {label ?? rowsLabel}
     </div>
   );
 }

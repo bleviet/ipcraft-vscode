@@ -7,6 +7,7 @@ import { useSaveLayout } from '../hooks/useSaveLayout';
 import { useShowLayout } from '../hooks/useShowLayout';
 import { useSignalsInView } from '../hooks/useSignalsInView';
 import { useTextUndo } from '../hooks/useTextUndo';
+import type { PressSignals } from '../hooks/useWaveDrag';
 import type { LayoutRequest, RunRequest } from '../hooks/useWaveformHost';
 import { initialColumnWidths, MIN_TREE_WIDTH } from '../logic/columnWidths';
 import { createGroupPlanner } from '../logic/groupPlan';
@@ -63,6 +64,7 @@ export function WaveWorkbench({
   const gridRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const pressSignalsRef = useRef<PressSignals>(null);
 
   const { stateOf, showPackets, choicesFor } = usePacketStreams({
     tree,
@@ -251,6 +253,7 @@ export function WaveWorkbench({
                 gridRef.current?.focus({ preventScroll: true });
               }
             }}
+            onPressEntry={(event, start) => pressSignalsRef.current?.(event, start)}
             onLeave={() => gridRef.current?.focus()}
             onHide={togglePanel}
           />
@@ -272,6 +275,13 @@ export function WaveWorkbench({
             timescale={timescale}
             initialWidths={initialWidths}
             isPanelShown={isPanelShown}
+            runId={run.id}
+            pressSignalsRef={pressSignalsRef}
+            onDropSignals={(varIndices, place) => {
+              const request = planGroups(varIndices);
+              dispatch({ type: 'addAt', request, vars: hierarchy.vars, place });
+              gridRef.current?.focus({ preventScroll: true });
+            }}
             dispatch={dispatch}
             onAction={runAction}
             onView={showRows}
