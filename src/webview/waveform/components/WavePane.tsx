@@ -17,6 +17,7 @@ interface WavePaneProps {
   view: WaveView;
   rows: WaveRows;
   timescale: WaveTimescale;
+  isPanelShown: boolean;
   /** The primary button went down, on a row or (null) beside them. */
   onPress: (row: number | null) => void;
   /** The middle button went down, which pans. */
@@ -49,6 +50,7 @@ export function WavePane({
   view,
   rows,
   timescale,
+  isPanelShown,
   onPress,
   onGrab,
 }: WavePaneProps) {
@@ -150,10 +152,17 @@ export function WavePane({
         {rows.count === 0 && (
           <div className="wave-hint" style={{ top: HEADER_HEIGHT }}>
             <p>No signals shown</p>
-            <p className="wave-muted">
-              Find a signal with <kbd>Ctrl+F</kbd>, then add it with <kbd>Enter</kbd> or a
-              double-click.
-            </p>
+            {isPanelShown ? (
+              <p className="wave-muted">
+                Find a signal with <kbd>Ctrl+F</kbd>, then add it with <kbd>Enter</kbd> or a
+                double-click.
+              </p>
+            ) : (
+              <p className="wave-muted">
+                The signal panel is hidden. Show it with <kbd>B</kbd>, or find a signal with{' '}
+                <kbd>Ctrl+F</kbd>.
+              </p>
+            )}
           </div>
         )}
       </div>

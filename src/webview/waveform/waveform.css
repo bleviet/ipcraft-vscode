@@ -46,6 +46,7 @@ body {
 }
 
 .wave-body {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -224,6 +225,22 @@ body {
 
 /* --- Signal tree --- */
 
+/* Its parts, the panel and its separator, are in the row of the body. */
+.wave-panel {
+  display: contents;
+}
+
+/* It keeps its place and size without room, so the scroll position and the rows stay right. */
+.wave-panel[data-hidden='true'] {
+  visibility: hidden;
+}
+
+.wave-panel[data-hidden='true'] > * {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
 .wave-side {
   position: relative;
   display: flex;
@@ -325,6 +342,29 @@ body {
   color: inherit;
 }
 
+/* The room for the mark, which stays in view in a narrow panel. */
+.wave-tree-row[data-shown] {
+  padding-right: 28px;
+}
+
+.wave-tree-mark {
+  position: absolute;
+  right: 8px;
+  /* In a narrow panel it can be over the arrow of a row far down in the tree. */
+  pointer-events: none;
+}
+
+.wave-tree-mark,
+.wave-tree-row[data-shown='all'] .wave-tree-name {
+  color: var(--vscode-list-highlightForeground, inherit);
+}
+
+.wave-side:focus-within .wave-tree-row[aria-selected='true'] .wave-tree-mark,
+.wave-side:focus-within .wave-tree-row[data-shown='all'][aria-selected='true'] .wave-tree-name {
+  /* Some themes have highlights that are hard to read on this background. */
+  color: inherit;
+}
+
 .wave-tree-twistie {
   display: flex;
   flex: none;
@@ -342,6 +382,10 @@ body {
   text-overflow: ellipsis;
 }
 
+.wave-tree-name {
+  flex-shrink: 1;
+}
+
 .wave-path {
   min-width: 0;
   direction: rtl;
@@ -351,8 +395,11 @@ body {
   text-overflow: ellipsis;
 }
 
+/* Only what the name leaves, so that the path is cut first. */
 .wave-tree-row .wave-path {
+  flex: 1 1 0;
   margin-left: 4px;
+  text-align: left;
 }
 
 .wave-side-note {

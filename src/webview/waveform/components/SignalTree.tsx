@@ -4,6 +4,7 @@ import type { MenuPosition } from '../../shared/hooks/useClampedMenuPosition';
 import { useVisibleRows } from '../hooks/useVisibleRows';
 import { scrollToRow, TREE_ROW_HEIGHT } from '../logic/rowGeometry';
 import type { SelectModifiers } from '../logic/selection';
+import type { MarkOf, ShownMark } from '../logic/shownSignals';
 import { scopePath, type TreeNode } from '../logic/signalTree';
 import { ScopePath } from './ScopePath';
 
@@ -25,6 +26,7 @@ interface TreeRowProps {
   isExpanded: boolean;
   /** Show the path beside the name, for search results. */
   showPath: boolean;
+  mark: ShownMark | undefined;
   onSelect: (modifiers: SelectModifiers) => void;
   onToggle: () => void;
   onAdd: () => void;
@@ -39,6 +41,7 @@ function TreeRow({
   isSelected,
   isExpanded,
   showPath,
+  mark,
   onSelect,
   onToggle,
   onAdd,
@@ -48,6 +51,7 @@ function TreeRow({
   const variable = isScope ? undefined : hierarchy.vars[node.index];
   const name = variable?.name ?? hierarchy.scopes[node.index].name;
   const path = variable && showPath ? scopePath(hierarchy, variable.scope) : '';
+  const fullName = path ? `${path}.${name}` : name;
   return (
     <div
       id={treeRowId(node)}
@@ -56,9 +60,10 @@ function TreeRow({
       aria-selected={isSelected}
       aria-expanded={isScope ? isExpanded : undefined}
       data-active={isActive}
+      data-shown={mark && (mark.isAll ? 'all' : 'some')}
       className="wave-tree-row"
       style={{ top, height: TREE_ROW_HEIGHT, paddingLeft: 4 + node.depth * INDENT }}
-      title={path ? `${path}.${name}` : name}
+      title={mark ? `${fullName}\n${mark.text}` : fullName}
       onClick={(event) => {
         const { shiftKey, ctrlKey, metaKey } = event;
         onSelect({ shiftKey, ctrlKey, metaKey });
@@ -89,6 +94,13 @@ function TreeRow({
         {variable?.range && <span className="wave-muted">{variable.range}</span>}
       </span>
       {path && <ScopePath path={path} />}
+      {mark && (
+        <span
+          role="img"
+          aria-label={mark.text}
+          className={`wave-tree-mark codicon codicon-${mark.isAll ? 'check' : 'circle-small-filled'}`}
+        />
+      )}
     </div>
   );
 }
@@ -101,6 +113,7 @@ interface SignalTreeProps {
   isSelected: (node: TreeNode) => boolean;
   expanded: ReadonlySet<number>;
   showPaths: boolean;
+  markOf: MarkOf | null;
   onSelect: (node: TreeNode, modifiers: SelectModifiers) => void;
   onToggle: (scope: number) => void;
   /** Adds the selection and the node. */
@@ -117,6 +130,7 @@ export function SignalTree({
   isSelected,
   expanded,
   showPaths,
+  markOf,
   onSelect,
   onToggle,
   onAdd,
@@ -169,6 +183,7 @@ export function SignalTree({
             isSelected={isSelected(node)}
             isExpanded={node.kind === 'scope' && expanded.has(node.index)}
             showPath={showPaths}
+            mark={markOf?.(node)}
             onSelect={(modifiers) => onSelect(node, modifiers)}
             onToggle={() => {
               keepsPlaceRef.current = true;

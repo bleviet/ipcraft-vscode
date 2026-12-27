@@ -18,6 +18,8 @@ export type WaveAction =
   | { type: 'panToEnd'; direction: 1 | -1 }
   | { type: 'activateCursor'; cursor: 0 | 1 }
   | { type: 'search' }
+  /** Hides or shows the signal panel. */
+  | { type: 'togglePanel' }
   /** For the stream of the active row; its clock comes first when that is missing. */
   | { type: 'pickPacketFormat' }
   | { type: 'leave' }
@@ -90,6 +92,7 @@ const ACTIONS: Record<string, WaveAction> = {
   '1': { type: 'activateCursor', cursor: 0 },
   '2': { type: 'activateCursor', cursor: 1 },
   '/': { type: 'search' },
+  b: { type: 'togglePanel' },
   p: { type: 'pickPacketFormat' },
   escape: { type: 'leave' },
 };
@@ -110,8 +113,15 @@ const KIND_ACTIONS: Record<WaveEntry['kind'], Record<string, WaveAction>> = {
   },
 };
 
-/** A held key must not go on removing rows, more than the user meant to, or opening lists. */
-const ONCE: ReadonlySet<WaveAction['type']> = new Set(['remove', 'pickPacketFormat']);
+/**
+ * A held key must not go on removing rows, more than the user meant to, opening lists, or hiding
+ * and showing the signal panel.
+ */
+const ONCE: ReadonlySet<WaveAction['type']> = new Set([
+  'remove',
+  'pickPacketFormat',
+  'togglePanel',
+]);
 
 /** @param activeKind what the active row shows. */
 export function waveKeyAction(

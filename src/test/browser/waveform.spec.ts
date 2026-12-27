@@ -339,9 +339,9 @@ test('leaves the waves with Escape, so Tab is no trap', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(waves(page)).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Zoom in (I)' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Hide the signal panel (B)' })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Zoom out (O)' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Zoom in (I)' })).toBeFocused();
   await waves(page).focus();
   await page.keyboard.press('/');
   await expect(searchBox(page)).toBeFocused();

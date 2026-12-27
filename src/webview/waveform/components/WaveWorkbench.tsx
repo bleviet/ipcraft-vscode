@@ -58,6 +58,8 @@ export function WaveWorkbench({
   useShowLayout(load, layout, sendLayoutRequest);
   const [initialWidths] = useState(() => initialColumnWidths(window.innerWidth));
   const [treeWidth, setTreeWidth] = useState(initialWidths.tree);
+  const [isPanelShown, setIsPanelShown] = useState(true);
+  const panelRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -104,6 +106,8 @@ export function WaveWorkbench({
   }, [view, run]);
 
   const focusSearch = useCallback(() => {
+    // Nothing in a hidden panel takes the focus.
+    flushSync(() => setIsPanelShown(true));
     searchRef.current?.focus();
     searchRef.current?.select();
   }, []);
@@ -142,6 +146,18 @@ export function WaveWorkbench({
     }
   };
 
+  const togglePanel = (): void => {
+    const { activeElement } = document;
+    // After a list of VS Code no element may have the focus, also when one in the panel had it.
+    if (
+      isPanelShown &&
+      (activeElement === document.body || panelRef.current?.contains(activeElement))
+    ) {
+      gridRef.current?.focus({ preventScroll: true });
+    }
+    setIsPanelShown(!isPanelShown);
+  };
+
   const { entries } = list;
   const saveLayout = useSaveLayout({
     ...{ hierarchy, entries, load, acceptName },
@@ -178,6 +194,8 @@ export function WaveWorkbench({
         return view.activateCursor(action.cursor);
       case 'search':
         return focusSearch();
+      case 'togglePanel':
+        return togglePanel();
       case 'pickPacketFormat': {
         const choices = choicesFor(activeEntry(list));
         return choices?.needsClock && choices.pickClock
@@ -196,6 +214,7 @@ export function WaveWorkbench({
       <WaveToolbar
         toolbarRef={toolbarRef}
         view={view}
+        isPanelShown={isPanelShown}
         radix={radix}
         canJump={activeView !== null}
         canUndo={canUndo}
@@ -218,27 +237,31 @@ export function WaveWorkbench({
         onLeave={() => gridRef.current?.focus({ preventScroll: true })}
       />
       <div className="wave-body">
-        <SignalPanel
-          tree={tree}
-          searchRef={searchRef}
-          width={treeWidth}
-          onAdd={(varIndices) => {
-            acceptName();
-            dispatch({ type: 'add', request: planGroups(varIndices) });
-            // After a click on a button nothing may have the focus; then the keys go to the waves.
-            if (document.activeElement === document.body) {
-              gridRef.current?.focus({ preventScroll: true });
-            }
-          }}
-          onLeave={() => gridRef.current?.focus()}
-        />
-        <ColumnResizer
-          label="Resize the signal tree"
-          value={treeWidth}
-          min={MIN_TREE_WIDTH}
-          max={MAX_TREE_WIDTH}
-          onChange={setTreeWidth}
-        />
+        <div ref={panelRef} className="wave-panel" data-hidden={!isPanelShown}>
+          <SignalPanel
+            tree={tree}
+            searchRef={searchRef}
+            width={treeWidth}
+            waveEntries={isPanelShown ? entries : null}
+            onAdd={(varIndices) => {
+              acceptName();
+              dispatch({ type: 'add', request: planGroups(varIndices) });
+              // After a click on a button nothing may have the focus; then the keys go to the waves.
+              if (document.activeElement === document.body) {
+                gridRef.current?.focus({ preventScroll: true });
+              }
+            }}
+            onLeave={() => gridRef.current?.focus()}
+            onHide={togglePanel}
+          />
+          <ColumnResizer
+            label="Resize the signal tree"
+            value={treeWidth}
+            min={MIN_TREE_WIDTH}
+            max={MAX_TREE_WIDTH}
+            onChange={setTreeWidth}
+          />
+        </div>
         <div className="wave-main">
           <WaveArea
             gridRef={gridRef}
@@ -248,6 +271,7 @@ export function WaveWorkbench({
             choicesFor={choicesFor}
             timescale={timescale}
             initialWidths={initialWidths}
+            isPanelShown={isPanelShown}
             dispatch={dispatch}
             onAction={runAction}
             onView={showRows}

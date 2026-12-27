@@ -18,6 +18,7 @@ const RADIX_LABELS: Record<FieldRadix, string> = {
 interface WaveToolbarProps {
   toolbarRef: React.Ref<HTMLDivElement>;
   view: WaveView;
+  isPanelShown: boolean;
   /** Undefined when neither a signal nor a field is selected. */
   radix: SelectedRadix | undefined;
   /** The active row has a wave, whose changes the cursor can jump to. */
@@ -36,6 +37,7 @@ interface WaveToolbarProps {
 export function WaveToolbar({
   toolbarRef,
   view,
+  isPanelShown,
   radix,
   canJump,
   canUndo,
@@ -52,6 +54,13 @@ export function WaveToolbar({
   const radices: readonly FieldRadix[] = radix?.hasField ? ['format', ...RADICES] : RADICES;
   return (
     <div ref={toolbarRef} role="toolbar" aria-label="Waveform" className="wave-toolbar">
+      <ToolButton
+        title={`${isPanelShown ? 'Hide' : 'Show'} the signal panel (B)`}
+        onClick={() => onAction({ type: 'togglePanel' })}
+      >
+        <ToolIcon name={isPanelShown ? 'layout-sidebar-left' : 'layout-sidebar-left-off'} />
+      </ToolButton>
+      <span className="wave-tool-separator" />
       <ToolButton title="Zoom in (I)" onClick={() => onAction({ type: 'zoomIn' })}>
         <ToolIcon name="zoom-in" />
       </ToolButton>

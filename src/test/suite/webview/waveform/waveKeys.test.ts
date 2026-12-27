@@ -97,6 +97,15 @@ describe('waveKeyAction', () => {
     expect(press('p', { repeat: true })).toBeNull();
   });
 
+  it('hides or shows the signal panel once, and leaves Ctrl+B to VS Code', () => {
+    expect(press('b')).toEqual({ type: 'togglePanel' });
+    expect(press('B', {}, 'group')).toEqual({ type: 'togglePanel' });
+    expect(press('b', { repeat: true })).toBeNull();
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+      expect(press('b', { [modifier]: true })).toBeNull();
+    }
+  });
+
   it('has other keys for a group', () => {
     expect(press('ArrowLeft')).toEqual({ type: 'pan', direction: -1 });
     expect(press('F2')).toBeNull();

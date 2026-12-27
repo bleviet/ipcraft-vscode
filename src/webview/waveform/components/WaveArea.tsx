@@ -43,6 +43,7 @@ interface WaveAreaProps {
   timescale: WaveTimescale;
   /** The widths the columns start with; resizing by the user takes over. */
   initialWidths: ColumnWidths;
+  isPanelShown: boolean;
   dispatch: (action: RowListAction) => void;
   onAction: (action: WaveAction) => void;
   /** The rows in view changed. */
@@ -58,6 +59,7 @@ export function WaveArea({
   choicesFor,
   timescale,
   initialWidths,
+  isPanelShown,
   dispatch,
   onAction,
   onView,
@@ -193,6 +195,7 @@ export function WaveArea({
               view={view}
               rows={rows}
               timescale={timescale}
+              isPanelShown={isPanelShown}
               onPress={onPress}
               onGrab={focusGrid}
             />

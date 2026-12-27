@@ -763,3 +763,41 @@ streams:
   ignored when reading. `version` above 1 is refused with a message.
 - With the big design (175 000 signals all shown) saving and loading each take less
   than about 3 s and do not freeze the page for more than 0.5 s.
+
+## Part L: the signal panel: hiding it, and what is on show
+
+### Hiding
+
+- The first toolbar button "Hide the signal panel (B)" / "Show the signal panel (B)",
+  and the key `B` in the waves and in the tree, hide and show the panel with its
+  divider. (`Ctrl+B` stays with the side bar of VS Code.) The button shows its state.
+- The waves get the room; the time range on show stays, as with any other resize.
+- `Ctrl+F`, `/` and anything else that goes to the search box show the panel first.
+- Search text, expanded modules, selection, scroll position and width of the panel are
+  the same when it comes back.
+- If the focus was in the panel, hiding moves it to the waves; showing with the button
+  or `B` leaves the focus where it is.
+- It is visible in a newly opened viewer, and keeps its state over a reload.
+
+### What is on show
+
+- The tree and the search results mark what is in the wave window, with a sign at the
+  right edge of the entry. A color alone would not do.
+
+| Entry | Sign | Name | Tooltip adds |
+|---|---|---|---|
+| Signal with a row | check mark | highlighted | "In the waves" |
+| Module with all signals at every level below | check mark | highlighted | "All 40 signals in the waves" |
+| Module with some of them | dot | as before | "12 of 40 signals in the waves" |
+
+- What counts is the row of this very signal, not of another name for it. Signals in
+  collapsed groups count, those that are "Not in this run" do not, nor do modules
+  without any signal.
+- The marks follow every change at once: adding, removing, undo, redo, loading a
+  layout, reload.
+- The sign stays visible in a narrow panel; the name or the path is shortened instead.
+  Screen readers read the text of the tooltip with the name.
+- The color is that of the theme for highlights in lists. On selected rows with the focus
+  it is that of the text, as the highlights of some themes are hard to read there.
+- With all 175 000 signals of the big design shown, an update takes less than about
+  20 ms, and nothing is computed while the panel is hidden.

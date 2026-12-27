@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import type { MenuPosition } from '../../shared/hooks/useClampedMenuPosition';
+import type { WaveEntry } from '../logic/rowEntries';
 import {
   activateKey,
   clickKey,
@@ -11,6 +12,7 @@ import {
   selectOnly,
   type Selection,
 } from '../logic/selection';
+import { createShownMarks } from '../logic/shownSignals';
 import { createSignalSearch } from '../logic/signalSearch';
 import {
   allVars,
@@ -22,7 +24,7 @@ import {
   type SignalTree as SignalTreeModel,
 } from '../logic/signalTree';
 import { treeKeyResult } from '../logic/treeKeys';
-import { isMenuKey, isSelectAll } from '../logic/waveKeys';
+import { isMenuKey, isSelectAll, waveKeyAction } from '../logic/waveKeys';
 import { ContextMenu, menuPositionOf, type ContextMenuItem } from './ContextMenu';
 import { SignalTree, TREE_ID, treeRowId } from './SignalTree';
 
@@ -30,13 +32,24 @@ interface SignalPanelProps {
   tree: SignalTreeModel;
   searchRef: React.Ref<HTMLInputElement>;
   width: number;
+  /** What is in the waves; null while the panel is hidden. */
+  waveEntries: readonly WaveEntry[] | null;
   onAdd: (varIndices: number[]) => void;
   /** Escape in the empty search box. */
   onLeave: () => void;
+  onHide: () => void;
 }
 
 /** The search box and the signal tree, which turns into a flat list of matches while searching. */
-export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPanelProps) {
+export function SignalPanel({
+  tree,
+  searchRef,
+  width,
+  waveEntries,
+  onAdd,
+  onLeave,
+  onHide,
+}: SignalPanelProps) {
   const { hierarchy } = tree;
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set(rootScopes(tree)));
@@ -64,6 +77,9 @@ export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPa
     return ownSelection ?? best;
   }, [ownSelection, isSearching, keys]);
   const active = selection.active === null ? -1 : keys.indexOf(selection.active);
+
+  const marksOf = useMemo(() => createShownMarks(tree), [tree]);
+  const markOf = useMemo(() => waveEntries && marksOf(waveEntries), [marksOf, waveEntries]);
 
   const toggle = (scope: number): void => {
     const next = new Set(expanded);
@@ -116,6 +132,9 @@ export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPa
       if (active !== -1) {
         setMenu(menuPositionOf(event.currentTarget));
       }
+    } else if (waveKeyAction(event, undefined)?.type === 'togglePanel') {
+      event.preventDefault();
+      onHide();
     } else {
       onListKey(event);
     }
@@ -202,6 +221,7 @@ export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPa
         isSelected={(node) => selection.keys.has(nodeKey(node))}
         expanded={expanded}
         showPaths={isSearching}
+        markOf={markOf}
         onSelect={(node, modifiers) =>
           setSelection(clickKey(selection, keys, nodeKey(node), modifiers))
         }

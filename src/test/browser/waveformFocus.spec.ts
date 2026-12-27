@@ -111,3 +111,14 @@ test('takes no focus that nothing had, and none from an element', async ({ page 
   await focusWindow();
   expect(await active()).toBe('INPUT');
 });
+
+test('does not lose the focus in a signal panel that gets hidden', async ({ page }) => {
+  const frame = await openInFrame(page);
+  await frame.getByRole('combobox', { name: 'Search signals' }).focus();
+  await leave(page, frame);
+  await frame.getByRole('button', { name: 'Hide the signal panel (B)' }).click();
+  await expect(grid(frame)).toBeFocused();
+  await leave(page, frame);
+  await comeBack(page);
+  await expect(grid(frame)).toBeFocused();
+});
