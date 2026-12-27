@@ -32,7 +32,7 @@ needed before capture.
 ```ts
 export interface Shot {
   id: string;
-  harness: 'memorymap' | 'ipcore' | 'dataInspector' | 'systemDiagram';
+  harness: 'memorymap' | 'ipcore' | 'dataInspector' | 'systemDiagram' | 'waveform';
   source: string;
   viewport?: { width: number; height: number };
   clip?: string;
@@ -90,6 +90,7 @@ there, and embed it as an image.
 | `ipcore` | IP Core editor |
 | `dataInspector` | Data Inspector |
 | `systemDiagram` | System diagram (design read by the real offline reader) |
+| `waveform` | Waveform viewer (file read by the real reader; `waveformHost.ts` answers the page like the extension) |
 
 The harnesses live in `src/test/browser/`. They load the real compiled bundles
 without starting VS Code.

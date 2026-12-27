@@ -22,6 +22,73 @@ Panels start hidden; open them with the toolbar toggles. Double-click a separato
 
 Double-click a block or port to zoom to it, or empty canvas to fit the level. Double-clicking a hierarchy block opens it. Its **+** button, or right-click and **Expand In-Place**, draws its inside in place instead; **-** or **Collapse** folds it again, and **Open Subsystem** in the same menu opens it.
 
+## Waveform Viewer
+
+On macOS, `Cmd` takes the place of `Ctrl` in the key tables. Except where noted, the keys act while the focus is in the waves; click there first. Letters also work with Caps Lock on.
+
+### Time
+
+| Key | Action |
+|-----|--------|
+| `I` / `O` | Zoom in / out around the active cursor |
+| `C` | Center the active cursor and zoom in |
+| `A` | Show the full time range |
+| `Left` / `Right` | Move through time by a tenth of the visible range |
+| `Home` / `End` | Show the start / end of the file |
+| `L` or `Tab` / `H` or `Shift+Tab` | Move the active cursor to the next / previous change of the active signal |
+| `R` / `Shift+R` | Next / previous rising edge of a one-bit signal |
+| `F` / `Shift+F` | Next / previous falling edge of a one-bit signal |
+| `1` / `2` | Use cursor 1 / 2 |
+
+### Rows
+
+| Key | Action |
+|-----|--------|
+| `Up` or `K` / `Down` or `J` | Select the previous / next row; with `Shift`, extend the selection |
+| `Ctrl+A` | Select all rows |
+| `S` | Show a label of one or two letters on each row in view; type it to select that row |
+| `Alt+Up` / `Alt+Down` | Move the selected rows |
+| `G` / `Shift+G` | Group the selected rows / dissolve the selected groups |
+| `D` | Insert a divider above the active row |
+| `F2` | Rename the active group or divider |
+| `Enter` | Collapse or expand the active group, stream data or field |
+| `Left` or `H` / `Right` or `L` | With a group active, collapse / expand it |
+| `P` | Choose the packet format of the active stream, or its clock when that is missing |
+| `Delete` or `Backspace` | Remove the selected rows |
+| `Shift+F10` or the menu key | Open the context menu |
+| `Escape` | Cancel a drag or the row labels; otherwise move the focus to the toolbar |
+
+### Signal panel
+
+| Key | Action |
+|-----|--------|
+| `/` or `Ctrl+F` | Go to the search box; `Ctrl+F` works everywhere in the viewer |
+| `B` | Hide or show the panel, from the waves or the signal tree |
+| Arrow keys or `H` `J` `K` `L` | Move through the tree, collapse and expand modules |
+| `Enter` | Add the selected signals; a module adds its own signals |
+| `Shift+Enter` | Add the selected modules with everything below them |
+
+### Everywhere in the viewer
+
+| Key | Action |
+|-----|--------|
+| `Ctrl+Z` | Undo the last change of the rows |
+| `Ctrl+Y` or `Ctrl+Shift+Z` | Redo |
+| `Ctrl+S` / `Ctrl+Shift+S` | Save the layout / save it to another file |
+| `Ctrl+Shift+R` | Read the file again |
+
+### Mouse
+
+| Interaction | Action |
+|-------------|--------|
+| Click or drag in the waves | Place the active cursor |
+| `Shift` + click in the waves | Place the other cursor |
+| Wheel | Scroll the rows; over the ruler or the slider, move through time |
+| `Ctrl` + wheel | Zoom around the pointer |
+| `Shift` + wheel, or middle-button drag | Move through time |
+| Drag names or values | Move the rows |
+| Drag from the signal panel | Add signals where the line shows |
+
 ## IP Core Canvas
 
 These shortcuts are active when the canvas view is visible and no text field is focused.

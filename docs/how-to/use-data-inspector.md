@@ -152,6 +152,9 @@ agree.
 VCD is a waveform file format used by HDL simulators. Selecting several signals
 creates several sources; add Concat when they form one logical value.
 
+To look at the signals over time instead, open the file in the
+[waveform viewer](view-waveforms.md).
+
 ## Inspect CSV, ILA, or SignalTap data
 
 Use capture import when a CSV file contains several samples of the same signal.

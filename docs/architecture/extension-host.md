@@ -18,6 +18,7 @@ commands, views, and services with the extension context.
 | `*.mm.yml` | `MemoryMapEditorProvider` | Memory Map editor |
 | `*.ip.yml` | `IpCoreEditorProvider` | IP Core editor |
 | recognized `.tcl` and `.qsys` system designs | `SystemDiagramProvider` | System diagram (read-only, opt-in) |
+| `*.vcd`, `*.ghw`, `*.fst` | `WaveformViewerProvider` | Waveform viewer (read-only) |
 
 A provider creates the webview, sends the current document, receives edits, and
 applies accepted changes through VS Code's document API.
@@ -33,6 +34,11 @@ the parsed graph first (with an info diagnostic) and the enriched graph when it
 is ready. The index excludes generated and dependency directories plus the
 `search.exclude` setting in the search itself (VS Code adds `files.exclude`),
 before the file limit applies.
+
+`WaveformViewerProvider` is a `CustomReadonlyEditorProvider`: a waveform is too large
+for a text document. It leaves everything to one `WaveformPanel` per editor, which
+reads the file through a worker thread. See
+[Waveform viewer](overview.md#waveform-viewer).
 
 The providers share these central services:
 

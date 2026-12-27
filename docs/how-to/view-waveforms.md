@@ -1,0 +1,193 @@
+# Viewing Waveforms
+
+The waveform viewer shows the result of a simulation inside VS Code. It opens
+`.vcd`, `.ghw`, and `.fst` files, groups the signals of a bus by channel, and can
+show the data of a stream as the fields of its packets. It only reads the
+waveform file and never changes it.
+
+![Waveform viewer with an AXI4-Lite interface grouped by channel and two cursors](../images/waveform-viewer-light.png)
+
+| Area | Shows |
+|---|---|
+| Signal panel, on the left | The modules and signals of the file, with a search box |
+| Name and value columns | The signals you added, and their values at the active cursor |
+| Waves | The signals over time, with the slider below them |
+| Bottom line | The times of both cursors, and the time and frequency between them |
+
+Every button of the toolbar names its key in the tooltip. All keys are listed in
+[Keyboard shortcuts](../reference/keyboard-shortcuts.md#waveform-viewer).
+
+## Open a waveform
+
+1. Open a `.vcd`, `.ghw`, or `.fst` file from the Explorer. The viewer starts by
+   itself.
+2. Double-click a module in the signal panel to add its signals.
+3. Click in the waves to place a cursor. The value column shows the values at that
+   time.
+4. Press `C` to zoom in at the cursor, and `A` to see the whole run again.
+
+Without a waveform of your own, use `bus_protocols.ghw` from
+[examples/waveforms](https://github.com/bleviet/ipcraft-vscode/tree/main/examples/waveforms).
+It has AXI4, AXI4-Lite, AXI4-Stream, Avalon-MM, and Avalon-ST traffic.
+
+## Add signals
+
+| Goal | Do this |
+|---|---|
+| Add one signal or the signals of one module | Double-click it, or select it and press `Enter` |
+| Add several | Select with `Shift` or `Ctrl` and click, then press `Enter` or **Add selected** |
+| Add a module with everything below it | `Shift+Enter`, or right-click and **Add selected and everything below** |
+| Add the whole file | **Add all signals** |
+| Add signals at a certain place | Drag them from the panel into the waves; a line shows where they land |
+
+In the panel, a check mark means that a signal, or every signal of a module and
+the modules below it, is in the waves. A dot means that some of them are. Point at
+the entry to see the numbers.
+
+Press `B` to hide the panel and give the waves its room. Press `B` again to bring
+it back as it was.
+
+### Find a signal
+
+Press `/` or `Ctrl+F` and type parts of the path, separated by spaces: `lite awvalid`
+finds `s_axil_awvalid` in `u_axi4_lite`. When nothing matches, the viewer looks for
+names with the same letters in the same order, so `axiawv` finds `m_axi_awvalid`. `Enter` adds
+the selected result; **Add all results** adds all of them.
+
+To go to a signal that is already in the waves, press `S`. Every row in view gets a
+label of one or two letters; type it to select that row.
+
+## Move through time
+
+| Goal | Keys | Mouse |
+|---|---|---|
+| Zoom in and out | `I`, `O` | `Ctrl` and wheel |
+| Zoom in at the cursor | `C` | |
+| Show the whole run | `A` | |
+| Move left and right | `Left`, `Right` | Drag with the middle button, `Shift` and wheel, or the slider |
+| Go to the start or the end | `Home`, `End` | |
+| Next and previous change of the selected signal | `L`, `H` or `Tab`, `Shift+Tab` | Arrow buttons in the toolbar |
+| Next and previous rising edge | `R`, `Shift+R` | |
+| Next and previous falling edge | `F`, `Shift+F` | |
+
+The keys act on the waves: click there first when the focus is in the signal panel.
+
+### Measure a time
+
+1. Click where the measurement starts. This places cursor 1.
+2. Hold `Shift` and click where it ends. This places cursor 2.
+
+The bottom line shows both times, the time between them, and its frequency. A
+click near a change of the row under the pointer lands exactly on that change. Press
+`1` or `2` to choose the cursor that clicks and jumps move.
+
+## Arrange the signals
+
+Signals of one module arrive as a group with the name of the module. In it, bus
+interfaces are recognized by their port names: an AXI4 or AXI4-Lite interface is
+split into write address, write data, write response, read address, and read data,
+and an Avalon-MM interface into address and control, write, and read.
+
+| Goal | Do this |
+|---|---|
+| Group the selected rows, or rename a group | `G`, then type the name |
+| Dissolve a group | `Shift+G` |
+| Fold or unfold a group | `Enter`, or click its arrow |
+| Insert a divider above the active row | `D`, then type a name or leave it empty |
+| Rename a group or divider | `F2`, or double-click its name |
+| Move rows | Drag them, or press `Alt+Up` and `Alt+Down` |
+| Remove rows | `Delete` |
+| Show values as hexadecimal, binary, unsigned, signed, or ASCII | Select the rows and use the list in the toolbar |
+| Take back or repeat a change | `Ctrl+Z`, `Ctrl+Y` |
+
+While you drag, a line shows where the rows land and the group they go into is
+highlighted. Below the last row of a group, move the pointer to the left to drop
+them outside the group. `Escape` cancels.
+
+## Show the packets of a stream
+
+Long data words are hard to read in hexadecimal. With a
+[packet format](describing-stream-packet-formats.md), the viewer shows the fields
+of an AXI4-Stream or Avalon-ST interface below its data signal.
+
+![Packets of an AXI4-Stream interface, with the fields of its header as rows of their own](../images/waveform-packets-light.png)
+
+The first row below the data shows the sections of the packet, such as `header`,
+`body 1`, and `body 2`. Each field has its own row with names, signs, and units as the
+format describes them, and keeps its value until a later beat brings a new one.
+
+A format is used without asking when an `.ip.yml` in the workspace names it with
+`packetFormatRef` for an interface with the same prefix, bus, and data width. To
+choose one yourself:
+
+1. Select a signal of the stream and press `P`, or right-click and choose
+   **Packet format...**.
+2. Pick a format. The list has those from the `*.pkt.yml` files of the workspace that fit.
+   **Browse...** opens another file, **None** removes the format, and **Automatic** goes back
+   to the format that an `.ip.yml` names.
+3. If the design has more streams like this one, choose whether they get the format too.
+
+The viewer remembers the choice for this workspace, and rows follow the `.pkt.yml`
+file when you save it. If it asks for a clock first, pick the clock of the stream: it
+could not tell the clock from its name.
+
+| The packet row says | Meaning |
+|---|---|
+| `truncated` | The packet ended before all sections of the format had come |
+| `trailing` | The beat came after the last section of the format |
+
+## Save the arrangement
+
+A **layout** keeps the signals on show with their order, groups, dividers, number
+formats, and packet formats. It is the counterpart of a `wave.do` file in ModelSim.
+
+- `Ctrl+S` saves it. The first time, the viewer suggests a file such as
+  `sim.wave.yml` beside `sim.ghw`.
+- `Ctrl+Shift+S` saves it to another file.
+- **Load a layout** in the toolbar replaces the signals on show. `Ctrl+Z` takes that back.
+
+The next time you open the waveform, its layout comes back by itself. Nothing is
+saved until you ask for it. Zoom and cursors are not part of a layout.
+
+The file is YAML that you can read, compare, and keep in version control:
+
+```yaml
+version: 1
+rows:
+  - group: u_video
+    origin:
+      module: bus_protocols.u_video
+    rows:
+      - signal: bus_protocols.u_video.clk
+      - signal: bus_protocols.u_video.level[7:0]
+        radix: unsigned
+  - divider: Output
+```
+
+`sim.vcd`, `sim.ghw`, and `sim.fst` share the layout `sim.wave.yml`. A layout also works for
+another waveform: signals that the file does not have keep their row and say
+**Not in this run**.
+
+## Run the simulation again
+
+When the simulator writes the file again, a bar above the waves says **The file has
+changed**. The viewer never replaces the run you are looking at by itself.
+
+Select **Reload**, or press `Ctrl+Shift+R`, to read the new run. Signals, groups,
+number formats, cursors, zoom, and undo steps stay as they are.
+
+## Troubleshooting
+
+| Problem | Check |
+|---|---|
+| The file opens as text or in another viewer | Right-click it, choose **Open With...**, then **IPCraft Waveform Viewer** |
+| A key does nothing | Click in the waves first; `R` and `F` need a signal of one bit |
+| A row says **Reload to show** | The `.fst` file has changed, so the old run can load no more signals. Reload |
+| A row says **Not in this run** | The file has no signal with this path. Remove the row, or load a file that has it |
+| Reading the file again fails | The simulation may still be running. Reload when it has ended; the old run stays until then |
+| Enumeration names are missing | GHDL does not write enumerations to VCD. Use GHW or FST |
+| A file is slow to open | Use FST: it is the smallest and opens fastest. VCD takes longest |
+| `.wlf` files do not open | The ModelSim format is not supported. Write a VCD file in the simulator instead |
+
+To decode single values against a register, use the
+[Data Inspector](use-data-inspector.md).

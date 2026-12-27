@@ -27,6 +27,7 @@ const SYSTEM_BD_SOURCE = 'src/test/fixtures/system-design/zynq_dma_system.tcl';
 const SYSTEM_QSYS_SOURCE = 'src/test/fixtures/system-design/niosv_hps_system.tcl';
 const SYSTEM_DIFF_DIR = 'src/test/fixtures/system-design/diff';
 const SYSTEM_RESOURCES_DIR = 'src/test/fixtures/reports/vivado/spike';
+const WAVEFORM_SOURCE = 'examples/waveforms/bus_protocols.ghw';
 
 const VIEWPORT_SELECTOR = '.react-flow__viewport';
 
@@ -174,6 +175,44 @@ async function setupSplitAddress(page: Page): Promise<void> {
   await page.getByLabel('ADDR_LO value').fill("32'h0000_3F00");
   await page.getByRole('button', { name: 'Decode ADDR_LO' }).click();
   await page.locator('.react-flow__node[data-id="address"]').click();
+}
+
+/** Adds a module of the waveform with all its signals. */
+async function addWaveModule(page: Page, name: string): Promise<void> {
+  await page.getByRole('treeitem', { name }).first().dblclick();
+}
+
+/** Places both cursors, given as parts of the width of the waves, and zooms in around the first. */
+async function zoomBetweenCursors(
+  page: Page,
+  [first, second]: [first: number, second: number],
+  steps: number
+): Promise<void> {
+  const box = await page.locator('.wave-pane canvas').first().boundingBox();
+  if (!box) {
+    throw new Error('zoomBetweenCursors: the waves are not visible');
+  }
+  // Below the rows, where a cursor snaps to nothing.
+  const y = box.y + box.height - 20;
+  await page.mouse.click(box.x + box.width * first, y);
+  for (let step = 0; step < steps; step += 1) {
+    await page.keyboard.press('c');
+  }
+  await page.keyboard.down('Shift');
+  await page.mouse.click(box.x + box.width * second, y);
+  await page.keyboard.up('Shift');
+}
+
+async function setupWaveforms(page: Page): Promise<void> {
+  await addWaveModule(page, 'u_axi4_lite');
+  await zoomBetweenCursors(page, [0.262, 0.8], 5);
+}
+
+async function setupWavePackets(page: Page): Promise<void> {
+  await page.getByRole('treeitem', { name: 'u_audio' }).first().click();
+  await page.keyboard.press('ArrowRight');
+  await addWaveModule(page, 'u_axi4_stream');
+  await zoomBetweenCursors(page, [0.316, 0.8], 6);
 }
 
 /** Draws a pointer at the centre of `target`, so a still frame shows where the user acts. */
@@ -389,7 +428,7 @@ export interface Shot {
   /** Output basename -> docs/images/<id>-{dark,light}.png */
   id: string;
   harness: HarnessKind;
-  /** Repo-relative path to the file rendered into the harness (YAML, or the design file for systemDiagram). */
+  /** Repo-relative path to the file rendered into the harness (YAML, the design file for systemDiagram, or the waveform). */
   source: string;
   /** ipcore: see IpCoreApp.tsx's 'update' handler. systemDiagram: the design file name, which selects the reader. */
   fileName?: string;
@@ -743,6 +782,20 @@ export const shots: Shot[] = [
       setup: isolateFrame(frame),
     })
   ),
+  {
+    id: 'waveform-viewer',
+    harness: 'waveform',
+    source: WAVEFORM_SOURCE,
+    viewport: { width: 1400, height: 860 },
+    setup: setupWaveforms,
+  },
+  {
+    id: 'waveform-packets',
+    harness: 'waveform',
+    source: WAVEFORM_SOURCE,
+    viewport: { width: 1400, height: 650 },
+    setup: setupWavePackets,
+  },
   ...FRAMES.map(
     (frame): Shot => ({
       id: `anim-hierarchy-${frame}`,
@@ -785,8 +838,12 @@ export const shots: Shot[] = [
   ),
 ];
 
+export function shotSourcePath(shot: Shot): string {
+  return path.join(REPO_ROOT, shot.source);
+}
+
 export function readShotSource(shot: Shot): string {
-  return fs.readFileSync(path.join(REPO_ROOT, shot.source), 'utf-8');
+  return fs.readFileSync(shotSourcePath(shot), 'utf-8');
 }
 
 export function readShotMemoryMapImports(shot: Shot): unknown[] | undefined {

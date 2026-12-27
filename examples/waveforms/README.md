@@ -1,6 +1,6 @@
 # Sample waveforms
 
-Bus traffic to try the waveform viewer with, and [a large design](#a-large-design)
+Bus traffic to try the [waveform viewer](../../docs/how-to/view-waveforms.md) with, and [a large design](#a-large-design)
 made of it. `bus_protocols.vhd` simulates five kinds of interfaces side by side
 for about 25 us. Each one repeats its traffic with new data and new timing. Open
 any of the three waveform files: they hold the same run.

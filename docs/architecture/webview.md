@@ -11,7 +11,9 @@ files or start external tools directly.
 
 A third, read-only bundle, `src/webview/systemDiagram/index.tsx`, renders system
 designs (`#system-diagram-root`). It is described in
-[System diagram application](#system-diagram-application).
+[System diagram application](#system-diagram-application). A fourth,
+`src/webview/waveform/index.tsx`, renders waveforms (`#waveform-root`) and is described
+in [Waveform viewer application](#waveform-viewer-application).
 
 ## Shared boundary
 
@@ -302,6 +304,74 @@ still re-measure a mounted node, which is harmless because the ids match);
 they must equal the `<Handle>`s the node components render
 (`nodeHandles.test.tsx` compares them). `npm run perf:system-viewer` measures
 these paths, including the mounted node count while zoomed in.
+
+## Waveform viewer application
+
+The `waveform` bundle shows signals over time. The host side and the message
+contract are described in the [overview](overview.md#waveform-viewer).
+
+| Layer | Owner |
+|---|---|
+| Composition root | `WaveformApp.tsx` shows the state of the file; `WaveWorkbench.tsx` wires the panel, toolbar, and wave area |
+| Host messages | `hooks/useWaveformHost.ts` is the one connection; `logic/messageState.ts` is its pure reducer |
+| Time range and cursors | `WaveView.ts` |
+| Rows | `logic/rowList.ts` (reducer), `logic/rowHistory.ts` (undo and redo) |
+| Painting | `canvas/`, with `logic/segments.ts` for what one row of pixels can show |
+| Pure logic | `logic/`: tree, search, bus interfaces, groups, packet rows, value formats, keys |
+
+### Time range and cursors
+
+`WaveView` holds the visible time range and the cursors outside React. A gesture
+changes them any number of times, and each animation frame paints once without
+rendering React. The cost of a frame depends on the rows in view and their
+pixels, not on the number of changes: lookups are binary searches (`logic/changes.ts`),
+and several changes in one pixel become one block.
+
+### Rows
+
+The rows are a tree of signals, groups, dividers, and packet rows (`logic/rowEntries.ts`),
+which the table and the canvas show as a flat list. All changes go through the
+reducer in `rowList.ts` and the pure functions it calls: `entryTree.ts`,
+`addVars.ts`, `moveEntries.ts`, and `packetRows.ts`. `rowHistory.ts` wraps the reducer
+and decides what is an undo step. Selecting, collapsing, and choosing a packet format
+are none.
+
+`rowList.ts` is longer than the usual 400 lines. It holds one state and its one
+reducer, whose cases only call the modules above and then settle the selection; splitting
+it would spread the rules for the selection over several files.
+
+`logic/nextRun.ts` renumbers the hierarchy of a new run once, so that known modules and
+signals keep their index. Rows, selection, and undo history hold these indices
+and stay valid after a reload.
+
+### Groups and packets
+
+`logic/busPorts.ts` lists the port names of the bus interfaces by channel. A unit
+test compares it with `ipcraft-spec/bus_definitions` and fails for a port without a
+place. `busInterfaces.ts` finds the interfaces of a module, and `groupPlan.ts` plans
+the groups of added signals from them.
+
+For the stream interfaces, the page tells the host which signals they have
+(`logic/streams.ts`). The host finds the packet format, and the worker the accepted beats.
+The page takes the fields out of the beats only for the rows and the time in view.
+
+### Dragging
+
+`hooks/usePointerDrag.ts` is the mechanism for dragging rows and signals: when a press
+becomes a drag, following the pointer, dropping, and cancelling. `hooks/useWaveDrag.ts`
+uses it for the rows and for signals from the panel, with `hooks/useEdgeScroll.ts` for
+scrolling near the edges.
+
+The rows are a tree with rules of their own, for example that packet rows stay below
+their data. So the place where rows land comes from `logic/dropPlace.ts` and
+not from `computeReorderPreview`, which the other editors use for flat lists. The line
+on screen, the drop, and `Alt+Up` and `Alt+Down` all use `dropPlace.ts`.
+
+### Performance check
+
+`npm run perf:system-viewer -- waveform-viewer` runs `scripts/perf/waveform-viewer.spec.ts`. It measures zoom, pan, and cursor drag with signals
+of up to a million changes. It is a developer tool and not part of CI. A design with
+175,000 signals comes from `examples/waveforms/simulate.sh big`.
 
 ## Updates and drafts
 
