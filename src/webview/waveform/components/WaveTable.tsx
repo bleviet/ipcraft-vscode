@@ -1,0 +1,149 @@
+import React, { useLayoutEffect, useSyncExternalStore } from 'react';
+import { useVisibleRows } from '../hooks/useVisibleRows';
+import { collapsedState, entryKey } from '../logic/rowEntries';
+import { HEADER_HEIGHT, ROW_HEIGHT, type RowRange } from '../logic/rowGeometry';
+import type { RowListAction } from '../logic/rowList';
+import { valueAt } from '../logic/rowView';
+import { EMPTY, HIGH_Z, KNOWN, UNKNOWN, type ValueState } from '../logic/valueState';
+import type { WaveRows } from '../logic/waveRows';
+import { activeTime, type WaveView } from '../WaveView';
+import { DividerRow, GroupRow, SourceRow, tableRowId } from './TableRows';
+
+const STATE_NAMES: Record<ValueState, string> = {
+  [KNOWN]: 'known',
+  [HIGH_Z]: 'highZ',
+  [UNKNOWN]: 'unknown',
+  [EMPTY]: 'empty',
+};
+
+interface WaveTableProps {
+  gridRef: React.Ref<HTMLDivElement>;
+  scrollerRef: React.RefObject<HTMLDivElement>;
+  view: WaveView;
+  rows: WaveRows;
+  /** Index of the group or divider whose name is being edited; -1 without one. */
+  renaming: number;
+  nameWidth: number;
+  valueWidth: number;
+  dispatch: (action: RowListAction) => void;
+  /** The rows in view changed. */
+  onView: (range: RowRange) => void;
+  onMenu: (x: number, y: number) => void;
+  onRenameEnd: () => void;
+  onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
+}
+
+/** The name and value columns. The focus of the wave area is here. */
+export function WaveTable({
+  gridRef,
+  scrollerRef,
+  view,
+  rows,
+  renaming,
+  nameWidth,
+  valueWidth,
+  dispatch,
+  onView,
+  onMenu,
+  onRenameEnd,
+  onKeyDown,
+}: WaveTableProps) {
+  const time = activeTime(useSyncExternalStore(view.subscribeCursors, view.getCursors));
+  const { first, end } = useVisibleRows(scrollerRef, ROW_HEIGHT, rows.count);
+  useLayoutEffect(() => onView({ first, end }), [onView, first, end]);
+
+  const shown: number[] = [];
+  for (let index = first; index < Math.min(end, rows.count); index++) {
+    shown.push(index);
+  }
+  const isRendered = (index: number): boolean => shown.includes(index);
+  if (renaming !== -1 && !isRendered(renaming)) {
+    // Scrolling the name out of view must not end its editing.
+    shown.push(renaming);
+  }
+
+  const renderRow = (index: number) => {
+    const { entry, depth, modulePath } = rows.rowAt(index);
+    const key = entryKey(entry);
+    const common = {
+      index,
+      rowKey: key,
+      isSelected: rows.isSelected(index),
+      isActive: index === rows.active,
+      depth,
+      nameWidth,
+      dispatch,
+      onMenu,
+    };
+    if (entry.kind === 'divider') {
+      return (
+        <DividerRow
+          key={key}
+          {...common}
+          name={entry.name}
+          isRenaming={index === renaming}
+          onRenameEnd={onRenameEnd}
+        />
+      );
+    }
+    if (entry.kind === 'group') {
+      return (
+        <GroupRow
+          key={key}
+          {...common}
+          group={entry}
+          isRenaming={index === renaming}
+          onRenameEnd={onRenameEnd}
+        />
+      );
+    }
+    const row = rows.viewOf(entry);
+    const value = valueAt(row, time);
+    return (
+      <SourceRow
+        key={key}
+        {...common}
+        name={row.name}
+        scope={row.scope}
+        title={row.title}
+        error={row.error}
+        isInOwnModule={modulePath === row.scope}
+        isCollapsed={collapsedState(entry)}
+        value={row.note ?? value?.text ?? ''}
+        state={row.note === undefined ? STATE_NAMES[value?.state ?? KNOWN] : 'note'}
+      />
+    );
+  };
+
+  return (
+    <div
+      ref={gridRef}
+      role="treegrid"
+      aria-label="Waves"
+      aria-multiselectable={true}
+      aria-rowcount={rows.count + 1}
+      aria-activedescendant={
+        isRendered(rows.active) ? tableRowId(entryKey(rows.rowAt(rows.active).entry)) : undefined
+      }
+      tabIndex={0}
+      className="wave-table"
+      style={{ width: nameWidth + valueWidth }}
+      onKeyDown={onKeyDown}
+    >
+      <div
+        role="row"
+        aria-rowindex={1}
+        className="wave-table-header"
+        style={{ height: HEADER_HEIGHT }}
+      >
+        <span role="columnheader" className="wave-cell" style={{ width: nameWidth }}>
+          Name
+        </span>
+        <span role="columnheader" className="wave-cell">
+          Value
+        </span>
+      </div>
+      {shown.map(renderRow)}
+    </div>
+  );
+}

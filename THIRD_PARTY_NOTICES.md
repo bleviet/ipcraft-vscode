@@ -843,3 +843,75 @@ PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
 LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+# wellen 0.25.7
+
+- Source: https://github.com/ekiwi/wellen (crate `wellen` 0.25.7,
+  https://crates.io/crates/wellen).
+- Use: reads VCD, GHW and FST files for the waveform viewer. It is compiled into
+  `dist/resources/waveform.wasm` together with IPCraft's own `wasm/waveform` and
+  the crates listed below.
+- License: BSD-3-Clause, reproduced below.
+- wellen is used unmodified.
+
+BSD 3-Clause License
+
+Copyright (c) 2023-2024, The Regents of the University of California
+Copyright (c) 2024-2025, Cornell University
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The other Rust crates compiled into `dist/resources/waveform.wasm`, all from
+https://crates.io and used unmodified. fst-reader is Copyright (c) 2023, The
+Regents of the University of California, under the BSD-3-Clause text above.
+
+| Crate | Version | License |
+|---|---|---|
+| adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
+| crossbeam-deque | 0.8.8 | MIT OR Apache-2.0 |
+| crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 |
+| crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 |
+| either | 1.19.0 | MIT OR Apache-2.0 |
+| equivalent | 1.0.3 | Apache-2.0 OR MIT |
+| fst-reader | 0.17.1 | BSD-3-Clause |
+| hashbrown | 0.17.2 | MIT OR Apache-2.0 |
+| indexmap | 2.15.0 | Apache-2.0 OR MIT |
+| itoa | 1.0.19 | MIT OR Apache-2.0 |
+| leb128 | 0.2.7 | MIT OR Apache-2.0 |
+| lz4_flex | 0.13.2 | MIT |
+| memchr | 2.8.4 | Unlicense OR MIT |
+| memmap2 | 0.9.12 | MIT OR Apache-2.0 |
+| miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
+| num_enum | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 |
+| rayon | 1.12.0 | MIT OR Apache-2.0 |
+| rayon-core | 1.13.0 | MIT OR Apache-2.0 |
+| rustc-hash | 2.1.5 | Apache-2.0 OR MIT |
+| serde_core | 1.0.230 | MIT OR Apache-2.0 |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 |
+| smallvec | 1.16.7 | MIT OR Apache-2.0 |
+| thiserror | 2.0.24 | MIT OR Apache-2.0 |
+| twox-hash | 2.1.5 | MIT |
+| zmij | 1.0.23 | MIT |

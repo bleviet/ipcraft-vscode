@@ -18,6 +18,7 @@ import {
   extensions,
   intKey,
   isRaw,
+  iterFields,
   parseYaml,
   str,
   type Raw,
@@ -34,6 +35,28 @@ const MAP_KEYS = new Set([
   'sources',
 ]);
 const SOURCE_KEYS = new Set(['name', 'format', 'description']);
+
+/** YAML also has `.inf` and `.nan`, which give no value that could be shown. */
+function checkNumbers({ name, extends: bases, beats }: ResolvedFormat, file: string): void {
+  for (const { name: section, signals } of beats) {
+    for (const [signal, fields] of Object.entries(signals)) {
+      for (const field of iterFields(fields)) {
+        for (const key of ['scale', 'offsetValue'] as const) {
+          if (!Number.isFinite(field[key] ?? 0)) {
+            // A base format is checked before, so in a derived one it is a refinement.
+            const place = bases.length > 0 ? 'refine' : `beats.${section}.${signal}`;
+            throw new PacketFormatError(
+              'SCHEMA',
+              `${key} must be a finite number`,
+              file,
+              `packetFormats.${name}.${place}.${field.path}`
+            );
+          }
+        }
+      }
+    }
+  }
+}
 
 /** Loads files into one name space (formats and enums are global across imports) and resolves formats on demand. */
 class Resolver implements FieldContext {
@@ -176,6 +199,7 @@ class Resolver implements FieldContext {
     let out: ResolvedFormat;
     try {
       out = buildFormat(this, key, hit.raw, hit.file);
+      checkNumbers(out, hit.file);
     } finally {
       this.stack.pop();
     }

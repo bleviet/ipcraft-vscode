@@ -3,6 +3,8 @@ demo/**
 examples/**
 .test-fixtures/**
 resources/icon.svg
+resources/waveform.wasm
+wasm/**
 .vscode/**
 .vscode-test/**
 src/**

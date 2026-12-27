@@ -1482,6 +1482,22 @@
         "priority": "option"
       },
       {
+        "viewType": "ipcraft.waveformViewer",
+        "displayName": "IPCraft Waveform Viewer",
+        "selector": [
+          {
+            "filenamePattern": "*.vcd"
+          },
+          {
+            "filenamePattern": "*.ghw"
+          },
+          {
+            "filenamePattern": "*.fst"
+          }
+        ],
+        "priority": "default"
+      },
+      {
         "viewType": "fpgaIpCore.sourcePreview",
         "displayName": "IPCraft Source Preview",
         "selector": [
@@ -1924,6 +1940,7 @@
     "test:realworld:offline": "SKIP_FETCH=1 jest --config config/jest.integration.js --testPathPatterns=realworld",
     "test:all": "npm run test:unit && npm run test:e2e && npm run test:browser",
     "generate-types": "node scripts/generate-types.js",
+    "build:waveform-wasm": "node scripts/build-waveform-wasm.js",
     "generate:font-metrics": "node scripts/generate-font-metrics.js && prettier --write src/shared/render/fontMetrics.generated.ts",
     "test:qsys": "node scripts/validate-examples-qsys.js",
     "prepare": "husky install"

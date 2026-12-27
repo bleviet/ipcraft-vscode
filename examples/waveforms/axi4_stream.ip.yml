@@ -1,0 +1,33 @@
+# Assigns the packet format to the AXI4-Stream interfaces of bus_protocols.vhd.
+vlnv:
+  vendor: ipcraft
+  library: examples
+  name: axi4_stream
+  version: 1.0.0
+apiVersion: '1.3'
+description: Interface of the AXI4-Stream source in bus_protocols.vhd
+
+clocks:
+  - name: aclk
+    logicalName: CLK
+    direction: in
+    frequency: 125MHz
+    associatedReset: aresetn
+
+resets:
+  - name: aresetn
+    logicalName: RESET_N
+    direction: in
+    polarity: activeLow
+    associatedClock: aclk
+
+busInterfaces:
+  - name: axis
+    type: ipcraft:busif:axi_stream:1.0
+    mode: master
+    physicalPrefix: axis_
+    associatedClock: aclk
+    associatedReset: aresetn
+    useOptionalPorts: [TKEEP, TLAST, TID, TDEST, TUSER]
+    portWidthOverrides: { TDATA: 64, TKEEP: 8, TID: 2, TDEST: 2, TUSER: 1 }
+    packetFormatRef: streams.pkt.yml#sample_block

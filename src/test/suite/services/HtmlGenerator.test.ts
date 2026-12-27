@@ -59,6 +59,14 @@ describe('HtmlGenerator', () => {
     expect(generator.generateIpCoreHtml(createWebview())).not.toContain('elk.bundled.js');
   });
 
+  it('generates waveform viewer HTML with the bundle and root node of its page', () => {
+    const html = new HtmlGenerator(createContext()).generateWaveformHtml(createWebview());
+
+    expect(html).toContain('<div id="waveform-root"></div>');
+    expect(html).toContain('wv:/ext/dist/waveform.js');
+    expect(html).toContain('wv:/ext/dist/waveform.css');
+  });
+
   it('generates IP core editor HTML with expected assets and root node', () => {
     const webview = createWebview();
     const generator = new HtmlGenerator(createContext());

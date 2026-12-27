@@ -57,6 +57,16 @@ export class HtmlGenerator {
     });
   }
 
+  generateWaveformHtml(webview: vscode.Webview): string {
+    return this.generateHtmlForEditor(webview, {
+      scriptName: 'waveform.js',
+      styleName: 'waveform.css',
+      rootId: 'waveform-root',
+      title: 'IPCraft Waveform Viewer',
+      logMessage: 'Generating Waveform Viewer HTML',
+    });
+  }
+
   private generateHtmlForEditor(
     webview: vscode.Webview,
     options: {

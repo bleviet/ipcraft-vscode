@@ -5,6 +5,7 @@ packages/ipcraft/dist/
 packages/ipcraft/LICENSE
 packages/ipcraft/THIRD_PARTY_NOTICES.md
 node_modules/
+wasm/**/target
 .vscode-test/
 *.vsix
 artifacts/

@@ -1,0 +1,63 @@
+# What the streams of bus_protocols.vhd carry.
+pktVersion: 1
+enums:
+  block_kind_t: { 0: SAMPLES, 1: CALIBRATION }
+  block_flags_t:
+    flags: true
+    values:
+      0x01: TRIGGERED
+      0x02: CLIPPED
+      0x04: LAST_OF_SERIES
+  event_source_t: { 0: TIMER, 1: LINK, 2: USER }
+  severity_t: { 0: INFO, 1: WARNING, 2: ERROR, 3: FATAL }
+packetFormats:
+  - name: sample_block
+    description: A header beat, then samples, four per beat
+    dataWidth: 64
+    busTypes: [axi_stream]
+    beats:
+      - name: header
+        signals:
+          data:
+            - { name: kind, bits: '[3:0]', enum: block_kind_t }
+            - { name: channel, bits: '[7:4]' }
+            - { name: flags, bits: '[15:8]', enum: block_flags_t }
+            - { name: sequence, bits: '[31:16]', description: Counts the blocks }
+            - { name: samples, bits: '[47:32]', description: Number of samples in the block }
+            - { name: temperature, bits: '[59:48]', type: int, scale: 0.0625, unit: °C }
+            - { name: unused, bits: '[63:60]', type: reserved }
+          TUSER:
+            - { name: first, bits: '[0]', type: bool }
+      - name: body
+        count: { field: samples, perBeat: 4 }
+        signals:
+          data:
+            - {
+                name: sample,
+                bits: '[15:0]',
+                type: int,
+                scale: 0.001,
+                unit: V,
+                array: { count: 4 },
+              }
+
+  - name: event_list
+    description: A header beat, then one event per beat until the end of the packet
+    dataWidth: 32
+    busTypes: [avalon_st]
+    beats:
+      - name: header
+        signals:
+          data:
+            - { name: list_id, bits: '[15:0]' }
+            - { name: source, bits: '[19:16]', enum: event_source_t }
+            - { name: events, bits: '[31:24]', description: Number of events in the list }
+          channel:
+            - { name: route, bits: '[1:0]' }
+      - name: event
+        count: untilLast
+        signals:
+          data:
+            - { name: code, bits: '[7:0]', constraints: { min: 16 } }
+            - { name: severity, bits: '[9:8]', enum: severity_t }
+            - { name: time, bits: '[31:12]', unit: ns }

@@ -1,0 +1,115 @@
+import type { WaveHierarchy, WaveSignalData } from '../../../../shared/messages/waveform';
+import {
+  HEADER_HEIGHT,
+  ROW_HEIGHT,
+  heldScrollTop,
+  isRowInView,
+  rowAt,
+  scrollToRow,
+  visibleRows,
+} from '../../../../webview/waveform/logic/rowGeometry';
+import type { WaveSignal } from '../../../../webview/waveform/logic/rowEntries';
+import {
+  createRowView,
+  createRowViewSource,
+  valueAt,
+} from '../../../../webview/waveform/logic/rowView';
+import { withSignals } from '../../../../webview/waveform/logic/signalPages';
+import { indexStates, KNOWN, UNKNOWN } from '../../../../webview/waveform/logic/valueState';
+
+describe('row geometry', () => {
+  it('gives the visible rows', () => {
+    expect(visibleRows(0, 100, 20, 50)).toEqual({ first: 0, end: 5 });
+    expect(visibleRows(30, 100, 20, 50)).toEqual({ first: 1, end: 7 });
+    expect(visibleRows(30, 100, 20, 4, 2)).toEqual({ first: 0, end: 4 });
+    expect(visibleRows(500, 100, 20, 4)).toEqual({ first: 4, end: 4 });
+  });
+
+  it('finds the row under the pointer', () => {
+    expect(rowAt(HEADER_HEIGHT - 1, 0, 5)).toBeNull();
+    expect(rowAt(HEADER_HEIGHT, 0, 5)).toBe(0);
+    expect(rowAt(HEADER_HEIGHT, 2 * ROW_HEIGHT, 5)).toBe(2);
+    expect(rowAt(HEADER_HEIGHT + 5 * ROW_HEIGHT, 0, 5)).toBeNull();
+  });
+
+  it('counts a row as in view when half of it shows', () => {
+    // Rows 1 to 5 show; half of row 1 and of row 6 would be at the scroll positions 30 and 10.
+    expect(isRowInView(1, 20, 100, 20)).toBe(true);
+    expect(isRowInView(1, 31, 100, 20)).toBe(false);
+    expect(isRowInView(5, 20, 100, 20)).toBe(true);
+    expect(isRowInView(5, 9, 100, 20)).toBe(false);
+  });
+
+  it('keeps the first row in view in its place when others come and go', () => {
+    const before = [1, 2, 3, 4];
+    const top = ROW_HEIGHT + 5;
+    expect(heldScrollTop(top, before, before)).toBe(top);
+    expect(heldScrollTop(top, before, [1, 7, 8, 2, 3])).toBe(3 * ROW_HEIGHT + 5);
+    // The next row takes the place of one that is gone.
+    expect(heldScrollTop(top, before, [1, 3, 4])).toBe(top);
+    expect(heldScrollTop(top, before, [1])).toBe(top);
+  });
+
+  it('scrolls only as far as needed', () => {
+    expect(scrollToRow(3, 40, 100, 20)).toBe(40);
+    expect(scrollToRow(0, 40, 100, 20)).toBe(0);
+    expect(scrollToRow(9, 40, 100, 20)).toBe(100);
+  });
+
+  it('scrolls to a range of rows, the first before the others', () => {
+    expect(scrollToRow(3, 40, 100, 20, 6)).toBe(40);
+    expect(scrollToRow(3, 40, 100, 20, 7)).toBe(60);
+    expect(scrollToRow(3, 40, 100, 20, 50)).toBe(60);
+    expect(scrollToRow(1, 40, 100, 20, 2)).toBe(20);
+  });
+});
+
+describe('row views', () => {
+  const hierarchy: WaveHierarchy = {
+    scopes: [{ name: 'tb', parent: -1 }],
+    vars: [{ name: 'data', scope: 0, signalId: 3, width: 8, range: '[7:0]' }],
+    enums: [],
+  };
+  const data: WaveSignalData = {
+    signalId: 3,
+    kind: 'logic',
+    width: 8,
+    times: Float64Array.from([10, 20]),
+    values: Uint8Array.from('xxxxxxxx00001111', (char) => char.charCodeAt(0)),
+  };
+  const row: WaveSignal = { kind: 'signal', varIndex: 0, radix: 'hex' };
+  const view = (signal?: WaveSignalData, hasProblem = false) =>
+    createRowView(hierarchy, row, signal && indexStates(signal), hasProblem);
+
+  it('gives the value at a time', () => {
+    const loaded = view(data);
+    expect(loaded).toMatchObject({ name: 'data[7:0]', scope: 'tb', isScalar: false });
+    expect(valueAt(loaded, null)).toBeNull();
+    expect(valueAt(loaded, 9)).toBeNull();
+    expect(valueAt(loaded, 10)).toEqual({ text: 'xx', state: UNKNOWN });
+    expect(valueAt(loaded, 25)).toEqual({ text: '0f', state: KNOWN });
+  });
+
+  it('says why there is no wave', () => {
+    expect(view().note).toBe('Loading…');
+    expect(view(undefined, true).note).toBe('Not available');
+    expect(view({ ...data, times: new Float64Array(0), values: new Uint8Array(0) }).note).toBe(
+      'No changes'
+    );
+    expect(view(data).note).toBeUndefined();
+  });
+
+  it('keeps the view of a row until its data, its radix or the problem changes', () => {
+    const viewOf = createRowViewSource(hierarchy);
+    const loading = viewOf(row, [], false);
+    const other = indexStates({ ...data, signalId: 4 });
+    expect(viewOf(row, withSignals([], [other]), false)).toBe(loading);
+    expect(viewOf(row, [], true).note).toBe('Not available');
+
+    const signals = withSignals([], [indexStates(data)]);
+    const loaded = viewOf(row, signals, false);
+    expect(loaded.note).toBeUndefined();
+    expect(viewOf(row, withSignals(signals, [other]), true)).toBe(loaded);
+    expect(valueAt(viewOf({ ...row, radix: 'binary' }, signals, false), 20)?.text).toBe('00001111');
+  });
+});

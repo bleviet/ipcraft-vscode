@@ -17,14 +17,24 @@ it('requires the MIT SPDX declaration and packaged license file', () => {
   assert.throws(() => validateManifest({ license: 'MIT' }, new Set()), /extension\/LICENSE.txt/);
 });
 
-it('excludes the release pipeline from the packaged file set', () => {
+function packagedFiles() {
   const vscePath = path.join(repoRoot, 'node_modules', '@vscode', 'vsce', 'vsce');
-  const packagedFiles = execFileSync(process.execPath, [vscePath, 'ls', '--no-dependencies'], {
+  return execFileSync(process.execPath, [vscePath, 'ls', '--no-dependencies'], {
     cwd: repoRoot,
     encoding: 'utf8',
   })
     .trim()
     .split('\n');
+}
 
-  assert.equal(packagedFiles.includes('azure-pipelines/marketplace-release.yml'), false);
+it('excludes the release pipeline and the waveform reader sources from the packaged file set', () => {
+  const files = packagedFiles();
+
+  assert.equal(files.includes('azure-pipelines/marketplace-release.yml'), false);
+  // dist/resources/waveform.wasm is the shipped copy.
+  assert.equal(files.includes('resources/waveform.wasm'), false);
+  assert.deepEqual(
+    files.filter((file) => file.startsWith('wasm/')),
+    []
+  );
 });

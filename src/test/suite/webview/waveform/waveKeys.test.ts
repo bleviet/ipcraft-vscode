@@ -1,0 +1,157 @@
+import type { WaveEntry } from '../../../../webview/waveform/logic/rowEntries';
+import {
+  isLabelsKey,
+  waveKeyAction,
+  wheelIntent,
+} from '../../../../webview/waveform/logic/waveKeys';
+
+const keyPress = (key: string, modifiers = {}) => ({
+  key,
+  shiftKey: false,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  repeat: false,
+  ...modifiers,
+});
+const press = (key: string, modifiers = {}, activeKind?: WaveEntry['kind']) =>
+  waveKeyAction(keyPress(key, modifiers), activeKind);
+
+describe('waveKeyAction', () => {
+  it('maps the keys of the wave area', () => {
+    expect(press('i')).toEqual({ type: 'zoomIn' });
+    expect(press('c')).toEqual({ type: 'zoomInAtCursor' });
+    expect(press('c', { ctrlKey: true })).toBeNull();
+    expect(press('O')).toEqual({ type: 'zoomOut' });
+    expect(press('Tab')).toEqual({ type: 'jump', direction: 1 });
+    expect(press('Tab', { shiftKey: true })).toEqual({ type: 'jump', direction: -1 });
+    expect(press('2')).toEqual({ type: 'activateCursor', cursor: 1 });
+    expect(press('Backspace')).toEqual({ type: 'remove' });
+    expect(press('Home')).toEqual({ type: 'panToEnd', direction: -1 });
+    expect(press('End')).toEqual({ type: 'panToEnd', direction: 1 });
+    expect(press('q')).toBeNull();
+  });
+
+  it('deletes once while the key is held', () => {
+    expect(press('Delete')).toEqual({ type: 'remove' });
+    expect(press('Delete', { repeat: true })).toBeNull();
+    expect(press('Backspace', { repeat: true })).toBeNull();
+    expect(press('ArrowDown', { repeat: true })).not.toBeNull();
+  });
+
+  it('selects and groups rows', () => {
+    const shiftKey = true;
+    expect(press('ArrowUp')).toEqual({ type: 'move', direction: -1, isExtending: false });
+    expect(press('ArrowDown', { shiftKey })).toEqual({
+      type: 'move',
+      direction: 1,
+      isExtending: true,
+    });
+    expect(press('a', { ctrlKey: true })).toEqual({ type: 'selectAll' });
+    expect(press('a', { metaKey: true })).toEqual({ type: 'selectAll' });
+    expect(press('a')).toEqual({ type: 'fit' });
+    expect(press('g')).toEqual({ type: 'group' });
+    expect(press('G', { shiftKey })).toEqual({ type: 'ungroup' });
+    // Caps Lock.
+    expect(press('G')).toEqual({ type: 'group' });
+    expect(press('g', { ctrlKey: true })).toBeNull();
+  });
+
+  it('navigates with the keys of Vim', () => {
+    expect(press('h')).toEqual({ type: 'jump', direction: -1 });
+    expect(press('l')).toEqual({ type: 'jump', direction: 1 });
+    expect(press('j')).toEqual({ type: 'move', direction: 1, isExtending: false });
+    expect(press('K', { shiftKey: true })).toEqual({
+      type: 'move',
+      direction: -1,
+      isExtending: true,
+    });
+    // A header has no changes to jump to.
+    expect(press('h', {}, 'group')).toEqual({ type: 'collapse', isCollapsed: true });
+    expect(press('l', {}, 'group')).toEqual({ type: 'collapse', isCollapsed: false });
+    expect(press('l', { ctrlKey: true })).toBeNull();
+  });
+
+  it('jumps to rising and falling edges, backward only with Shift', () => {
+    const shiftKey = true;
+    const jump = (edge: string, direction: number) => ({ type: 'jumpToEdge', edge, direction });
+    expect(press('r')).toEqual(jump('rising', 1));
+    expect(press('R', { shiftKey })).toEqual(jump('rising', -1));
+    expect(press('f')).toEqual(jump('falling', 1));
+    expect(press('F', { shiftKey })).toEqual(jump('falling', -1));
+    // Caps Lock, alone and with Shift.
+    expect(press('R')).toEqual(jump('rising', 1));
+    expect(press('f', { shiftKey })).toEqual(jump('falling', -1));
+    expect(press('r', { ctrlKey: true })).toBeNull();
+  });
+
+  it('collapses a signal or a field with Enter, and picks the packet format once', () => {
+    expect(press('Enter')).toEqual({ type: 'collapse' });
+    expect(press('Enter', {}, 'field')).toEqual({ type: 'collapse' });
+    expect(press('Enter', {}, 'packet')).toBeNull();
+    expect(press('l', {}, 'field')).toEqual({ type: 'jump', direction: 1 });
+    expect(press('p')).toEqual({ type: 'pickPacketFormat' });
+    expect(press('p', { repeat: true })).toBeNull();
+  });
+
+  it('has other keys for a group', () => {
+    expect(press('ArrowLeft')).toEqual({ type: 'pan', direction: -1 });
+    expect(press('F2')).toBeNull();
+    expect(press('ArrowLeft', {}, 'group')).toEqual({ type: 'collapse', isCollapsed: true });
+    expect(press('ArrowRight', {}, 'group')).toEqual({ type: 'collapse', isCollapsed: false });
+    expect(press('Enter', {}, 'group')).toEqual({ type: 'collapse' });
+    expect(press('F2', {}, 'group')).toEqual({ type: 'startRename' });
+    expect(press('i', {}, 'group')).toEqual({ type: 'zoomIn' });
+  });
+
+  it('inserts dividers, and renames an active one', () => {
+    expect(press('d')).toEqual({ type: 'insertDivider' });
+    expect(press('d', { ctrlKey: true })).toBeNull();
+    expect(press('F2', {}, 'divider')).toEqual({ type: 'startRename' });
+    expect(press('Enter', {}, 'divider')).toBeNull();
+    expect(press('ArrowLeft', {}, 'divider')).toEqual({ type: 'pan', direction: -1 });
+  });
+
+  it('leaves keys with other modifiers to VS Code', () => {
+    expect(press('i', { ctrlKey: true })).toBeNull();
+    expect(press('Tab', { ctrlKey: true })).toBeNull();
+    expect(press('ArrowLeft', { altKey: true })).toBeNull();
+    expect(press('f', { metaKey: true })).toBeNull();
+  });
+});
+
+describe('isLabelsKey', () => {
+  it('is S, whatever the case, but no chord', () => {
+    expect(isLabelsKey(keyPress('s'))).toBe(true);
+    expect(isLabelsKey(keyPress('S', { shiftKey: true }))).toBe(true);
+    expect(isLabelsKey(keyPress('s', { ctrlKey: true }))).toBe(false);
+    expect(isLabelsKey(keyPress('a'))).toBe(false);
+  });
+});
+
+describe('wheelIntent', () => {
+  const turn = (init: Partial<Parameters<typeof wheelIntent>[0]>, isOverTime = false) =>
+    wheelIntent(
+      { deltaX: 0, deltaY: 0, deltaMode: 0, shiftKey: false, ctrlKey: false, ...init },
+      isOverTime
+    );
+
+  it('scrolls, pans and zooms', () => {
+    expect(turn({ deltaY: 100 })).toEqual({ type: 'scroll', pixels: 100 });
+    expect(turn({ deltaX: 30, deltaY: 4 })).toEqual({ type: 'pan', pixels: 30 });
+    expect(turn({ deltaY: 100, shiftKey: true })).toEqual({ type: 'pan', pixels: 100 });
+    expect(turn({ deltaX: 100, shiftKey: true })).toEqual({ type: 'pan', pixels: 100 });
+    expect(turn({ deltaY: 3, deltaMode: 1 })).toEqual({ type: 'scroll', pixels: 72 });
+  });
+
+  it('pans over the ruler and the slider', () => {
+    expect(turn({ deltaY: 100 }, true)).toEqual({ type: 'pan', pixels: 100 });
+    expect(turn({ deltaY: -120, ctrlKey: true }, true).type).toBe('zoom');
+  });
+
+  it('zooms by one step per notch and gently on a pinch', () => {
+    expect(turn({ deltaY: -120, ctrlKey: true })).toEqual({ type: 'zoom', factor: Math.SQRT2 });
+    const pinch = turn({ deltaY: 2, ctrlKey: true });
+    expect(pinch.type === 'zoom' && pinch.factor).toBeCloseTo(0.973, 3);
+  });
+});

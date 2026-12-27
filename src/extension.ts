@@ -60,6 +60,7 @@ import {
   EDITOR_VIEW_TYPE_IP_CORE,
   EDITOR_VIEW_TYPE_DATA_INSPECTOR,
   EDITOR_VIEW_TYPE_SYSTEM_DIAGRAM,
+  EDITOR_VIEW_TYPE_WAVEFORM,
 } from './utils/editorViewTypes';
 import { ScaffoldPackPanel } from './providers/ScaffoldPackPanel';
 import { registerScaffoldPackCommands } from './commands/ScaffoldPackCommands';
@@ -67,6 +68,7 @@ import { handleErrorWithUserNotification } from './utils/ErrorHandler';
 import { DataInspectorPanel } from './providers/DataInspectorPanel';
 import { DataInspectorRecipeEditorProvider } from './providers/DataInspectorRecipeEditorProvider';
 import { SystemDiagramProvider } from './providers/SystemDiagramProvider';
+import { WaveformViewerProvider } from './providers/WaveformViewerProvider';
 import { RenderAssets } from './services/render/renderResources';
 import { ExportTargets } from './providers/imageExport/ExportTargets';
 import { attachResourceReportCommand } from './commands/attachResourceReport';
@@ -86,7 +88,7 @@ function registerCustomProvider(
   context: vscode.ExtensionContext,
   logger: Logger,
   viewType: string,
-  provider: vscode.CustomTextEditorProvider,
+  provider: vscode.CustomTextEditorProvider | vscode.CustomReadonlyEditorProvider,
   label: string
 ): void {
   try {
@@ -174,6 +176,14 @@ export function activate(context: vscode.ExtensionContext): void {
     'System Diagram'
   );
   registerSystemDesignContextKey(context);
+
+  registerCustomProvider(
+    context,
+    logger,
+    EDITOR_VIEW_TYPE_WAVEFORM,
+    new WaveformViewerProvider(context),
+    'Waveform Viewer'
+  );
 
   // Register File Creation Commands
   safeRegisterCommand(context, 'fpga-ip-core.createIpCore', createIpCoreCommand);

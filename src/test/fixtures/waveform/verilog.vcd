@@ -1,0 +1,82 @@
+$date
+	Sun Dec 27 11:04:21 2026
+$end
+$version
+	Icarus Verilog
+$end
+$timescale
+	100ps
+$end
+$scope module tb $end
+$var event 1 ! strobe $end
+$var wire 8 " count [7:0] $end
+$var wire 4 # bus [3:0] $end
+$var reg 1 $ clk $end
+$var reg 1 % enable $end
+$var reg 70 & wide [69:0] $end
+$var real 1 ' level $end
+$scope module dut $end
+$var wire 1 $ clk $end
+$var wire 1 % enable $end
+$var reg 8 ( count [7:0] $end
+$upscope $end
+$upscope $end
+$enddefinitions $end
+$comment Show the parameter values. $end
+$dumpall
+$end
+#0
+$dumpvars
+b0 (
+r0.5 '
+b0 &
+x%
+0$
+b101 #
+b0 "
+1!
+$end
+#50
+b1 &
+1$
+#100
+0$
+#120
+1%
+#150
+b1zx0 #
+b11 &
+b1 "
+b1 (
+1$
+#200
+0$
+#220
+1!
+r-1.25 '
+#250
+b101 #
+b10 "
+b10 (
+b111 &
+1$
+#300
+0$
+#350
+b1zx0 #
+b1111 &
+b11 "
+b11 (
+1$
+#400
+0$
+#420
+1!
+#450
+b101 #
+b100 "
+b100 (
+b11111 &
+1$
+#500
+0$

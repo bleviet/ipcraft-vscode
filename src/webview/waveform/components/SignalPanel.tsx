@@ -1,0 +1,232 @@
+import React, { useCallback, useMemo, useState } from 'react';
+import type { MenuPosition } from '../../shared/hooks/useClampedMenuPosition';
+import {
+  activateKey,
+  clickKey,
+  EMPTY_SELECTION,
+  hideKeys,
+  moveActive,
+  selectAll,
+  selectOnly,
+  type Selection,
+} from '../logic/selection';
+import { createSignalSearch } from '../logic/signalSearch';
+import {
+  allVars,
+  flattenTree,
+  inTreeOrder,
+  nodeKey,
+  rootScopes,
+  varsBelow,
+  varsOfSelection,
+  type SignalTree as SignalTreeModel,
+  type TreeNode,
+} from '../logic/signalTree';
+import { treeKeyResult } from '../logic/treeKeys';
+import { isMenuKey, isSelectAll } from '../logic/waveKeys';
+import { ContextMenu, menuPositionOf, type ContextMenuItem } from './ContextMenu';
+import { SignalTree, TREE_ID, treeRowId } from './SignalTree';
+
+interface SignalPanelProps {
+  tree: SignalTreeModel;
+  searchRef: React.Ref<HTMLInputElement>;
+  width: number;
+  onAdd: (varIndices: number[]) => void;
+  /** Escape in the empty search box. */
+  onLeave: () => void;
+}
+
+interface NodeMenu {
+  node: TreeNode;
+  position: MenuPosition;
+}
+
+/** The search box and the signal tree, which turns into a flat list of matches while searching. */
+export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPanelProps) {
+  const { hierarchy } = tree;
+  const [query, setQuery] = useState('');
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set(rootScopes(tree)));
+  /** Null until the user selects something in the current list. */
+  const [ownSelection, setSelection] = useState<Selection | null>(null);
+  const [menu, setMenu] = useState<NodeMenu | null>(null);
+  const isSearching = query.trim() !== '';
+
+  const findSignals = useMemo(() => createSignalSearch(hierarchy), [hierarchy]);
+  const { nodes, isFuzzy } = useMemo(
+    () =>
+      isSearching ? findSignals(query) : { nodes: flattenTree(tree, expanded), isFuzzy: false },
+    [isSearching, findSignals, query, tree, expanded]
+  );
+  const keys = useMemo(() => nodes.map(nodeKey), [nodes]);
+  const selection = useMemo(() => {
+    // The best match is selected at once, so typing and Enter add a signal.
+    const best = isSearching && keys.length > 0 ? selectOnly(keys[0]) : EMPTY_SELECTION;
+    return ownSelection ?? best;
+  }, [ownSelection, isSearching, keys]);
+  const active = selection.active === null ? -1 : keys.indexOf(selection.active);
+
+  const toggle = (scope: number): void => {
+    const next = new Set(expanded);
+    if (next.delete(scope)) {
+      const shown = new Set(flattenTree(tree, next).map(nodeKey));
+      const header = nodeKey({ kind: 'scope', index: scope });
+      setSelection((previous) => previous && hideKeys(previous, (key) => !shown.has(key), header));
+    } else {
+      next.add(scope);
+    }
+    setExpanded(next);
+  };
+
+  const search = (next: string): void => {
+    setQuery(next);
+    setSelection(null);
+  };
+
+  const addSelection = (): void => onAdd(varsOfSelection(tree, selection.keys));
+  const addAll = (): void => onAdd(isSearching ? inTreeOrder(tree, new Set(keys)) : allVars(tree));
+
+  const onListKey = (event: React.KeyboardEvent): void => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) {
+      return;
+    }
+    const result = treeKeyResult(event.key, nodes, active, expanded);
+    if (!result) {
+      return;
+    }
+    event.preventDefault();
+    if (result.type === 'move') {
+      setSelection(moveActive(selection, keys, result.direction, event.shiftKey));
+    } else if (result.type === 'activate') {
+      setSelection(selectOnly(keys[result.index]));
+    } else if (result.type === 'toggle') {
+      toggle(result.scope);
+    } else {
+      addSelection();
+    }
+  };
+
+  const onTreeKey = (event: React.KeyboardEvent<HTMLElement>): void => {
+    if (isSelectAll(event)) {
+      event.preventDefault();
+      setSelection(selectAll(selection, keys));
+    } else if (isMenuKey(event)) {
+      event.preventDefault();
+      if (active !== -1) {
+        setMenu({ node: nodes[active], position: menuPositionOf(event.currentTarget) });
+      }
+    } else {
+      onListKey(event);
+    }
+  };
+
+  const onSearchKey = (event: React.KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (query === '') {
+        onLeave();
+      } else {
+        search('');
+      }
+    } else if (['ArrowUp', 'ArrowDown', 'Enter'].includes(event.key)) {
+      // The caret keeps left and right; these keys act on the list without leaving the box.
+      onListKey(event);
+    }
+  };
+
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  const menuItems = ({ kind, index }: TreeNode): ContextMenuItem[] =>
+    kind === 'var'
+      ? [{ label: 'Add selected signals', shortcut: 'Enter', onSelect: addSelection }]
+      : [
+          {
+            label: 'Add signals in this scope',
+            disabled: tree.vars[index].length === 0,
+            onSelect: () => onAdd(tree.vars[index]),
+          },
+          {
+            label: 'Add signals in this scope and below',
+            onSelect: () => onAdd(varsBelow(tree, index)),
+          },
+        ];
+
+  return (
+    <div className="wave-side" style={{ width }}>
+      <div className="wave-search">
+        <input
+          ref={searchRef}
+          type="text"
+          role="combobox"
+          aria-label="Search signals"
+          aria-haspopup="tree"
+          aria-expanded={true}
+          aria-controls={TREE_ID}
+          aria-activedescendant={active === -1 ? undefined : treeRowId(nodes[active])}
+          className="wave-input"
+          placeholder="Search signals (Ctrl+F)"
+          title="Terms separated by spaces match the full path in order"
+          spellCheck={false}
+          value={query}
+          onChange={(event) => search(event.target.value)}
+          onKeyDown={onSearchKey}
+        />
+      </div>
+      <div className="wave-side-actions">
+        <button
+          type="button"
+          className="wave-button"
+          title="Add the selected signals (Enter)"
+          disabled={selection.keys.size === 0}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={addSelection}
+        >
+          Add selected
+        </button>
+        <button
+          type="button"
+          className="wave-button"
+          disabled={nodes.length === 0}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={addAll}
+        >
+          {isSearching ? 'Add all results' : 'Add all signals'}
+        </button>
+      </div>
+      {/* Always there: assistive technology reads what changes in it. */}
+      <p role="status" className="wave-fuzzy-note wave-muted">
+        {isFuzzy && 'No exact match. These are similar:'}
+      </p>
+      <SignalTree
+        hierarchy={hierarchy}
+        nodes={nodes}
+        active={active}
+        isSelected={(node) => selection.keys.has(nodeKey(node))}
+        expanded={expanded}
+        showPaths={isSearching}
+        onSelect={(node, modifiers) =>
+          setSelection(clickKey(selection, keys, nodeKey(node), modifiers))
+        }
+        onToggle={toggle}
+        onAdd={addSelection}
+        onMenu={(node, position) => {
+          setSelection(activateKey(selection, nodeKey(node)));
+          setMenu({ node, position });
+        }}
+        onKeyDown={onTreeKey}
+      />
+      {nodes.length === 0 && (
+        <p className="wave-side-note wave-muted">
+          {isSearching ? 'No signals match.' : 'This file has no signals.'}
+        </p>
+      )}
+      {menu && (
+        <ContextMenu
+          label={menu.node.kind === 'var' ? 'Signal actions' : 'Scope actions'}
+          position={menu.position}
+          items={menuItems(menu.node)}
+          onClose={closeMenu}
+        />
+      )}
+    </div>
+  );
+}

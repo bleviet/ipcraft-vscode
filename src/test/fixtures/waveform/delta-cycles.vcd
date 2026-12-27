@@ -1,0 +1,50 @@
+$version Written by hand: several changes at one time, and repeated values $end
+$timescale 1 ns $end
+$scope module top $end
+$var wire 1 ! glitch $end
+$var wire 4 " bus [3:0] $end
+$var wire 4 # settles [3:0] $end
+$var wire 1 $ multi $end
+$var real 64 % level $end
+$var string 1 & message $end
+$var event 1 ' strobe $end
+$upscope $end
+$enddefinitions $end
+#0
+0!
+b0 "
+bx #
+b0 #
+0$
+r1 %
+sidle &
+#5
+1!
+0!
+b1 "
+b10 "
+b11 "
+bz #
+b101 #
+1$
+x$
+r2 %
+r1 %
+srun &
+sidle &
+1'
+1'
+#7
+1!
+b11 "
+b11 "
+b101 #
+r3 %
+sbusy &
+sdone &
+1'
+#9
+0!
+1!
+b1 "
+x$

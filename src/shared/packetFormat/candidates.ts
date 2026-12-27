@@ -22,10 +22,10 @@ export interface CandidateFilter {
   busTypeNames?: readonly string[];
 }
 
-export function filterCandidates(
-  candidates: readonly PacketFormatCandidate[],
+export function filterCandidates<T extends Pick<PacketFormatCandidate, 'dataWidth' | 'busTypes'>>(
+  candidates: readonly T[],
   filter: CandidateFilter
-): PacketFormatCandidate[] {
+): T[] {
   const names = (filter.busTypeNames ?? []).map((n) => n.toLowerCase());
   return candidates.filter(
     (c) =>

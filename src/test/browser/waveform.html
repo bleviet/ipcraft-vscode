@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Waveform Viewer Browser Harness</title>
+    <link rel="stylesheet" href="../../../dist/waveform.css" />
+    <style>
+      :root {
+        --vscode-editor-background: #1e1e1e;
+        --vscode-editor-foreground: #d4d4d4;
+        --vscode-foreground: #d4d4d4;
+        --vscode-font-family: system-ui, sans-serif;
+        --vscode-font-size: 13px;
+        --vscode-editor-font-family: ui-monospace, monospace;
+        --vscode-focusBorder: #007fd4;
+        --vscode-list-inactiveSelectionBackground: #37373d;
+      }
+    </style>
+  </head>
+  <!-- The classes the host page (HtmlGenerator) puts on the body. -->
+  <body class="bg-gray-50 text-gray-900 font-sans h-screen flex flex-col overflow-hidden">
+    <div id="waveform-root"></div>
+    <script>
+      window.__vscodeMessages = [];
+      window.acquireVsCodeApi = function () {
+        return {
+          postMessage(message) {
+            window.__vscodeMessages.push(message);
+            window.dispatchEvent(new CustomEvent('vscode-post-message', { detail: message }));
+          },
+          setState() {},
+          getState() {
+            return undefined;
+          },
+        };
+      };
+    </script>
+    <script src="../../../dist/waveform.js"></script>
+  </body>
+</html>
