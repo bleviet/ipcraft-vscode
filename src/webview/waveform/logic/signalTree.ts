@@ -115,35 +115,45 @@ export function nodeKey({ kind, index }: Pick<TreeNode, 'kind' | 'index'>): numb
   return kind === 'var' ? index : -1 - index;
 }
 
-/** The variables of a scope and of all scopes below it, in the order of the expanded tree. */
-export function varsBelow(tree: SignalTree, scope: number): number[] {
-  const below: number[] = [];
-  const collect = (from: number): void => {
-    tree.scopes[from].forEach(collect);
-    tree.vars[from].forEach((index) => below.push(index));
-  };
-  collect(scope);
-  return below;
+export function isScopeKey(key: number): boolean {
+  return key < 0;
 }
 
 /** Every variable of the file, in the order of the expanded tree. */
 export function allVars(tree: SignalTree): number[] {
-  return varsBelow(tree, tree.hierarchy.scopes.length);
+  const all: number[] = [];
+  const collect = (scope: number): void => {
+    tree.scopes[scope].forEach(collect);
+    tree.vars[scope].forEach((index) => all.push(index));
+  };
+  collect(tree.hierarchy.scopes.length);
+  return all;
 }
 
-/** The variables that adding a selection adds, in tree order: a scope adds its direct ones. */
-export function varsOfSelection(tree: SignalTree, keys: ReadonlySet<number>): number[] {
-  const selected = new Set<number>();
-  keys.forEach((key) => {
-    if (key >= 0) {
-      selected.add(key);
-    } else {
-      tree.vars[-1 - key].forEach((index) => selected.add(index));
+/**
+ * The variables that adding a selection adds, in tree order. A scope adds its direct ones; without
+ * any, such as a generate block, it passes the request on to the scopes inside it. With
+ * `withBelow` every scope passes it on.
+ */
+export function varsOfSelection(
+  tree: SignalTree,
+  keys: ReadonlySet<number>,
+  withBelow = false
+): number[] {
+  const added: number[] = [];
+  // One pass over the file, so that nested selected scopes cost no more than one.
+  const collect = (scope: number, isAdded: boolean): void => {
+    const vars = tree.vars[scope];
+    const passesOn = isAdded && (withBelow || vars.length === 0);
+    for (const child of tree.scopes[scope]) {
+      collect(child, passesOn || keys.has(nodeKey({ kind: 'scope', index: child })));
     }
-  });
-  return inTreeOrder(tree, selected);
-}
-
-export function inTreeOrder(tree: SignalTree, vars: ReadonlySet<number>): number[] {
-  return allVars(tree).filter((index) => vars.has(index));
+    for (const index of vars) {
+      if (isAdded || keys.has(index)) {
+        added.push(index);
+      }
+    }
+  };
+  collect(tree.hierarchy.scopes.length, false);
+  return added;
 }

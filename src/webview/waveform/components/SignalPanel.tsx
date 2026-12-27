@@ -14,13 +14,11 @@ import { createSignalSearch } from '../logic/signalSearch';
 import {
   allVars,
   flattenTree,
-  inTreeOrder,
+  isScopeKey,
   nodeKey,
   rootScopes,
-  varsBelow,
   varsOfSelection,
   type SignalTree as SignalTreeModel,
-  type TreeNode,
 } from '../logic/signalTree';
 import { treeKeyResult } from '../logic/treeKeys';
 import { isMenuKey, isSelectAll } from '../logic/waveKeys';
@@ -36,11 +34,6 @@ interface SignalPanelProps {
   onLeave: () => void;
 }
 
-interface NodeMenu {
-  node: TreeNode;
-  position: MenuPosition;
-}
-
 /** The search box and the signal tree, which turns into a flat list of matches while searching. */
 export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPanelProps) {
   const { hierarchy } = tree;
@@ -48,7 +41,7 @@ export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPa
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set(rootScopes(tree)));
   /** Null until the user selects something in the current list. */
   const [ownSelection, setSelection] = useState<Selection | null>(null);
-  const [menu, setMenu] = useState<NodeMenu | null>(null);
+  const [menu, setMenu] = useState<MenuPosition | null>(null);
   const isSearching = query.trim() !== '';
 
   const findSignals = useMemo(() => createSignalSearch(hierarchy), [hierarchy]);
@@ -82,8 +75,10 @@ export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPa
     setSelection(null);
   };
 
-  const addSelection = (): void => onAdd(varsOfSelection(tree, selection.keys));
-  const addAll = (): void => onAdd(isSearching ? inTreeOrder(tree, new Set(keys)) : allVars(tree));
+  const addSelection = (withBelow = false): void =>
+    onAdd(varsOfSelection(tree, selection.keys, withBelow));
+  const addAll = (): void =>
+    onAdd(isSearching ? varsOfSelection(tree, new Set(keys)) : allVars(tree));
 
   const onListKey = (event: React.KeyboardEvent): void => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) {
@@ -101,7 +96,7 @@ export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPa
     } else if (result.type === 'toggle') {
       toggle(result.scope);
     } else {
-      addSelection();
+      addSelection(event.shiftKey);
     }
   };
 
@@ -112,7 +107,7 @@ export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPa
     } else if (isMenuKey(event)) {
       event.preventDefault();
       if (active !== -1) {
-        setMenu({ node: nodes[active], position: menuPositionOf(event.currentTarget) });
+        setMenu(menuPositionOf(event.currentTarget));
       }
     } else {
       onListKey(event);
@@ -135,20 +130,17 @@ export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPa
 
   const closeMenu = useCallback(() => setMenu(null), []);
 
-  const menuItems = ({ kind, index }: TreeNode): ContextMenuItem[] =>
-    kind === 'var'
-      ? [{ label: 'Add selected signals', shortcut: 'Enter', onSelect: addSelection }]
-      : [
-          {
-            label: 'Add signals in this scope',
-            disabled: tree.vars[index].length === 0,
-            onSelect: () => onAdd(tree.vars[index]),
-          },
-          {
-            label: 'Add signals in this scope and below',
-            onSelect: () => onAdd(varsBelow(tree, index)),
-          },
-        ];
+  const menuItems = (): ContextMenuItem[] => {
+    const items = [{ label: 'Add selected', shortcut: 'Enter', onSelect: () => addSelection() }];
+    if ([...selection.keys].some(isScopeKey)) {
+      items.push({
+        label: 'Add selected and everything below',
+        shortcut: 'Shift+Enter',
+        onSelect: () => addSelection(true),
+      });
+    }
+    return items;
+  };
 
   return (
     <div className="wave-side" style={{ width }}>
@@ -178,7 +170,7 @@ export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPa
           title="Add the selected signals (Enter)"
           disabled={selection.keys.size === 0}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={addSelection}
+          onClick={() => addSelection()}
         >
           Add selected
         </button>
@@ -207,10 +199,15 @@ export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPa
           setSelection(clickKey(selection, keys, nodeKey(node), modifiers))
         }
         onToggle={toggle}
-        onAdd={addSelection}
+        onAdd={(node) => {
+          // The clicks of a double-click with Ctrl select the entry and deselect it again.
+          const withNode = new Set(selection.keys).add(nodeKey(node));
+          setSelection({ ...selection, keys: withNode });
+          onAdd(varsOfSelection(tree, withNode));
+        }}
         onMenu={(node, position) => {
           setSelection(activateKey(selection, nodeKey(node)));
-          setMenu({ node, position });
+          setMenu(position);
         }}
         onKeyDown={onTreeKey}
       />
@@ -221,9 +218,9 @@ export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPa
       )}
       {menu && (
         <ContextMenu
-          label={menu.node.kind === 'var' ? 'Signal actions' : 'Scope actions'}
-          position={menu.position}
-          items={menuItems(menu.node)}
+          label="Actions for the selected entries"
+          position={menu}
+          items={menuItems()}
           onClose={closeMenu}
         />
       )}

@@ -62,21 +62,28 @@ function TreeRow({
       onClick={(event) => {
         const { shiftKey, ctrlKey, metaKey } = event;
         onSelect({ shiftKey, ctrlKey, metaKey });
-        if (isScope && !shiftKey && !ctrlKey && !metaKey) {
-          onToggle();
-        }
       }}
       onDoubleClick={onAdd}
       onContextMenu={(event) => {
         onMenu({ x: event.clientX, y: event.clientY });
       }}
     >
-      <span
-        aria-hidden="true"
-        className={`codicon wave-tree-twistie ${
-          isScope ? `codicon-chevron-${isExpanded ? 'down' : 'right'}` : ''
-        }`}
-      />
+      {isScope ? (
+        <span
+          aria-hidden="true"
+          className="wave-tree-twistie"
+          onClick={(event) => {
+            // The row selects and adds.
+            event.stopPropagation();
+            onToggle();
+          }}
+          onDoubleClick={(event) => event.stopPropagation()}
+        >
+          <span className={`codicon codicon-chevron-${isExpanded ? 'down' : 'right'}`} />
+        </span>
+      ) : (
+        <span className="wave-tree-twistie" />
+      )}
       <span className="wave-tree-name">
         {name}
         {variable?.range && <span className="wave-muted">{variable.range}</span>}
@@ -96,8 +103,8 @@ interface SignalTreeProps {
   showPaths: boolean;
   onSelect: (node: TreeNode, modifiers: SelectModifiers) => void;
   onToggle: (scope: number) => void;
-  /** Adds the selection. */
-  onAdd: () => void;
+  /** Adds the selection and the node. */
+  onAdd: (node: TreeNode) => void;
   onMenu: (node: TreeNode, position: MenuPosition) => void;
   onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
 }
@@ -118,10 +125,14 @@ export function SignalTree({
 }: SignalTreeProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const { first, end } = useVisibleRows(scrollerRef, TREE_ROW_HEIGHT, nodes.length);
+  /** Set by a click on an arrow, which can move the active row: the tree stays at the pointer. */
+  const keepsPlaceRef = useRef(false);
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
-    if (scroller && active !== -1) {
+    const keepsPlace = keepsPlaceRef.current;
+    keepsPlaceRef.current = false;
+    if (scroller && active !== -1 && !keepsPlace) {
       scroller.scrollTop = scrollToRow(
         active,
         scroller.scrollTop,
@@ -156,8 +167,11 @@ export function SignalTree({
             isExpanded={node.kind === 'scope' && expanded.has(node.index)}
             showPath={showPaths}
             onSelect={(modifiers) => onSelect(node, modifiers)}
-            onToggle={() => onToggle(node.index)}
-            onAdd={onAdd}
+            onToggle={() => {
+              keepsPlaceRef.current = true;
+              onToggle(node.index);
+            }}
+            onAdd={() => onAdd(node)}
             onMenu={(position) => onMenu(node, position)}
           />
         ))}

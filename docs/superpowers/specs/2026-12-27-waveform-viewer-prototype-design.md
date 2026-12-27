@@ -169,14 +169,18 @@ the number of rows. A row removed before its data arrives does not break.
 
 | Input | Action |
 |---|---|
-| Click | Select one entry; on a scope it also expands or collapses, as before |
+| Click | Select one entry, also a scope without expanding it |
+| Click on the arrow of a scope | Expand or collapse it; the selection stays, except for rows that get hidden |
 | `Shift` + click, `Shift` + `ArrowUp` / `ArrowDown` | Select the range from the anchor in the visible list |
 | `Ctrl`/`Cmd` + click | Add or remove one entry |
 | `Ctrl`/`Cmd` + `A` | Select every entry of the visible list (outside the search box) |
-| `Enter`, double-click, "Add selected" button | Add the selection in tree order |
+| `Enter`, double-click, "Add selected" button | Add the selection in tree order; a double-click does not expand or collapse |
+| `Shift` + `Enter` | Add the selection and everything below the selected scopes |
 
 A selected scope adds its direct variables, without repeating variables that are
-selected themselves. In search results only variables can be selected. The
+selected themselves. A scope without any, such as a generate block, adds those of
+the scopes inside it, down each branch to the first scope that has variables. So
+`g_channel(1)` adds the signals of its entity, but not of the modules in there. In search results only variables can be selected. The
 selection survives scrolling and is cleared when the search text changes.
 Variables that already have a row are skipped; if all have one, the first is
 selected in the wave window.
@@ -185,8 +189,9 @@ selected in the wave window.
 
 - "Add all signals" button above the tree: every variable of the file in tree
   order; while a search is active it is "Add all results" and adds the matches.
-- Context menu of a scope: "Add signals in this scope", "Add signals in this
-  scope and below". Context menu of a variable: "Add selected signals". The menu
+- Context menu of any entry, for the whole selection: "Add selected" (`Enter`),
+  and with a scope in the selection "Add selected and everything below"
+  (`Shift+Enter`). A right click outside the selection selects that entry. The menu
   opens with a right click, `Shift+F10` and the menu key, and works by keyboard.
 - The first added row becomes active and scrolls into view.
 

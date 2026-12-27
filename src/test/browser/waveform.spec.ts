@@ -674,6 +674,9 @@ test('renders only the visible part of a large tree', async ({ page }) => {
 
 const treeItem = (page: Page, name: string): Locator =>
   page.getByRole('treeitem', { name }).first();
+/** The arrow that expands and collapses a scope. */
+const treeArrow = (page: Page, name: string): Locator =>
+  treeItem(page, name).locator('.wave-tree-twistie');
 const selectedItems = (page: Page): Locator => page.getByRole('treeitem', { selected: true });
 /** The names of the rows on screen, a group with its number of signals. */
 const rowTexts = (page: Page): Promise<string[]> =>
@@ -706,7 +709,7 @@ const [CLK, STATE, HIGH, DATA_0, DATA_1] = FIVE;
 
 test('selects a range in the tree with Shift and adds it', async ({ page }) => {
   await openFile(page);
-  await treeItem(page, 'u_dut').click();
+  await treeArrow(page, 'u_dut').click();
   await treeItem(page, 'high').click();
   await treeItem(page, 'data_1').click(CLICK_SHIFT);
   await expect(selectedItems(page)).toHaveCount(3);
@@ -856,17 +859,154 @@ test('adds all results of a search', async ({ page }) => {
   await expect(row(page, 'data_5')).toHaveAttribute('aria-selected', 'true');
 });
 
+/** 64 instances alike from a generate loop, each with a module inside, and a scope beside them. */
+async function openInstances(page: Page): Promise<void> {
+  await openFile(page);
+  const scopes = [{ name: 'tb', parent: -1 }];
+  const vars = [{ name: 'clk', scope: 0, signalId: 0, width: 1 }];
+  const add = (name: string, parent: number, signals: string[]): number => {
+    const scope = scopes.push({ name, parent }) - 1;
+    vars.push(...signals.map((signal) => ({ name: signal, scope, signalId: 0, width: 1 })));
+    return scope;
+  };
+  for (let i = 0; i < 64; i++) {
+    const channel = add('u_channel', add(`g_channel(${i})`, 0, []), ['busy', 'level']);
+    add('u_fifo', channel, ['full', 'empty']);
+  }
+  add('u_regs', 0, ['enable', 'mode']);
+  await post(page, {
+    ...{ type: 'opened', fileName: 'instances.ghw', endTime: END_TIME },
+    timescale: { factor: 1, exponent: -9 },
+    hierarchy: { scopes, vars, enums: [] },
+  });
+  await expect(treeItem(page, 'g_channel(0)')).toBeVisible();
+}
+const channelRows = (index: number): string[] => [
+  `g_channel(${index}).u_channel: 2 signals`,
+  'busy',
+  'level',
+];
+const fifoRows = (index: number): string[] => [
+  `g_channel(${index}).u_channel.u_fifo: 2 signals`,
+  'full',
+  'empty',
+];
+
+test('adds several instances of a generate loop without expanding them', async ({ page }) => {
+  await openInstances(page);
+  const items = page.getByRole('treeitem');
+  const shown = await items.allTextContents();
+  await treeItem(page, 'g_channel(1)').click();
+  await expect(selectedItems(page)).toHaveText(['g_channel(1)']);
+  await treeItem(page, 'g_channel(3)').click(CLICK_SHIFT);
+  await expect(selectedItems(page)).toHaveCount(3);
+  expect(await items.allTextContents()).toEqual(shown);
+  await page.keyboard.press('Enter');
+  await expectRows(page, [1, 2, 3].flatMap(channelRows));
+});
+
+test('adds an instance with a double-click, which does not expand it', async ({ page }) => {
+  await openInstances(page);
+  const item = treeItem(page, 'g_channel(2)');
+  await item.dblclick();
+  await expectRows(page, channelRows(2));
+  await expect(item).toHaveAttribute('aria-expanded', 'false');
+  await treeArrow(page, 'g_channel(2)').click();
+  await item.dblclick();
+  await expect(item).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('adds the instance of a double-click with Ctrl too', async ({ page }) => {
+  await openInstances(page);
+  await treeItem(page, 'g_channel(1)').click();
+  await treeItem(page, 'g_channel(3)').dblclick({ modifiers: ['Control'] });
+  await expect(selectedItems(page)).toHaveText(['g_channel(1)', 'g_channel(3)']);
+  await expectRows(page, [1, 3].flatMap(channelRows));
+});
+
+test('expands a scope with its arrow, which selects and adds nothing', async ({ page }) => {
+  await openInstances(page);
+  const item = treeItem(page, 'g_channel(0)');
+  const arrow = treeArrow(page, 'g_channel(0)');
+  const { width, height } = (await arrow.boundingBox())!;
+  expect(width).toBeGreaterThanOrEqual(20);
+  expect(height).toBe((await item.boundingBox())!.height);
+
+  await treeItem(page, 'g_channel(5)').click();
+  await arrow.click();
+  await expect(item).toHaveAttribute('aria-expanded', 'true');
+  await expect(selectedItems(page)).toHaveText(['g_channel(5)']);
+  // The corner of the target.
+  await arrow.click({ position: { x: width - 1, y: height - 1 } });
+  await expect(item).toHaveAttribute('aria-expanded', 'false');
+  await arrow.dblclick();
+  await expect(item).toHaveAttribute('aria-expanded', 'false');
+  await expect(selectedItems(page)).toHaveText(['g_channel(5)']);
+  await expect(page.getByText('No signals shown')).toBeVisible();
+
+  // Collapsing around the selection leaves the scope selected.
+  await arrow.click();
+  await treeItem(page, 'u_channel').click();
+  await arrow.click();
+  await expect(selectedItems(page)).toHaveText(['g_channel(0)']);
+});
+
+test('does not scroll to the active entry when an arrow is clicked', async ({ page }) => {
+  await openInstances(page);
+  await treeItem(page, 'g_channel(0)').click();
+  const tree = page.getByRole('tree');
+  await tree.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await expect(treeItem(page, 'g_channel(0)')).toHaveCount(0);
+  const top = await tree.evaluate((element) => element.scrollTop);
+  await treeArrow(page, 'g_channel(60)').click();
+  await expect(treeItem(page, 'g_channel(60)')).toHaveAttribute('aria-expanded', 'true');
+  expect(await tree.evaluate((element) => element.scrollTop)).toBe(top);
+
+  // A key acts on the active entry, so that comes into view.
+  await tree.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(treeItem(page, 'g_channel(0)')).toBeInViewport();
+});
+
+test('adds everything below the selected scopes with Shift+Enter', async ({ page }) => {
+  await openInstances(page);
+  await treeItem(page, 'g_channel(1)').click();
+  await treeItem(page, 'g_channel(2)').click(CLICK_SHIFT);
+  await page.keyboard.press('Shift+Enter');
+  await expectRows(
+    page,
+    [1, 2].flatMap((index) => [...fifoRows(index), ...channelRows(index)])
+  );
+});
+
+test('acts on the whole selection from the context menu', async ({ page }) => {
+  await openInstances(page);
+  await treeItem(page, 'g_channel(1)').click();
+  await treeItem(page, 'g_channel(3)').click(CLICK_CTRL);
+  await treeItem(page, 'g_channel(1)').click({ button: 'right' });
+  await expect(selectedItems(page)).toHaveText(['g_channel(1)', 'g_channel(3)']);
+  const items = page.getByRole('menu').getByRole('menuitem');
+  await expect(items).toHaveText([
+    /^Add selectedEnter$/,
+    /^Add selected and everything belowShift\+Enter$/,
+  ]);
+  await items.nth(0).click();
+  await expectRows(page, [1, 3].flatMap(channelRows));
+
+  // A right click outside the selection selects that entry alone.
+  await treeItem(page, 'g_channel(2)').click({ button: 'right' });
+  await expect(selectedItems(page)).toHaveText(['g_channel(2)']);
+  await items.nth(1).click();
+  await expectRows(page, [...[1, 3].flatMap(channelRows), ...fifoRows(2), ...channelRows(2)]);
+});
+
 test('adds a scope alone or with those below from its context menu', async ({ page }) => {
   await openFile(page);
   await treeItem(page, 'tb').click({ button: 'right' });
   const menu = page.getByRole('menu');
-  await expect(menu.getByRole('menuitem')).toHaveText([
-    'Add signals in this scope',
-    'Add signals in this scope and below',
-  ]);
   // The right click selects the scope without collapsing it.
   await expect(treeItem(page, 'tb')).toHaveAttribute('aria-expanded', 'true');
-  await menu.getByText('Add signals in this scope', { exact: true }).click();
+  await menu.getByRole('menuitem').first().click();
   await expect(menu).toHaveCount(0);
   await expectRows(page, [CLK]);
 
@@ -886,28 +1026,30 @@ test('keeps the menu item of the keys while the pointer rests', async ({ page })
   const active = page.locator('.wave-menu-item-active');
   await items.nth(0).hover();
   await page.keyboard.press('ArrowDown');
-  await expect(active).toHaveText('Add signals in this scope and below');
+  await expect(active).toContainText('Add selected and everything below');
   // What the browser sends, at any time, when an element appears under a resting pointer.
   await items.nth(0).dispatchEvent('mouseover', { bubbles: true });
   await items.nth(0).dispatchEvent('mousemove', { bubbles: true, movementX: 0, movementY: 0 });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
-  await expect(active).toHaveText('Add signals in this scope and below');
+  await expect(active).toContainText('Add selected and everything below');
 
   const { x, y } = (await items.nth(0).boundingBox())!;
   await page.mouse.move(x + 20, y + 8);
-  await expect(active).toHaveText('Add signals in this scope');
+  await expect(active).toHaveText('Add selectedEnter');
 });
 
 test('adds the selection from the context menu of a signal', async ({ page }) => {
   await openFile(page);
-  await treeItem(page, 'u_dut').click();
+  await treeArrow(page, 'u_dut').click();
   await treeItem(page, 'state').click();
   await treeItem(page, 'data_0').click(CLICK_CTRL);
   await page.keyboard.press('ContextMenu');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
   await treeItem(page, 'state').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Add selected signals' }).click();
+  // Without a scope in the selection there is nothing below it.
+  await expect(page.getByRole('menuitem')).toHaveText(['Add selectedEnter']);
+  await page.getByRole('menuitem').click();
   await expectRows(page, ['u_dut: 2 signals', 'state', 'data_0[15:0]']);
 });
 
@@ -1523,7 +1665,7 @@ async function addSearched(page: Page, query: string): Promise<void> {
 
 test('adds to the group of the module while it exists', async ({ page }) => {
   await openFile(page);
-  await treeItem(page, 'u_dut').click();
+  await treeArrow(page, 'u_dut').click();
   await treeItem(page, 'state').click();
   await treeItem(page, 'high').click(CLICK_CTRL);
   await page.keyboard.press('Enter');
@@ -1577,7 +1719,7 @@ const linesInWaves = (page: Page): Promise<number[]> =>
 
 test('inserts dividers between rows and inside a group', async ({ page }) => {
   await openFile(page);
-  await treeItem(page, 'u_dut').click();
+  await treeArrow(page, 'u_dut').click();
   await treeItem(page, 'state').click();
   await treeItem(page, 'data_0').click(CLICK_SHIFT);
   await page.keyboard.press('Enter');

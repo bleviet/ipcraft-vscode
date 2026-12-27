@@ -3,13 +3,11 @@ import {
   allVars,
   buildSignalTree,
   flattenTree,
-  inTreeOrder,
   nodeKey,
   rootScopes,
   scopePath,
   searchPaths,
   searchVars,
-  varsBelow,
   varsOfSelection,
 } from '../../../../webview/waveform/logic/signalTree';
 import { treeKeyResult } from '../../../../webview/waveform/logic/treeKeys';
@@ -76,13 +74,64 @@ describe('signal tree', () => {
     expect(varsOfSelection(tree, new Set([scope(2)]))).toEqual([2, 3]);
     expect(varsOfSelection(tree, new Set([scope(0)]))).toEqual([0]);
     expect(varsOfSelection(tree, new Set([4, 0, 3, scope(1), scope(2)]))).toEqual([2, 3, 1, 0, 4]);
-    expect(inTreeOrder(tree, new Set([0, 1]))).toEqual([1, 0]);
+    expect(varsOfSelection(tree, new Set([0, 1]))).toEqual([1, 0]);
   });
 
-  it('adds a scope with all scopes below it, or the whole file', () => {
-    expect(varsBelow(tree, 2)).toEqual([2, 3]);
-    expect(varsBelow(tree, 1)).toEqual([2, 3, 1]);
+  it('adds the selection with everything below it, or the whole file', () => {
+    const scope = (index: number) => nodeKey({ kind: 'scope', index });
+    expect(varsOfSelection(tree, new Set([scope(2)]), true)).toEqual([2, 3]);
+    expect(varsOfSelection(tree, new Set([scope(1), 4]), true)).toEqual([2, 3, 1, 4]);
+    expect(varsOfSelection(tree, new Set([scope(0), scope(2)]), true)).toEqual([2, 3, 1, 0]);
+    expect(varsOfSelection(tree, new Set([0]), true)).toEqual([0]);
     expect(allVars(tree)).toEqual([2, 3, 1, 0, 4]);
+  });
+
+  it('goes from a scope without variables down to the first ones with some', () => {
+    // tb has none, g(0) holds u_a with u_deep inside, g(1) holds g_inner with u_b inside.
+    const generated = buildSignalTree({
+      scopes: [
+        { name: 'tb', parent: -1 },
+        { name: 'g(0)', parent: 0 },
+        { name: 'u_a', parent: 1 },
+        { name: 'u_deep', parent: 2 },
+        { name: 'g(1)', parent: 0 },
+        { name: 'g_inner', parent: 4 },
+        { name: 'u_b', parent: 5 },
+      ],
+      vars: [variable('a', 2), variable('deep', 3), variable('b', 6)],
+      enums: [],
+    });
+    const added = (scopes: number[], withBelow?: boolean): number[] =>
+      varsOfSelection(generated, new Set(scopes.map((index) => -1 - index)), withBelow);
+    expect(added([1])).toEqual([0]);
+    expect(added([4])).toEqual([2]);
+    expect(added([1, 4])).toEqual([0, 2]);
+    expect(added([0])).toEqual([0, 2]);
+    expect(added([1, 3])).toEqual([1, 0]);
+    expect(added([1], true)).toEqual([1, 0]);
+  });
+
+  it('visits a scope once, however many scopes around it are selected', () => {
+    const depth = 1000;
+    const nested = buildSignalTree({
+      scopes: Array.from({ length: depth }, (_, i) => ({ name: `u_${i}`, parent: i - 1 })),
+      vars: [variable('innermost', depth - 1)],
+      enums: [],
+    });
+    let reads = 0;
+    const counted = {
+      ...nested,
+      scopes: new Proxy(nested.scopes, {
+        get: (scopes, key, receiver) => {
+          reads++;
+          return Reflect.get(scopes, key, receiver) as unknown;
+        },
+      }),
+    };
+    const everyScope = new Set(Array.from({ length: depth }, (_, i) => -1 - i));
+    expect(varsOfSelection(counted, everyScope)).toEqual([0]);
+    expect(varsOfSelection(counted, everyScope, true)).toEqual([0]);
+    expect(reads).toBeLessThan(5 * depth);
   });
 
   it('builds paths', () => {
