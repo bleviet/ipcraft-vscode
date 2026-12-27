@@ -6,6 +6,8 @@ packages/ipcraft/LICENSE
 packages/ipcraft/THIRD_PARTY_NOTICES.md
 node_modules/
 wasm/**/target
+examples/waveforms/big_design.*
+!examples/waveforms/big_design.vhd
 .vscode-test/
 *.vsix
 artifacts/

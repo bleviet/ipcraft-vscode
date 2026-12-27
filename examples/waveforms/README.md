@@ -1,9 +1,9 @@
 # Sample waveforms
 
-Bus traffic to try the waveform viewer with. `bus_protocols.vhd` simulates
-five kinds of interfaces side by side for about 25 us. Each one repeats its
-traffic with new data and new timing. Open any of the three waveform files: they
-hold the same run.
+Bus traffic to try the waveform viewer with, and [a large design](#a-large-design)
+made of it. `bus_protocols.vhd` simulates five kinds of interfaces side by side
+for about 25 us. Each one repeats its traffic with new data and new timing. Open
+any of the three waveform files: they hold the same run.
 
 | File                | Notes                                                                     |
 | ------------------- | ------------------------------------------------------------------------- |
@@ -48,3 +48,23 @@ before it is accepted, or if data arrives wrong. The code is for simulation only
 To run it again, install GHDL and run `./simulate.sh`. For a longer or shorter
 run, change `RUN_TIME` in `bus_protocols.vhd` first; the size of the files grows
 with it.
+
+## A large design
+
+`big_design.vhd` shows how the viewer copes with size: 64 channels, each with all
+the interfaces above and eight filters of 32 taps, for 50 us. Its waveform files
+are too large for the repository. To make them, install GHDL and run:
+
+```sh
+./simulate.sh big          # 64 channels for 50 us
+./simulate.sh big 8 1000   # 8 channels for 1000 us
+```
+
+| File             | Size   | Signals in the tree |
+| ---------------- | ------ | ------------------- |
+| `big_design.fst` | 18 MB  | 175,236             |
+| `big_design.ghw` | 179 MB | 175,236             |
+| `big_design.vcd` | 1.4 GB | 141,316             |
+
+The simulation takes about 10 minutes, most of it for the VCD file. The streams
+of every channel carry the packets described above.

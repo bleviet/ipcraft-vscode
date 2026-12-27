@@ -119,10 +119,23 @@ architecture sim of avalon_mm is
   type queue_t is array (0 to 63) of natural;
 begin
   host : process
-    procedure settle(cycles : positive) is
+    variable words_asked, words_received : natural := 0;
+
+    procedure next_cycle is
     begin
-      for i in 1 to cycles loop
-        wait until rising_edge(clk);
+      wait until rising_edge(clk);
+      if avmm_readdatavalid = '1' then
+        words_received := words_received + 1;
+      end if;
+    end procedure;
+
+    -- Longer if read data is still on its way: a write could overtake it.
+    procedure settle(cycles : positive) is
+      variable passed : natural := 0;
+    begin
+      while passed < cycles or words_received < words_asked loop
+        next_cycle;
+        passed := passed + 1;
       end loop;
     end procedure;
 
@@ -130,7 +143,7 @@ begin
     begin
       request <= '1';
       loop
-        wait until rising_edge(clk);
+        next_cycle;
         exit when avmm_waitrequest = '0';
       end loop;
       request <= '0';
@@ -154,6 +167,7 @@ begin
       avmm_burstcount <= std_logic_vector(to_unsigned(beats, 4));
       avmm_byteenable <= x"F";
       transfer(avmm_read);
+      words_asked := words_asked + beats;
     end procedure;
   begin
     wait until rising_edge(clk) and reset = '0';
@@ -309,13 +323,13 @@ architecture sim of avalon_st is
     variable result : std_logic_vector(31 downto 0) := (others => '0');
   begin
     if beat = 0 then
-      result(15 downto 0)  := std_logic_vector(to_unsigned(packet, 16));
+      result(15 downto 0)  := std_logic_vector(to_unsigned(packet mod 2 ** 16, 16));
       result(19 downto 16) := std_logic_vector(to_unsigned(packet mod 3, 4));
       result(31 downto 24) := std_logic_vector(to_unsigned(events, 8));
     else
       result(7 downto 0)   := std_logic_vector(to_unsigned(16 + (packet * beat) mod 7, 8));
       result(9 downto 8)   := std_logic_vector(to_unsigned((packet + beat) mod 4, 2));
-      result(31 downto 12) := std_logic_vector(to_unsigned(25 * (40 * packet + beat), 20));
+      result(31 downto 12) := std_logic_vector(to_unsigned(25 * (40 * packet + beat) mod 2 ** 20, 20));
     end if;
     return result;
   end function;
@@ -1016,7 +1030,7 @@ architecture sim of axi4_stream is
       result(3 downto 0)   := std_logic_vector(to_unsigned(boolean'pos(packet mod 8 = 0), 4));
       result(7 downto 4)   := std_logic_vector(to_unsigned(packet mod 4, 4));
       result(15 downto 8)  := std_logic_vector(to_unsigned(packet mod 5, 8));
-      result(31 downto 16) := std_logic_vector(to_unsigned(packet, 16));
+      result(31 downto 16) := std_logic_vector(to_unsigned(packet mod 2 ** 16, 16));
       result(47 downto 32) := std_logic_vector(to_unsigned(samples, 16));
       result(59 downto 48) := std_logic_vector(to_signed(400 - 8 * (packet mod 60), 12));
       return result;
