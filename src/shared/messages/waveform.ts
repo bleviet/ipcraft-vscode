@@ -1,6 +1,7 @@
 /** Messages between the waveform viewer host (`WaveformViewerProvider`) and its webview. */
 
 import type { ResolvedFormat } from '../packetFormat/types';
+import type { LayoutRow } from '../waveLayout';
 
 /** Seconds per time step: `factor * 10^exponent`. Times are whole time steps, exact up to 2^53. */
 export interface WaveTimescale {
@@ -179,8 +180,11 @@ export type PacketToWebviewMessage =
    * `error` if the search failed), as the answer to `pickPacketFormat`, and when files change.
    */
   | { type: 'packetFormats'; formats: WaveStreamFormat[] }
-  /** `clock` is one of the `candidates` of `pickClock`, perhaps from an earlier run of the file. */
-  | { type: 'clockPicked'; stream: number; clock: string }
+  /**
+   * `clock` is one of the `candidates` of `pickClock`, perhaps from an earlier run of the file.
+   * Absent: no clock is picked any more.
+   */
+  | { type: 'clockPicked'; stream: number; clock?: string }
   /**
    * Answers `loadPackets`, and comes again without a request when the format of the stream has
    * changed. `formatId` is the `WavePacketFormat.id` that `sections` belong to; beats for an
@@ -204,7 +208,14 @@ export type WaveformToWebviewMessage =
       /** Time of the last recorded change. */
       endTime: number;
       hierarchy: WaveHierarchy;
+      /** The rows of the layout that belongs to the file; only when the page has no run yet. */
+      layout?: LayoutRow[];
     }
+  /**
+   * The rows of the layout that the user has loaded. They replace those on show. `load` counts
+   * the loads of the panel, from 1.
+   */
+  | { type: 'layout'; load: number; rows: LayoutRow[] }
   | { type: 'signals'; signals: WaveSignalData[] }
   /**
    * The file differs from the run on show, or from the one that could not be opened, and has
@@ -225,6 +236,20 @@ export type WaveformToExtensionMessage =
    * while no run is on show. Ignored while the file is being opened.
    */
   | { type: 'reload' }
+  /**
+   * Saves the layout; the host asks for the file if there is none yet, or with `asNewFile`. `load`
+   * is that of the `layout` that the rows come from, 0 for those before any load. It goes back and
+   * forth with undo and redo. The host saves to the file that belongs to it.
+   */
+  | { type: 'saveLayout'; load: number; rows: LayoutRow[]; asNewFile: boolean }
+  /**
+   * The rows on show are now those of `load`: after a `layout`, and when undo or redo went over a
+   * load. The host goes to the file, formats and clocks of these rows, and sends `packetFormats`
+   * and `clockPicked` for what differs.
+   */
+  | { type: 'showLayout'; load: number }
+  /** The host asks for a file. Answered with `layout`, or not at all when the user dismisses it. */
+  | { type: 'loadLayout' }
   | { type: 'loadSignals'; run: number; signalIds: number[] }
   /** Once after `opened`, if the file has streams. `stream` elsewhere is an index into it. */
   | { type: 'streams'; run: number; streams: WaveStream[] }

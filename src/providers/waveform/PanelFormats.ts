@@ -15,14 +15,16 @@ interface AssignedFormat {
 }
 
 /**
- * What one panel knows of the packet formats over all runs of its file, so that a reload changes
- * no more than the files do.
+ * What one panel knows of the packet formats and clocks over all runs of its file, so that a
+ * reload changes no more than the files and the choices do.
  */
 export class PanelFormats {
   /** The content of each format when it was last valid, by `formatKey`. */
   private readonly contents = new Map<string, { id: number; json: string }>();
   private lastId = 0;
   private readonly assigned = new Map<string, AssignedFormat>();
+  /** The clocks that the page has been told. It keeps them over a reload. */
+  private readonly clocks = new Map<string, string>();
 
   /** The `WavePacketFormat.id`: a new number when the content differs from the last valid one. */
   idOf(ref: FormatRef, format: ResolvedFormat): number {
@@ -60,6 +62,18 @@ export class PanelFormats {
 
   lastGoodOf(stream: WaveStream): WavePacketFormat | undefined {
     return this.assigned.get(streamKey(stream))?.lastGood;
+  }
+
+  clockOf(stream: WaveStream): string | undefined {
+    return this.clocks.get(streamKey(stream));
+  }
+
+  setClock(stream: WaveStream, clock: string | undefined): void {
+    if (clock === undefined) {
+      this.clocks.delete(streamKey(stream));
+    } else {
+      this.clocks.set(streamKey(stream), clock);
+    }
   }
 
   /** The `.ip.yml` entry that gave the stream a format it could use; undefined for a choice. */

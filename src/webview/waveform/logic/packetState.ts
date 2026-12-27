@@ -23,6 +23,8 @@ export interface PacketState {
   formats: ReadonlyMap<number, StreamFormat>;
   /** Full paths of the clocks that the user picked. */
   clocks: ReadonlyMap<number, string>;
+  /** How often the clock of a stream was given up again, each time together with its beats. */
+  unpicked: ReadonlyMap<number, number>;
   /** Made with the current format of the stream. */
   beats: ReadonlyMap<number, WaveBeats>;
   /**
@@ -35,13 +37,14 @@ export interface PacketState {
 export const NO_PACKETS: PacketState = {
   formats: new Map(),
   clocks: new Map(),
+  unpicked: new Map(),
   beats: new Map(),
   unconfirmed: new Set(),
 };
 
 /** The state for the next run: formats and clocks hold until the host says something else. */
 export function packetsOfNextRun({ formats, clocks }: PacketState): PacketState {
-  return { formats, clocks, beats: new Map(), unconfirmed: new Set(formats.keys()) };
+  return { ...NO_PACKETS, formats, clocks, unconfirmed: new Set(formats.keys()) };
 }
 
 const NO_SOURCES: ReadonlyMap<number, StreamFormat> = new Map();
@@ -85,6 +88,15 @@ function withFormats(state: PacketState, changed: readonly WaveStreamFormat[]): 
   return { ...state, formats, beats, unconfirmed };
 }
 
+function withoutClock(state: PacketState, stream: number): PacketState {
+  const clocks = new Map(state.clocks);
+  const beats = new Map(state.beats);
+  clocks.delete(stream);
+  beats.delete(stream);
+  const unpicked = new Map(state.unpicked).set(stream, (state.unpicked.get(stream) ?? 0) + 1);
+  return { ...state, clocks, beats, unpicked };
+}
+
 export function reducePacketMessage(
   state: PacketState,
   message: PacketToWebviewMessage
@@ -93,7 +105,9 @@ export function reducePacketMessage(
     case 'packetFormats':
       return withFormats(state, message.formats);
     case 'clockPicked':
-      return { ...state, clocks: new Map(state.clocks).set(message.stream, message.clock) };
+      return message.clock === undefined
+        ? withoutClock(state, message.stream)
+        : { ...state, clocks: new Map(state.clocks).set(message.stream, message.clock) };
     case 'packets':
       // Made with a format that has changed since; the host sends another answer.
       return state.formats.get(message.stream)?.format?.id === message.formatId

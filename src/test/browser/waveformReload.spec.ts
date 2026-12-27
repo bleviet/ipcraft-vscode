@@ -1,28 +1,30 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import path from 'path';
-import type { WaveformToExtensionMessage, WaveHierarchy } from '../../shared/messages/waveform';
+import {
+  addSignals,
+  bar,
+  BYTE,
+  cursorTime,
+  design,
+  harness,
+  idOf,
+  openRun,
+  post,
+  reloadButton,
+  row,
+  searchBox,
+  sendBeat,
+  sendFormat,
+  sendSignals,
+  sent,
+  sentOf,
+  shownRows,
+  STREAM,
+  treeRows,
+  value,
+  waves,
+} from './waveformPage';
 
-const harness = `file://${path.resolve(__dirname, 'waveform.html')}`;
-
-const NS = { factor: 1, exponent: -9 };
-const BYTE = '[7:0]';
-
-/** Modules below `tb` with their variables, which have the signal ids of their places. */
-function design(...modules: [name: string, vars: string[]][]): WaveHierarchy {
-  const vars = modules.flatMap(([, names], module) => names.map((name) => ({ name, module })));
-  return {
-    scopes: [{ name: 'tb', parent: -1 }, ...modules.map(([name]) => ({ name, parent: 0 }))],
-    vars: vars.map(({ name, module }, signalId) => {
-      const isByte = /data/.test(name);
-      const range = isByte ? { width: 8, range: BYTE } : { width: 1 };
-      return { name, scope: module + 1, signalId, ...range };
-    }),
-    enums: [],
-  };
-}
-
-const STREAM = ['aclk', 's_tdata', 's_tvalid', 's_tready', 's_tlast'];
 const FILLERS = Array.from({ length: 40 }, (_, i) => `data_${i}`);
 const FIRST = design(['u_a', STREAM], ['u_dut', ['clk', 'state', 'old', ...FILLERS]]);
 /** Everything in another order; `old` is gone, `fresh` and u_new are new. */
@@ -32,128 +34,11 @@ const SECOND = design(
   ['u_a', [...STREAM].reverse()]
 );
 
-const post = (page: Page, message: unknown): Promise<void> =>
-  page.evaluate((value) => window.postMessage(value, '*'), message);
-
-const sent = (page: Page): Promise<WaveformToExtensionMessage[]> =>
-  page.evaluate(
-    () => (window as unknown as { __vscodeMessages: WaveformToExtensionMessage[] }).__vscodeMessages
-  );
-const sentOf = async (page: Page, type: string): Promise<WaveformToExtensionMessage[]> =>
-  (await sent(page)).filter((message) => message.type === type);
-
-const openRun = (page: Page, run: number, hierarchy: WaveHierarchy, more = {}): Promise<void> =>
-  post(page, {
-    type: 'opened',
-    run,
-    fileName: 'tb.vcd',
-    timescale: NS,
-    endTime: 1000,
-    hierarchy,
-    ...more,
-  });
-
-const idOf = ({ vars }: WaveHierarchy, name: string): number =>
-  vars.find((variable) => variable.name === name)!.signalId;
-
-/** Sends signals of 8 bits with one value from 0 on and another from 500 on. */
-const sendSignals = (page: Page, signals: [id: number, before: number, after: number][]) =>
-  page.evaluate((values) => {
-    const data = values.map(([signalId, before, after]) => ({
-      signalId,
-      kind: 'binary',
-      width: 8,
-      times: Float64Array.from([0, 500]),
-      values: Uint8Array.from([before, after]),
-    }));
-    window.postMessage({ type: 'signals', signals: data }, '*');
-  }, signals);
-
-const field = (name: string, lsb: number): object => ({
-  ...{ name, path: name, lsb, width: 4, type: 'uint', description: '' },
-});
-const sendFormat = (page: Page, id: number): Promise<void> =>
-  post(page, {
-    type: 'packetFormats',
-    formats: [
-      {
-        stream: 0,
-        format: {
-          id,
-          file: 'a.pkt.yml',
-          reason: 'chosen',
-          resolved: {
-            ...{ name: 'block', description: '', dataWidth: 8, busTypes: [], extends: [] },
-            beats: [
-              {
-                ...{ name: 'all', description: '', count: 1 },
-                signals: { data: [field('low', 0), field('high', 4)] },
-              },
-            ],
-          },
-        },
-      },
-    ],
-  });
-const sendBeat = (page: Page, formatId: number, word: number): Promise<void> =>
-  page.evaluate(
-    ([id, value]) =>
-      window.postMessage(
-        {
-          type: 'packets',
-          stream: 0,
-          formatId: id,
-          beats: {
-            starts: Float64Array.from([100]),
-            ends: Float64Array.from([900]),
-            sections: Int16Array.from([0]),
-            positions: Uint32Array.from([0]),
-            flags: Uint8Array.from([1]),
-            ports: { tdata: { kind: 'binary', width: 8, values: Uint8Array.from([value]) } },
-          },
-        },
-        '*'
-      ),
-    [formatId, word]
-  );
-
-const searchBox = (page: Page): Locator => page.getByRole('combobox', { name: 'Search signals' });
-const waves = (page: Page): Locator => page.getByRole('treegrid', { name: 'Waves' });
-const row = (page: Page, name: string): Locator => page.getByRole('row', { name }).first();
-const value = (page: Page, name: string): Locator => row(page, name).getByRole('gridcell').nth(1);
-const bar = (page: Page): Locator => page.locator('.wave-file-bar');
-const reloadButton = (page: Page): Locator =>
-  bar(page).getByRole('button', { name: 'Reload', exact: true });
-const cursorTime = (page: Page, cursor: 1 | 2): Locator =>
-  page.locator(`.wave-readout [data-cursor="${cursor}"] > span`).nth(1);
-/** The rows as "level name", without the path of a signal. */
-const shownRows = (page: Page): Promise<string[]> =>
-  page.locator('.wave-row').evaluateAll((rows) =>
-    rows
-      .map((each) => ({ each, index: Number(each.getAttribute('aria-rowindex')) }))
-      .sort((a, b) => a.index - b.index)
-      .map(({ each }) => {
-        const name = each.querySelector('.wave-signal-name, .wave-group-name')!.textContent;
-        return `${each.getAttribute('aria-level')} ${name}`;
-      })
-  );
-const treeRows = (page: Page): Promise<string[]> =>
-  page.locator('.wave-tree-name').evaluateAll((rows) => rows.map((each) => each.textContent));
-
 async function openFirst(page: Page): Promise<void> {
   await page.goto(harness);
   await expect.poll(() => sent(page)).toEqual([{ type: 'ready' }]);
   await openRun(page, 1, FIRST);
   await expect(page.getByRole('tree', { name: 'Signals' })).toBeVisible();
-}
-
-async function addSignals(page: Page, ...queries: string[]): Promise<void> {
-  for (const query of queries) {
-    await searchBox(page).fill(query);
-    await searchBox(page).press('Enter');
-  }
-  await searchBox(page).fill('');
-  await waves(page).focus();
 }
 
 test('keeps all that is set up when the file is read again', async ({ page }) => {

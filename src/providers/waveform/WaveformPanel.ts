@@ -25,6 +25,8 @@ import type {
 import { Logger } from '../../utils/Logger';
 import { FormatSearch } from './FormatSearch';
 import { PanelFormats } from './PanelFormats';
+import { PanelLayout } from './PanelLayout';
+import { ShownLayout } from './ShownLayout';
 import { WaveformStreams } from './WaveformStreams';
 
 /** One opening of the file. */
@@ -54,6 +56,10 @@ export class WaveformPanel implements vscode.Disposable {
   private readonly search = new FormatSearch(async () =>
     loadRuntimeBusLibrary(resolveResourceRoots(this.context.extensionPath), this.file)
   );
+  private readonly shown: ShownLayout;
+  private readonly layout: PanelLayout;
+  /** Whether the page has had a run, whose rows it keeps from then on, also after an error. */
+  private hasRows = false;
   private readonly messages: vscode.Disposable;
   private lastRun = 0;
   /** The run on show, or the first opening; undefined before `ready` and after the panel closed. */
@@ -68,6 +74,14 @@ export class WaveformPanel implements vscode.Disposable {
     private readonly webview: vscode.Webview,
     private readonly context: vscode.ExtensionContext
   ) {
+    this.shown = new ShownLayout(context.workspaceState, file);
+    this.layout = new PanelLayout({
+      waveform: file,
+      shown: this.shown,
+      hasRows: () => this.hasRows,
+      show: (rows, load) => this.post({ type: 'layout', load, rows }),
+      onChoicesReplaced: () => this.current?.streams?.onChoicesReplaced(),
+    });
     this.messages = webview.onDidReceiveMessage((message: WaveformToExtensionMessage) =>
       this.receive(message)
     );
@@ -75,6 +89,7 @@ export class WaveformPanel implements vscode.Disposable {
 
   dispose(): void {
     this.messages.dispose();
+    this.hasRows = false;
     this.endAll();
     this.search.dispose();
   }
@@ -83,10 +98,21 @@ export class WaveformPanel implements vscode.Disposable {
     switch (message.type) {
       case 'ready':
         // A reloaded page is ready again and knows nothing of the previous run.
+        this.hasRows = false;
+        this.layout.onPageReady();
         this.start();
         return;
       case 'reload':
         this.reload();
+        return;
+      case 'saveLayout':
+        void this.layout.save(message.rows, message.asNewFile, message.load);
+        return;
+      case 'showLayout':
+        this.layout.showLoad(message.load);
+        return;
+      case 'loadLayout':
+        void this.layout.load();
         return;
     }
     const run = this.current;
@@ -148,18 +174,22 @@ export class WaveformPanel implements vscode.Disposable {
   private async open(run: Run): Promise<void> {
     const fileName = path.basename(this.file.fsPath);
     const isWanted = () => run === this.current || run === this.next;
+    const reading = this.hasRows ? undefined : this.layout.readForOpening();
     try {
       const waveform = await run.session.open((bytesRead, totalBytes) => {
         if (isWanted()) {
           this.post({ type: 'progress', fileName, bytesRead, totalBytes });
         }
       });
+      const read = await reading;
       if (!isWanted()) {
         return;
       }
+      const layout = reading && this.layout.useForOpening(read);
       run.state = 'open';
       this.show(run);
-      this.post({ type: 'opened', run: run.id, fileName, ...waveform });
+      this.post({ type: 'opened', run: run.id, fileName, ...waveform, ...(layout && { layout }) });
+      this.hasRows = true;
     } catch (error) {
       if (!isWanted()) {
         return;
@@ -215,7 +245,7 @@ export class WaveformPanel implements vscode.Disposable {
     run.streams = new WaveformStreams({
       waveform: this.file,
       streams,
-      memento: this.context.workspaceState,
+      shown: this.shown,
       formats: this.formats,
       search: this.search,
       loadBeats: (signals, format) =>

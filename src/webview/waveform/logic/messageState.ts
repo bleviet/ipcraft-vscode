@@ -2,6 +2,8 @@ import type {
   PacketToWebviewMessage,
   WaveformToWebviewMessage,
 } from '../../../shared/messages/waveform';
+import type { LayoutRow } from '../../../shared/waveLayout';
+import { readLayout, type LoadedLayout } from './layoutEntries';
 import { NO_PACKETS, packetsOfNextRun, reducePacketMessage, type PacketState } from './packetState';
 import { withSignals, type SignalPages } from './signalPages';
 import type { StreamInfo } from './streams';
@@ -25,6 +27,11 @@ export interface OpenedState {
   signals: SignalPages;
   packets: PacketState;
   supply: Supply;
+  /**
+   * The last layout, whose rows replace all others once. It stays for the next run, as that can
+   * come before the page has shown the rows.
+   */
+  layout?: LoadedLayout;
   /** The latest one. */
   notice?: Notice;
   /** The file is being read again. */
@@ -54,6 +61,11 @@ function withoutGone(
     : message;
 }
 
+function withLayoutRows(state: OpenedState, load: number, rows: readonly LayoutRow[]): OpenedState {
+  const { run, entries } = readLayout(state.run, rows);
+  return { ...state, run, layout: { load, entries } };
+}
+
 function withFailedReload(state: OpenedState, message: string): OpenedState {
   return { ...state, notice: { kind: 'failed', message }, reload: undefined };
 }
@@ -64,13 +76,15 @@ export function reduceWaveformMessage(
 ): WaveformState {
   if (message.type === 'opened') {
     const before = state.status === 'opened' ? state : undefined;
-    return {
+    const opened: OpenedState = {
       status: 'opened',
       run: openRun(message, before?.run),
       signals: [],
       packets: before ? packetsOfNextRun(before.packets) : NO_PACKETS,
       supply: 'open',
+      layout: before?.layout,
     };
+    return message.layout && !before ? withLayoutRows(opened, 0, message.layout) : opened;
   }
   if (state.status !== 'opened') {
     return reduceUnopened(state, message);
@@ -80,6 +94,8 @@ export function reduceWaveformMessage(
       return { ...state, reload: {} };
     case 'progress':
       return state.reload ? { ...state, reload: { progress: message } } : state;
+    case 'layout':
+      return withLayoutRows(state, message.load, message.rows);
     case 'signals':
       return { ...state, signals: withSignals(state.signals, message.signals.map(indexStates)) };
     case 'fileChanged':

@@ -1,5 +1,7 @@
-import * as vscode from 'vscode';
+import type * as vscode from 'vscode';
 import { WaveformViewerProvider } from '../../../providers/WaveformViewerProvider';
+import { ShownLayout } from '../../../providers/waveform/ShownLayout';
+import { mockWorkspaceFiles } from './waveform/workspaceFiles';
 
 jest.mock('../../../services/HtmlGenerator', () => ({
   HtmlGenerator: class {
@@ -42,7 +44,7 @@ jest.mock('../../../services/waveform/WaveformSession', () => ({
 interface MockStreamsOptions {
   streams: unknown;
   waveform: unknown;
-  memento: unknown;
+  shown: unknown;
   loadBeats(signals: unknown, format: unknown): Promise<unknown>;
   post(message: unknown): void;
   onReadError(error: unknown): void;
@@ -71,11 +73,7 @@ const waveform = {
 };
 
 function setup(scheme = 'file') {
-  (vscode.Uri.joinPath as jest.Mock).mockImplementation(
-    (base: { fsPath: string }, ...segments: string[]) => ({
-      fsPath: [base.fsPath, ...segments].join('/'),
-    })
-  );
+  const { memento, uriOf } = mockWorkspaceFiles();
   const posted: { type: string }[] = [];
   let receive!: (message: unknown) => void;
   let close!: () => void;
@@ -94,8 +92,8 @@ function setup(scheme = 'file') {
   };
   const panel = { webview, onDidDispose: (handler: typeof close) => (close = handler) };
   const provider = new WaveformViewerProvider({
-    extensionUri: { fsPath: '/ext' },
-    workspaceState: 'memento',
+    extensionUri: uriOf('/ext'),
+    workspaceState: memento,
   } as unknown as vscode.ExtensionContext);
   const document = provider.openCustomDocument({
     scheme,
@@ -203,8 +201,8 @@ describe('WaveformViewerProvider', () => {
       expect(options).toMatchObject({
         streams,
         waveform: { fsPath: '/ws/sim/run.vcd' },
-        memento: 'memento',
       });
+      expect(options.shown).toBeInstanceOf(ShownLayout);
       expect(await options.loadBeats('signals', 'format')).toBe('beats');
       expect(mockSessions[0].loadBeats).toHaveBeenCalledWith('signals', 'format');
 

@@ -2054,6 +2054,8 @@ test('has room for all tools in a narrow editor', async ({ page }) => {
   const radix = (await page.getByLabel('Radix of the selected signals').boundingBox())!;
   expect(radix.x + radix.width).toBeLessThanOrEqual(720 - 8);
   await expect(undoButton(page)).toBeInViewport({ ratio: 1 });
+  const reload = (await page.getByRole('button', { name: 'Reload (Ctrl+Shift+R)' }).boundingBox())!;
+  expect(reload.x + reload.width).toBeLessThanOrEqual(720 - 8);
 });
 
 test('sets the radix of a selection, and says when it is mixed', async ({ page }) => {

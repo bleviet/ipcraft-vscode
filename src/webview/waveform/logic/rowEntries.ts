@@ -1,5 +1,6 @@
 /** The signals, dividers and groups of the wave area: a tree, shown as a list of rows. */
 
+import type { LayoutOrigin, LayoutRow } from '../../../shared/waveLayout';
 import type { PacketField } from './packetFields';
 import type { Radix } from './valueFormat';
 
@@ -14,6 +15,13 @@ export interface StreamRows {
   fields: readonly PacketField[];
 }
 
+/** The packet rows of a layout file, for a format that the stream does not have yet. */
+export interface SavedRows {
+  /** Name of the format. */
+  format: string;
+  rows: readonly LayoutRow[];
+}
+
 export interface WaveSignal {
   kind: 'signal';
   /** Index into the variables of the hierarchy; a variable is shown at most once. */
@@ -24,6 +32,8 @@ export interface WaveSignal {
   /** The packet row and the fields, with the dividers and groups that the user put between them. */
   members?: readonly WaveEntry[];
   isCollapsed?: boolean;
+  /** What becomes the members when the stream gets the format. */
+  saved?: SavedRows;
 }
 
 /** The beats of a stream, below the row of its data. */
@@ -69,6 +79,8 @@ export interface GroupOrigin {
   scopePath: string | null;
   /** The first variable of the file in it, whose place gives the order beside others. */
   rank: number;
+  /** The same for a layout file, which knows no indices. */
+  layout: LayoutOrigin;
 }
 
 /** A group has at least one row with a wave at some level below. */

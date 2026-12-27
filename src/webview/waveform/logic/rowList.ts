@@ -78,8 +78,8 @@ export type RowListAction =
   | { type: 'setRadix'; radix: FieldRadix }
   | { type: 'group' }
   | { type: 'ungroup' }
-  /** The host has sent other packet formats. */
-  | { type: 'setPackets'; packets: PacketSources }
+  /** The host has sent other packet formats. `isExpecting` is that of `withPacketRows`. */
+  | { type: 'setPackets'; packets: PacketSources; isExpecting?: boolean }
   /** Of the active row unless a key is given; without `isCollapsed` it changes to the other. */
   | { type: 'collapse'; key?: number; isCollapsed?: boolean }
   /** Puts a divider above the active row, or at the end without one, and edits its name. */
@@ -364,8 +364,8 @@ export function withEntries(
 }
 
 /** Changes the rows of the packet formats. */
-function setPackets(list: RowList, packets: PacketSources): RowList {
-  const entries = withPacketRows(list.entries, packets);
+function setPackets(list: RowList, packets: PacketSources, isExpecting?: boolean): RowList {
+  const entries = withPacketRows(list.entries, packets, isExpecting);
   return entries === list.entries
     ? { ...list, packets }
     : { ...list, ...withEntries(list, entries), packets, changedRows: { before: list.keys } };
@@ -376,7 +376,7 @@ export function reduceRowList(list: RowList, action: RowListAction): RowList {
     return add(list, action.request);
   }
   if (action.type === 'setPackets') {
-    return setPackets(list, action.packets);
+    return setPackets(list, action.packets, action.isExpecting);
   }
   const next = applyAction(list, action);
   if (next === list && action.type !== 'reveal') {

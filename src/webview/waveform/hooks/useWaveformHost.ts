@@ -15,12 +15,20 @@ type WithoutRun<T> = T extends { run: number } ? Omit<T, 'run'> : never;
 /** A message about the run on show, whose number the connection adds. */
 export type RunRequest = WithoutRun<WaveformToExtensionMessage>;
 
+/** What the page tells and asks the host about the layout of the rows. */
+export type LayoutRequest = Extract<
+  WaveformToExtensionMessage,
+  { type: 'saveLayout' | 'showLayout' | 'loadLayout' }
+>;
+
 export interface WaveformHost {
   state: WaveformState;
   /** Asks for signals, each one once, while the host can load any. */
   requestSignals: (signalIds: number[]) => void;
   /** Sends another request, unless the run has ended. */
   send: (request: RunRequest) => void;
+  /** Sends a request that needs no run, so also after the run has ended. */
+  sendLayoutRequest: (request: LayoutRequest) => void;
   /** Asks for the file to be read again, unless it is being read. */
   reload: () => void;
 }
@@ -70,5 +78,5 @@ export function useWaveformHost(): WaveformHost {
     }
   }, [isBusy]);
 
-  return { state, requestSignals, send, reload };
+  return { state, requestSignals, send, sendLayoutRequest: post, reload };
 }

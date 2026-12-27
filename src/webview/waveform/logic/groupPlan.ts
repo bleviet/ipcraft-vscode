@@ -1,5 +1,6 @@
 /** Plans which groups the variables of a request belong to: module, bus interface and channel. */
 
+import type { LayoutOrigin } from '../../../shared/waveLayout';
 import { findInterfaces, type BusInterface } from './busInterfaces';
 import type { RunHierarchy } from './nextRun';
 import type { GroupOrigin } from './rowEntries';
@@ -49,6 +50,19 @@ export function findScopeInterfaces({ hierarchy, vars }: SignalTree): ScopeInter
   return found;
 }
 
+/** The origin of a group for a scope, or for an interface or a channel of it. */
+export function groupOrigin(
+  scope: number,
+  layout: LayoutOrigin,
+  name: string,
+  rank: number
+): GroupOrigin {
+  const { module, interface: busInterface, channel = '' } = layout;
+  return busInterface === undefined
+    ? { key: `${scope}`, name, scopePath: module, rank, layout }
+    : { key: `${scope} ${busInterface} ${channel}`, name, scopePath: null, rank, layout };
+}
+
 function planScope(
   tree: SignalTree,
   scope: number,
@@ -58,14 +72,13 @@ function planScope(
   const { hierarchy } = tree;
   const innerOrigins = new Map<number, GroupOrigin[]>();
   const vars = tree.vars[scope];
+  const module = scopePath(hierarchy, scope);
   for (const { key, name: interfaceName, channels } of interfaces) {
     /** Without a channel for the interface itself. */
-    const originOf = (label: string, member: number, channel = ''): GroupOrigin => ({
-      key: `${scope} ${key} ${channel}`,
-      name: label,
-      scopePath: null,
-      rank: vars[member],
-    });
+    const originOf = (label: string, member: number, channel?: string): GroupOrigin => {
+      const layout = { module, interface: key, ...(channel !== undefined && { channel }) };
+      return groupOrigin(scope, layout, label, vars[member]);
+    };
     // The group of the module stands for its only interface.
     const outer = interfaces.length > 1 ? [originOf(interfaceName, channels[0].members[0])] : [];
     for (const { name: channelName, members } of channels) {
@@ -74,8 +87,7 @@ function planScope(
       members.forEach((member) => innerOrigins.set(vars[member], origins));
     }
   }
-  const path = scopePath(hierarchy, scope);
-  return { origin: { key: `${scope}`, name, scopePath: path, rank: vars[0] }, innerOrigins };
+  return { origin: groupOrigin(scope, { module }, name, vars[0]), innerOrigins };
 }
 
 function placesOf({ varOrder }: RunHierarchy): AddRequest['places'] {

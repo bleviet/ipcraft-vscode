@@ -3,6 +3,7 @@ import {
   historyKeyAction,
   isLabelsKey,
   isReloadKey,
+  isSaveKey,
   waveKeyAction,
   wheelIntent,
 } from '../../../../webview/waveform/logic/waveKeys';
@@ -166,6 +167,18 @@ describe('isReloadKey', () => {
     expect(isReload({ ctrlKey: true })).toBe(false);
     expect(isReload({ shiftKey: true })).toBe(false);
     expect(isReload({ ctrlKey: true, shiftKey: true, altKey: true })).toBe(false);
+  });
+});
+
+describe('isSaveKey', () => {
+  it('is Ctrl+S or Cmd+S, also with Shift', () => {
+    const isSave = (modifiers: object, key = 's') => isSaveKey(keyPress(key, modifiers));
+    expect(isSave({ ctrlKey: true })).toBe(true);
+    expect(isSave({ metaKey: true }, 'S')).toBe(true);
+    expect(isSave({ ctrlKey: true, shiftKey: true }, 'S')).toBe(true);
+    expect(isSave({})).toBe(false);
+    expect(isSave({ ctrlKey: true, altKey: true })).toBe(false);
+    expect(isSave({ ctrlKey: true }, 'd')).toBe(false);
   });
 });
 

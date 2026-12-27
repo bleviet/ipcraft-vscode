@@ -10,6 +10,7 @@ import {
   type WaveField,
   type WaveSignal,
 } from './rowEntries';
+import { formatName, rowsToSave, savedEntries } from './savedPacketRows';
 
 /** What the streams with a format show, by the variable of their data. */
 export type PacketSources = ReadonlyMap<number, StreamRows>;
@@ -138,31 +139,45 @@ function hasFormatRow(members: readonly WaveEntry[]): boolean {
 function withSource(
   signal: WaveSignal,
   source: StreamRows | undefined,
+  isExpecting: boolean,
   takeId: TakeId
 ): WaveSignal {
   if (signal.source === source) {
     return signal;
   }
-  const { source: old, members, isCollapsed, ...rest } = signal;
+  const { source: old, members, isCollapsed, saved: waiting, ...rest } = signal;
+  const isOtherFormat = old?.formatKey !== source?.formatKey;
+  const saved = isExpecting && isOtherFormat ? rowsToSave(signal) : waiting;
   if (!source) {
-    return rest;
+    return saved || isExpecting ? { ...rest, saved, isCollapsed } : rest;
   }
+  const name = formatName(source);
   let rows = members;
-  if (!members || old?.formatKey !== source.formatKey) {
+  if (saved && name === saved.format) {
+    rows = savedEntries(saved, source, takeId) ?? newRows(source, takeId);
+  } else if (!members || !old || isOtherFormat) {
     rows = newRows(source, takeId);
   } else if (hasFormatRow(members)) {
     rows = updatedRows(members, old, source, takeId);
-  } else if (source.isRepeated) {
+  } else if (source.isRepeated && !isExpecting) {
     // The user removed all rows and then picked their format again.
     rows = [...newRows(source, takeId), ...members];
   }
-  return { ...rest, source, isCollapsed, members: rows };
+  // Saved rows go on waiting for their format until the stream gets another one.
+  const isWaiting =
+    saved && name !== saved.format && (name === undefined || isExpecting || !isOtherFormat);
+  return { ...rest, source, isCollapsed, ...(isWaiting && { saved }), members: rows };
 }
 
-/** Gives the data of each stream the rows of its format as it is now, and takes others away. */
+/**
+ * Gives the data of each stream the rows of its format as it is now, and takes others away.
+ * @param isExpecting the entries are those of a layout whose formats can still come. Rows for
+ * another format than that of now wait for their own.
+ */
 export function withPacketRows(
   entries: readonly WaveEntry[],
-  sources: PacketSources
+  sources: PacketSources,
+  isExpecting = false
 ): readonly WaveEntry[] {
   let id = 0;
   const takeId = (): number => {
@@ -174,7 +189,7 @@ export function withPacketRows(
     const next = members.map((entry) => {
       let updated = entry;
       if (entry.kind === 'signal') {
-        updated = withSource(entry, sources.get(entry.varIndex), takeId);
+        updated = withSource(entry, sources.get(entry.varIndex), isExpecting, takeId);
       } else if (entry.kind === 'group') {
         const inside = update(membersOf(entry));
         updated = inside === entry.members ? entry : { ...entry, members: inside };

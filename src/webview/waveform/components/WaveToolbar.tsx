@@ -28,6 +28,8 @@ interface WaveToolbarProps {
   canUngroup: boolean;
   onAction: (action: WaveAction) => void;
   onRadixChange: (radix: FieldRadix) => void;
+  onSaveLayout: () => void;
+  onLoadLayout: () => void;
   onReload: () => void;
 }
 
@@ -42,6 +44,8 @@ export function WaveToolbar({
   canUngroup,
   onAction,
   onRadixChange,
+  onSaveLayout,
+  onLoadLayout,
   onReload,
 }: WaveToolbarProps) {
   const { active } = useSyncExternalStore(view.subscribeCursors, view.getCursors);
@@ -142,6 +146,15 @@ export function WaveToolbar({
         ))}
       </select>
       <span className="wave-tool-separator" />
+      <ToolButton
+        title="Save the layout (Ctrl+S, to another file with Ctrl+Shift+S)"
+        onClick={onSaveLayout}
+      >
+        <ToolIcon name="save" />
+      </ToolButton>
+      <ToolButton title="Load a layout" onClick={onLoadLayout}>
+        <ToolIcon name="folder-opened" />
+      </ToolButton>
       <ToolButton title="Reload (Ctrl+Shift+R)" onClick={onReload}>
         <ToolIcon name="refresh" />
       </ToolButton>

@@ -1,6 +1,8 @@
+import * as vscode from 'vscode';
 import type { FileStamp } from '../../../../services/waveform/fileWatch';
 import type { WaveStream, WaveformToExtensionMessage } from '../../../../shared/messages/waveform';
 import { openPanel } from './openPanel';
+import { mockWorkspaceFiles } from './workspaceFiles';
 
 /** Settles a promise from outside. */
 interface Deferred {
@@ -34,6 +36,7 @@ jest.mock('../../../../services/waveform/WaveformSession', () => ({
 
 class MockStreams {
   handle = jest.fn();
+  onChoicesReplaced = jest.fn(() => this.options.post('choices'));
   dispose = jest.fn();
   constructor(
     readonly options: {
@@ -95,8 +98,8 @@ describe('WaveformPanel', () => {
     mockStamp = FIRST;
   });
 
-  function start() {
-    const { panel, send, take } = openPanel('/ws/run.fst');
+  function start(workspace = mockWorkspaceFiles()) {
+    const { panel, send, take } = openPanel('/ws/run.fst', workspace);
     const then = async (message: WaveformToExtensionMessage) => {
       send(message);
       await settled();
@@ -128,6 +131,170 @@ describe('WaveformPanel', () => {
   const activeWatches = () => mockWatches.filter((watch) => watch.dispose.mock.calls.length === 0);
   const activeSessions = () =>
     mockSessions.filter((session) => session.dispose.mock.calls.length === 0);
+
+  describe('the signal layout', () => {
+    const FILE = '/ws/run.wave.yml';
+    const layout = [{ signal: 'tb.a' }];
+    const text = 'version: 1\nrows:\n  - signal: tb.a\n';
+    let workspace: ReturnType<typeof mockWorkspaceFiles>;
+    beforeEach(() => {
+      workspace = mockWorkspaceFiles();
+      workspace.files.set(FILE, text);
+    });
+
+    it('comes with the first run, and not with a reload', async () => {
+      const { send, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      expect(take()).toEqual([{ ...opened(1), layout }]);
+      await send({ type: 'reload' });
+      await succeed();
+      expect(take()).toEqual([opened(2)]);
+    });
+
+    it('comes again when the page was reloaded', async () => {
+      const { send, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      await send({ type: 'ready' });
+      await succeed();
+      expect(take()).toEqual([
+        { ...opened(1), layout },
+        { ...opened(2), layout },
+      ]);
+    });
+
+    it('comes with the first run that opens, after one that did not', async () => {
+      const { send, fail, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      await fail();
+      expect(take()).toEqual([expect.objectContaining({ type: 'error' })]);
+      await send({ type: 'reload' });
+      await succeed();
+      expect(take()).toEqual([{ ...opened(2), layout }]);
+    });
+
+    it('that is broken does not keep the waveform from opening', async () => {
+      workspace.files.set(FILE, 'version: 1');
+      const { send, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      expect(take()).toEqual([opened(1)]);
+      expect(vscode.window.showWarningMessage).toHaveBeenCalledTimes(1);
+      await send({ type: 'reload' });
+      await succeed();
+      expect(vscode.window.showWarningMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not used when the panel closes during the opening', async () => {
+      workspace.files.set(FILE, `${text}streams: [{ scope: tb, prefix: p, format: none }]\n`);
+      const { panel, send, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      panel.dispose();
+      await succeed();
+      expect(take()).toEqual([]);
+      expect(workspace.state.size).toBe(0);
+    });
+
+    it('is saved, also while a reload is running', async () => {
+      const { send, succeed } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      await send({ type: 'reload' });
+      await send({
+        type: 'saveLayout',
+        load: 0,
+        rows: [{ divider: 'x' }],
+        asNewFile: false,
+      });
+      expect(workspace.files.get(FILE)).toBe('version: 1\nrows:\n  - divider: x\n');
+    });
+
+    it('is loaded: first the rows, then what changes for the streams', async () => {
+      const { send, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      await send({ type: 'streams', run: 1, streams });
+      take();
+      (vscode.window.showOpenDialog as jest.Mock).mockResolvedValue([workspace.uriOf(FILE)]);
+      await send({ type: 'loadLayout' });
+      expect(take()).toEqual([{ type: 'layout', load: 1, rows: layout }, 'choices']);
+    });
+
+    it('changes with the undo of a load, and tells the streams', async () => {
+      const { send, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      await send({ type: 'streams', run: 1, streams });
+      (vscode.window.showOpenDialog as jest.Mock).mockResolvedValue([workspace.uriOf(FILE)]);
+      await send({ type: 'loadLayout' });
+      take();
+      await send({ type: 'showLayout', load: 0 });
+      expect(take()).toEqual(['choices']);
+      await send({ type: 'showLayout', load: 2 });
+      expect(take()).toEqual([]);
+    });
+
+    it('is loaded also after the run on show has ended, as the page has its rows', async () => {
+      const { send, load, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      await load(1);
+      mockSessions[0].loads[0].reject(new Error('broken'));
+      await settled();
+      expect(take()).toContainEqual({ type: 'error', message: 'broken' });
+      (vscode.window.showOpenDialog as jest.Mock).mockResolvedValue([workspace.uriOf(FILE)]);
+      await send({ type: 'loadLayout' });
+      expect(take()).toEqual([{ type: 'layout', load: 1, rows: layout }]);
+    });
+
+    it('is not loaded before the page has a run', async () => {
+      const { send, fail, take } = start(workspace);
+      await send({ type: 'ready' });
+      await fail();
+      take();
+      (vscode.window.showOpenDialog as jest.Mock).mockResolvedValue([workspace.uriOf(FILE)]);
+      await send({ type: 'loadLayout' });
+      expect(take()).toEqual([]);
+    });
+
+    it('is saved to the file that its rows come from, also after a reload of the page', async () => {
+      const OTHER = '/ws/other.wave.yml';
+      workspace.files.set(OTHER, text);
+      const { send, succeed } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      (vscode.window.showOpenDialog as jest.Mock).mockResolvedValue([workspace.uriOf(OTHER)]);
+      await send({ type: 'loadLayout' });
+      const save = (name: string) =>
+        send({ type: 'saveLayout', load: 0, rows: [{ divider: name }], asNewFile: false });
+      await save('undone');
+      expect(workspace.files.get(FILE)).toContain('divider: undone');
+      expect(workspace.files.get(OTHER)).toBe(text);
+      await send({ type: 'loadLayout' });
+      await send({ type: 'ready' });
+      await succeed();
+      await save('new');
+      expect(workspace.files.get(FILE)).toContain('divider: undone');
+      expect(workspace.files.get(OTHER)).toContain('divider: new');
+    });
+
+    it('is not loaded into a panel that closed while the dialog was open', async () => {
+      const { panel, send, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      take();
+      let answer!: (uris: vscode.Uri[]) => void;
+      (vscode.window.showOpenDialog as jest.Mock).mockImplementation(
+        () => new Promise((resolve) => (answer = resolve))
+      );
+      await send({ type: 'loadLayout' });
+      panel.dispose();
+      answer([workspace.uriOf(FILE)]);
+      await settled();
+      expect(take()).toEqual([]);
+    });
+  });
 
   describe('a request of another run', () => {
     it('is dropped', async () => {

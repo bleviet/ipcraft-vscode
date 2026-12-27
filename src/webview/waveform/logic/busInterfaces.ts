@@ -10,7 +10,7 @@ export interface ChannelVars {
 }
 
 export interface BusInterface {
-  /** Unique in the scope, and the same whatever else the scope has. */
+  /** The bus and the prefix. Unique in the scope, and the same whatever else the scope has. */
   key: string;
   name: string;
   bus: Bus;
@@ -163,7 +163,7 @@ export function findInterfaces(names: readonly string[]): BusInterface[] {
       // As written in the file, not in lowercase.
       const written = names[channels[0].members[0]].slice(0, prefix.length).replace(/[_.]+$/, '');
       found.push({
-        key: `${BUSES.indexOf(bus)} ${prefix}`,
+        key: prefix ? `${bus.key} ${prefix}` : bus.key,
         name: written || bus.nameOf(prefixes.get(prefix)!),
         bus,
         prefix: written,

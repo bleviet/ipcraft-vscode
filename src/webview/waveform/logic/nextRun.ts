@@ -53,7 +53,8 @@ function findSame(items: readonly Named[], before: readonly Named[]): (number | 
   }
   const places = new Array<number | undefined>(items.length).fill(undefined);
   const taken = new Set<number>();
-  for (const keyOf of [({ name, range }: Named) => `${name} ${range}`, ({ name }: Named) => name]) {
+  // The name with its range is as in a path, where `a[1]` can also be a name without a range.
+  for (const keyOf of [({ name, range = '' }: Named) => name + range, ({ name }: Named) => name]) {
     const open = new Map<string, number[]>();
     // Backward, so that `pop` gives the first one.
     for (let at = before.length - 1; at >= 0; at--) {

@@ -88,6 +88,23 @@ describe('messages about packets', () => {
     expect(state.clocks.get(4)).toBe('tb.clk_a');
   });
 
+  it('drops a clock that is no longer picked, and the beats made with it', () => {
+    const pick = (stream: number, clock?: string): PacketToWebviewMessage => ({
+      type: 'clockPicked',
+      stream,
+      clock,
+    });
+    const picked = reduce(formats(1), pick(0, 'tb.clk_a'), pick(4, 'tb.clk_b'), packets(1));
+    const state = reducePacketMessage(picked, pick(0));
+    expect([...state.clocks]).toEqual([[4, 'tb.clk_b']]);
+    expect(state.beats.has(0)).toBe(false);
+    expect(state.formats).toBe(picked.formats);
+    // The page has to ask for them again, each time.
+    expect(
+      [picked, state, reducePacketMessage(state, pick(0))].map((each) => each.unpicked.get(0))
+    ).toEqual([undefined, 1, 2]);
+  });
+
   it('holds formats and clocks in the next run, whose first answer is no pick', () => {
     const other = format(section('all', { data: [field('b', 0, 8)] }));
     const picked: PacketToWebviewMessage = { type: 'clockPicked', stream: 0, clock: 'tb.clk' };

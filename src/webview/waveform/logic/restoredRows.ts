@@ -1,7 +1,7 @@
 /** Brings back the rows of a step, together with what has changed since and is no step. */
 
 import { mapEntries, nextId } from './entryTree';
-import { withPacketRows } from './packetRows';
+import { withPacketRows, type PacketSources } from './packetRows';
 import {
   collapsedState,
   entryKey,
@@ -36,11 +36,28 @@ function identityOf(entry: WaveEntry): Identity {
 
 type EntryIndex = ReadonlyMap<Identity, WaveEntry>;
 
-/** The groups, the fields, and the data of the streams with a format. */
-function indexEntries(entries: readonly WaveEntry[]): EntryIndex {
+/** The signals that have rows of a format, or wait for them, in any of the lists. */
+function streamSignals(...lists: (readonly WaveEntry[])[]): ReadonlySet<number> {
+  const signals = new Set<number>();
+  for (const entries of lists) {
+    forEachEntry(entries, (entry) => {
+      if (entry.kind === 'signal' && (entry.source ?? entry.saved)) {
+        signals.add(entry.varIndex);
+      }
+    });
+  }
+  return signals;
+}
+
+/** The groups, the fields, and some of the signals. */
+function indexEntries(entries: readonly WaveEntry[], signals: ReadonlySet<number>): EntryIndex {
   const index = new Map<Identity, WaveEntry>();
   forEachEntry(entries, (entry) => {
-    if (entry.kind === 'group' || entry.kind === 'field' || 'source' in entry) {
+    const isIndexed =
+      entry.kind === 'signal'
+        ? signals.has(entry.varIndex)
+        : entry.kind === 'group' || entry.kind === 'field';
+    if (isIndexed) {
       index.set(identityOf(entry), entry);
     }
   });
@@ -50,22 +67,64 @@ function indexEntries(entries: readonly WaveEntry[]): EntryIndex {
 /**
  * Gives a list the rows of `target`, coming from the other side `from` of the same step. Packet
  * formats stay as they are now, and so does what the user has collapsed or expanded.
+ * @param isExpecting that of `withPacketRows`.
  */
-export function restoreRows(list: RowList, from: RowState, target: RowState): RowList {
+export function restoreRows(
+  list: RowList,
+  from: RowState,
+  target: RowState,
+  isExpecting = false
+): RowList {
   let next;
   if (list.entries === from.entries && list.packets === target.packets) {
     // The usual case, which must be fast in a long list: nothing has changed since.
-    const rows = createRowList(target.entries, EMPTY_SELECTION);
-    next = { ...rows, selection: target.selection };
+    next = asBefore(target);
   } else {
-    const now = indexEntries(list.entries);
-    const before = indexEntries(from.entries);
-    const entries = withPacketRows(withKeptRows(target.entries, list, now, before), list.packets);
+    const signals = streamSignals(list.entries, from.entries, target.entries);
+    const now = indexEntries(list.entries, signals);
+    const before = indexEntries(from.entries, signals);
+    const after = indexEntries(target.entries, signals);
+    const kept = withKeptRows(target.entries, list, now, before);
+    const entries = withPacketRows(kept, list.packets, isExpecting);
     const selection = selectionIn(entries, target);
-    const collapsed = withStates(entries, selection, now, before);
+    const collapsed = withStates(entries, selection, now, before, after);
     next = withEntries({ entries, selection, renaming: null }, collapsed);
   }
   return { ...list, ...next, reveal: rangeOfActive(next) };
+}
+
+/**
+ * As `restoreRows`, while the formats of the layout can still come: with those that belong to the
+ * step, all rows are there that it can have changed.
+ */
+export function restoreExpectingRows(list: RowList, from: RowState, target: RowState): RowList {
+  const { packets } = from;
+  if (haveSameFormats(list.packets, packets)) {
+    return restoreRows(list, from, target, true);
+  }
+  const then = { ...list, packets, entries: withPacketRows(list.entries, packets, true) };
+  return replaceRows(list, restoreRows(then, from, target, true));
+}
+
+function haveSameFormats(a: PacketSources, b: PacketSources): boolean {
+  return (
+    a.size === b.size &&
+    [...a].every(([signal, { formatKey }]) => b.get(signal)?.formatKey === formatKey)
+  );
+}
+
+/** Gives a list the rows of another layout as they were. Those for other formats wait for them. */
+export function replaceRows(list: RowList, layout: RowState): RowList {
+  const entries = withPacketRows(layout.entries, list.packets, true);
+  const next =
+    entries === layout.entries
+      ? asBefore(layout)
+      : withEntries({ entries, selection: selectionIn(entries, layout), renaming: null }, entries);
+  return { ...list, ...next, reveal: rangeOfActive(next) };
+}
+
+function asBefore({ entries, selection }: RowState): ReturnType<typeof createRowList> {
+  return { ...createRowList(entries, EMPTY_SELECTION), selection };
 }
 
 /** Keeps the packet rows of now on all data whose rows the step has not changed. */
@@ -83,8 +142,10 @@ function withKeptRows(
     }
     const current = now.get(entry.varIndex) as WaveSignal | undefined;
     const old = before.get(entry.varIndex) as WaveSignal | undefined;
-    const isChangedByStep = entry.members !== old?.members;
-    if (!current || isChangedByStep || entry.members === current.members) {
+    const hasRowsOf = (other?: WaveSignal): boolean =>
+      entry.members === other?.members && entry.saved === other?.saved;
+    // A step changes the rows of a format that are different on its other side.
+    if (!current || !hasRowsOf(old) || hasRowsOf(current)) {
       return entry;
     }
     const replaced = keysIn(membersOf(entry));
@@ -92,9 +153,9 @@ function withKeptRows(
       kept.kind !== 'signal' && taken.has(entryKey(kept)) && !replaced.has(entryKey(kept))
         ? { ...kept, id: id++ }
         : kept;
-    const { source, isCollapsed } = current;
-    const members = mapEntries(membersOf(current), withFreeId);
-    return { ...entry, source, isCollapsed, members };
+    const { source, isCollapsed, saved } = current;
+    const members = current.members && mapEntries(current.members, withFreeId);
+    return { ...entry, source, isCollapsed, saved, members };
   });
 }
 
@@ -149,7 +210,8 @@ function withStates(
   entries: readonly WaveEntry[],
   { keys }: Selection,
   now: EntryIndex,
-  before: EntryIndex
+  before: EntryIndex,
+  after: EntryIndex
 ): readonly WaveEntry[] {
   const stateIn = (index: EntryIndex, entry: WaveEntry): boolean | undefined => {
     const found = index.get(identityOf(entry));
@@ -162,9 +224,9 @@ function withStates(
       return entry;
     }
     let isCollapsed = stateIn(now, entry) ?? state;
-    if (entry.kind === 'group' && isCollapsed === stateIn(before, entry)) {
+    if (isCollapsed === stateIn(before, entry)) {
       // Not by the user: adding signals to a group opens it.
-      isCollapsed = state;
+      isCollapsed = stateIn(after, entry) ?? isCollapsed;
     }
     isCollapsed &&= !around.has(entry);
     return isCollapsed === state ? entry : ({ ...entry, isCollapsed } as WaveEntry);

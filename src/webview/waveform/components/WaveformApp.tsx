@@ -47,7 +47,7 @@ function ErrorView({ message, isChanged, wasOnButton, onReload }: ErrorViewProps
 }
 
 export function WaveformApp() {
-  const { state, requestSignals, send, reload } = useWaveformHost();
+  const { state, requestSignals, send, sendLayoutRequest, reload } = useWaveformHost();
   useReloadKey(reload);
   const wasOnButton = useRef(false);
   switch (state.status) {
@@ -68,6 +68,7 @@ export function WaveformApp() {
           state={state}
           requestSignals={requestSignals}
           send={send}
+          sendLayoutRequest={sendLayoutRequest}
           onReload={reload}
         />
       );

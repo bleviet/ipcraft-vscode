@@ -34,6 +34,7 @@ const originOf = (index: number): GroupOrigin => {
     name: `u_${index}`,
     scopePath: `tb.u_${index}`,
     rank: index,
+    layout: { module: `tb.u_${index}` },
   };
   origins.set(index, origin);
   return origin;
@@ -404,7 +405,10 @@ describe('dividers', () => {
 describe('groups inside groups', () => {
   /** 0, u_1 (1, A (2, 3), B (4, 5)), 6 */
   const channel = (name: string, varIndices: number[]): PlannedGroup => ({
-    origin: { key: name, name, scopePath: null, rank: varIndices[0] },
+    origin: {
+      ...{ key: name, name, scopePath: null, rank: varIndices[0] },
+      layout: { module: 'tb', interface: 'axi', channel: name },
+    },
     count: varIndices.length,
     varIndices,
     inner: [],

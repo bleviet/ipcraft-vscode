@@ -8,6 +8,8 @@ import {
   type StreamRequest,
   type WaveformStreamsOptions,
 } from '../../../../providers/waveform/WaveformStreams';
+import { ShownLayout } from '../../../../providers/waveform/ShownLayout';
+import { LayoutUnit, type StreamChoice } from '../../../../providers/waveform/LayoutUnit';
 import { FormatSearch } from '../../../../providers/waveform/FormatSearch';
 import { PanelFormats } from '../../../../providers/waveform/PanelFormats';
 import type {
@@ -160,10 +162,12 @@ describe('WaveformStreams', () => {
       get: (key: string, fallback: unknown) => memory.get(key) ?? fallback,
       update: (key: string, value: unknown) => Promise.resolve(void memory.set(key, value)),
     };
+    const waveform = vscode.Uri.file(path.join(root, 'sim/run.vcd'));
+    const shown = new ShownLayout(memento as unknown as vscode.Memento, waveform);
     const controller = new WaveformStreams({
-      waveform: vscode.Uri.file(path.join(root, 'sim/run.vcd')),
+      waveform,
       streams,
-      memento: memento as unknown as vscode.Memento,
+      shown,
       formats: new PanelFormats(),
       search: newSearch(),
       loadBeats: (requested, format) =>
@@ -178,6 +182,7 @@ describe('WaveformStreams', () => {
     await settle();
     return {
       controller,
+      shown,
       send: async (request: StreamRequest) => {
         controller.handle(request);
         await settle();
@@ -276,6 +281,80 @@ describe('WaveformStreams', () => {
       expect(take()).toEqual([]);
       await remove('source.ip.yml');
       expect(takeFormats()).toEqual([{ stream: 0 }]);
+    });
+  });
+
+  describe('another layout on show', () => {
+    /** Loads a layout with these choices and returns the one before. */
+    async function load(shown: ShownLayout, choices: StreamChoice[]) {
+      const before = shown.unit;
+      await shown.show(before.loaded(vscode.Uri.file(path.join(root, 'b.wave.yml')), choices));
+      return before;
+    }
+    const formatA = () => ({ file: path.join(root, 'x.pkt.yml'), name: 'a' });
+
+    it('posts the clocks and formats that change, and only those', async () => {
+      await write('x.pkt.yml', pkt('a'));
+      const { controller, shown } = await open();
+      take();
+      const before = await load(shown, [{ ...video, format: formatA(), clock: 'tb.clk' }]);
+      controller.onChoicesReplaced();
+      await settle();
+      expect(take()).toEqual([
+        { type: 'clockPicked', stream: 0, clock: 'tb.clk' },
+        {
+          type: 'packetFormats',
+          formats: [
+            { stream: 0, format: expect.objectContaining({ file: 'x.pkt.yml' }) as unknown },
+          ],
+        },
+      ]);
+      controller.onChoicesReplaced();
+      await settle();
+      expect(take()).toEqual([]);
+
+      await shown.show(before);
+      controller.onChoicesReplaced();
+      await settle();
+      expect(take()).toEqual([
+        { type: 'clockPicked', stream: 0 },
+        { type: 'packetFormats', formats: [{ stream: 0 }] },
+      ]);
+    });
+
+    it('reports a format whose file is gone', async () => {
+      const { controller, shown } = await open([video]);
+      take();
+      const format = { file: path.join(root, 'gone.pkt.yml'), name: 'a' };
+      await load(shown, [{ ...video, format }]);
+      controller.onChoicesReplaced();
+      await settle();
+      expect(takeFormats()).toEqual([
+        { stream: 0, error: expect.stringContaining('gone.pkt.yml') as unknown },
+      ]);
+    });
+
+    it('does not get what was picked for the one before', async () => {
+      await write('x.pkt.yml', pkt('a'));
+      const { controller, shown, send } = await open([video]);
+      take();
+      let before!: ShownLayout['unit'];
+      const pickAfterLoad = (label: string) =>
+        showQuickPick.mockImplementationOnce(async (items: Item[]) => {
+          before = await load(shown, []);
+          controller.onChoicesReplaced();
+          return items.find((item) => item.label === label);
+        });
+      pickAfterLoad('tb.clk');
+      await send({ type: 'pickClock', run: 1, stream: 0, candidates: ['tb.clk'] });
+      expect(take()).toEqual([]);
+      expect(shown.unit.clockOf(video)).toBeUndefined();
+      expect(before.clockOf(video)).toBe('tb.clk');
+
+      pickAfterLoad('a');
+      await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [] });
+      expect(takeFormats()).toEqual([{ stream: 0 }]);
+      expect(before.formatOf(video)).toEqual(formatA());
     });
   });
 
@@ -814,6 +893,24 @@ describe('WaveformStreams', () => {
       { type: 'clockPicked', stream: 1, clock: 'tb.clk_b' },
       { type: 'packetFormats' },
     ]);
+  });
+
+  it('takes back a clock of the run before that is not chosen any more', async () => {
+    const key = 'ipcraft.waveform.streams:sim/run.vcd';
+    memory.set(key, { 'tb.u_video.u_source|axis': { clock: 'tb.clk' } });
+    const formats = new PanelFormats();
+    const clocks = () => take().filter(({ type }) => type === 'clockPicked');
+    const first = await open(undefined, { formats });
+    expect(clocks()).toEqual([{ type: 'clockPicked', stream: 0, clock: 'tb.clk' }]);
+
+    // The run ends, and another layout comes on show without one.
+    first.controller.dispose();
+    await first.shown.show(new LayoutUnit());
+    first.controller.onChoicesReplaced();
+    await open(undefined, { formats });
+    expect(clocks()).toEqual([{ type: 'clockPicked', stream: 0 }]);
+    await open(undefined, { formats });
+    expect(clocks()).toEqual([]);
   });
 
   it('ignores requests after the end', async () => {

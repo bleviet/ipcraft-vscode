@@ -23,6 +23,8 @@ interface PacketStreamsOptions {
   packets: PacketState;
   supply: Supply;
   rows: readonly ListRow[];
+  /** Called before the user is asked for a format. */
+  onPickFormat: () => void;
   send: (request: RunRequest) => void;
 }
 
@@ -51,10 +53,11 @@ export function usePacketStreams({
   packets,
   supply,
   rows,
+  onPickFormat,
   send,
 }: PacketStreamsOptions): PacketStreams {
   const findStream = useMemo(() => streamFinder(streams), [streams]);
-  const { formats, clocks, beats } = packets;
+  const { formats, clocks, unpicked, beats } = packets;
 
   // Before the next frame, which can ask for beats: formats of the run before are there already.
   useLayoutEffect(() => {
@@ -72,8 +75,14 @@ export function usePacketStreams({
     [tree, streams, clocks]
   );
 
-  /** The clock that the beats of each stream of this run were last asked for with. */
-  const requested = useMemo(() => new Map<number, number>(), [streams]);
+  /**
+   * The clock that the beats of each stream of this run were last asked for with, and how often a
+   * clock had been given up by then: the beats are dropped with it, also when the next is the same.
+   */
+  const requested = useMemo(
+    () => new Map<number, { clock: number; unpicked?: number }>(),
+    [streams]
+  );
   const load = useCallback(
     (inView: readonly ListRow[]) => {
       if (supply !== 'open') {
@@ -86,15 +95,21 @@ export function usePacketStreams({
       );
       shown.forEach((stream) => {
         const clock = clockOf(stream).signalId;
-        const isNew = clock !== undefined && requested.get(stream) !== clock;
-        if (isNew && !streams[stream].isGone && formats.get(stream)?.format) {
-          requested.set(stream, clock);
+        const last = requested.get(stream);
+        const isNew = last?.clock !== clock || last?.unpicked !== unpicked.get(stream);
+        if (
+          clock !== undefined &&
+          isNew &&
+          !streams[stream].isGone &&
+          formats.get(stream)?.format
+        ) {
+          requested.set(stream, { clock, unpicked: unpicked.get(stream) });
           const signals = streamSignals(tree, streams[stream], clock);
           send({ type: 'loadPackets', stream, signals });
         }
       });
     },
-    [tree, streams, formats, clockOf, supply, requested, send]
+    [tree, streams, formats, unpicked, clockOf, supply, requested, send]
   );
   const showPackets = useRowsInView(rows, load);
 
@@ -104,7 +119,8 @@ export function usePacketStreams({
       const unknown = candidates.size > 0 ? 'choosable' : 'none';
       return {
         format: formats.get(stream)!,
-        beats: beats.get(stream),
+        // Those that are late were made with a clock that has been given up.
+        beats: signalId === undefined ? undefined : beats.get(stream),
         clock: signalId === undefined ? unknown : 'known',
         supply,
         isGone: streams[stream].isGone === true,
@@ -123,8 +139,10 @@ export function usePacketStreams({
     const pickClock = (): void =>
       send({ type: 'pickClock', stream: index, candidates: [...candidates.keys()] });
     return {
-      pickFormat: () =>
-        send({ type: 'pickPacketFormat', stream: index, alike: streamsLike(streams, stream) }),
+      pickFormat: () => {
+        onPickFormat();
+        send({ type: 'pickPacketFormat', stream: index, alike: streamsLike(streams, stream) });
+      },
       pickClock: candidates.size > 0 ? pickClock : undefined,
       needsClock: signalId === undefined && formats.get(index)?.format !== undefined,
     };

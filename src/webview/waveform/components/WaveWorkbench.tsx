@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { usePacketStreams } from '../hooks/usePacketStreams';
+import { useReturningFocus } from '../hooks/useReturningFocus';
 import { useRowList } from '../hooks/useRowList';
+import { useSaveLayout } from '../hooks/useSaveLayout';
+import { useShowLayout } from '../hooks/useShowLayout';
 import { useSignalsInView } from '../hooks/useSignalsInView';
 import { useTextUndo } from '../hooks/useTextUndo';
-import type { RunRequest } from '../hooks/useWaveformHost';
+import type { LayoutRequest, RunRequest } from '../hooks/useWaveformHost';
 import { initialColumnWidths, MIN_TREE_WIDTH } from '../logic/columnWidths';
 import { createGroupPlanner } from '../logic/groupPlan';
 import type { OpenedState } from '../logic/messageState';
@@ -33,18 +36,26 @@ interface WaveWorkbenchProps {
   state: OpenedState;
   requestSignals: (signalIds: number[]) => void;
   send: (request: RunRequest) => void;
+  sendLayoutRequest: (request: LayoutRequest) => void;
   onReload: () => void;
 }
 
-export function WaveWorkbench({ state, requestSignals, send, onReload }: WaveWorkbenchProps) {
-  const { run, signals, packets, supply, notice, reload } = state;
+export function WaveWorkbench({
+  state,
+  requestSignals,
+  send,
+  sendLayoutRequest,
+  onReload,
+}: WaveWorkbenchProps) {
+  const { run, signals, packets, supply, layout, notice, reload } = state;
   const { tree, interfaces, streams, timescale } = run;
   const { hierarchy } = tree;
   const planGroups = useMemo(() => createGroupPlanner(tree, interfaces), [tree, interfaces]);
   const [view] = useState(() => new WaveView(run.endTime, flushSync));
   const { formats } = packets;
   const sources = useMemo(() => packetSources(streams, formats), [streams, formats]);
-  const { list, canUndo, canRedo, dispatch } = useRowList(sources);
+  const { list, load, canUndo, canRedo, dispatch } = useRowList(sources, layout);
+  useShowLayout(load, layout, sendLayoutRequest);
   const [initialWidths] = useState(() => initialColumnWidths(window.innerWidth));
   const [treeWidth, setTreeWidth] = useState(initialWidths.tree);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -57,6 +68,7 @@ export function WaveWorkbench({ state, requestSignals, send, onReload }: WaveWor
     packets,
     supply,
     rows: list.rows,
+    onPickFormat: () => dispatch({ type: 'pickFormat' }),
     send,
   });
 
@@ -84,7 +96,8 @@ export function WaveWorkbench({ state, requestSignals, send, onReload }: WaveWor
 
   const shownRun = useRef(run);
   useLayoutEffect(() => {
-    if (shownRun.current !== run) {
+    // A layout can add signals to the run on show.
+    if (shownRun.current.id !== run.id) {
       view.changeRun(run.endTime, stepRatio(shownRun.current.timescale, run.timescale));
       shownRun.current = run;
     }
@@ -95,6 +108,7 @@ export function WaveWorkbench({ state, requestSignals, send, onReload }: WaveWor
     searchRef.current?.select();
   }, []);
 
+  useReturningFocus(gridRef);
   useTextUndo();
   // Unlike the other keys, Ctrl+F works everywhere, as in the other viewers. Ctrl+A belongs to
   // the lists and the text inputs; elsewhere it must not select the text of the page. Undo is for
@@ -127,6 +141,12 @@ export function WaveWorkbench({ state, requestSignals, send, onReload }: WaveWor
       gridRef.current?.focus({ preventScroll: true });
     }
   };
+
+  const { entries } = list;
+  const saveLayout = useSaveLayout({
+    ...{ hierarchy, entries, load, acceptName },
+    send: sendLayoutRequest,
+  });
 
   const runAction = (action: WaveAction): void => {
     acceptName();
@@ -184,6 +204,11 @@ export function WaveWorkbench({ state, requestSignals, send, onReload }: WaveWor
         canUngroup={hasSelectedGroup(list)}
         onAction={runAction}
         onRadixChange={(next) => dispatch({ type: 'setRadix', radix: next })}
+        onSaveLayout={() => saveLayout(false)}
+        onLoadLayout={() => {
+          acceptName();
+          sendLayoutRequest({ type: 'loadLayout' });
+        }}
         onReload={onReload}
       />
       <FileBar

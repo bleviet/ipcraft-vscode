@@ -45,6 +45,11 @@ export function isReloadKey(press: KeyPress): boolean {
   return isCommand && press.key.toLowerCase() === 'r';
 }
 
+/** Ctrl+S or Cmd+S, and with Shift for another file. */
+export function isSaveKey(press: KeyPress): boolean {
+  return (press.ctrlKey || press.metaKey) && !press.altKey && press.key.toLowerCase() === 's';
+}
+
 /** Undo with Ctrl+Z, redo with Ctrl+Y or Ctrl+Shift+Z; on macOS with Cmd. */
 export function historyKeyAction(
   press: KeyPress

@@ -33,6 +33,18 @@ describe('finding bus interfaces', () => {
     ]);
   });
 
+  it('gives keys that layout files can hold', () => {
+    const names = [
+      ...withPrefix('s_axil_', LITE),
+      ...withPrefix('M_AXIS_', 'tdata tvalid'),
+      ...withPrefix('avm_', 'address read readdata'),
+      ...withPrefix('', 'data valid ready'),
+    ];
+    expect(findInterfaces(names).map(({ key }) => key)).toEqual([
+      ...['axi s_axil_', 'axi_stream m_axis_', 'avalon_mm avm_', 'avalon_st'],
+    ]);
+  });
+
   it('finds the ports that only AXI4 has, also where one name ends with another', () => {
     const names = withPrefix(
       'm_axi_',

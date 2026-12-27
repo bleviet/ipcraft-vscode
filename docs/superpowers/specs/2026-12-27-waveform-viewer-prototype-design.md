@@ -679,3 +679,87 @@ a run under examination is not replaced.
   asked for at once.
 - With an unchanged hierarchy of 100 000 variables the renumbering stays below
   100 ms.
+
+## Part K: signal layouts
+
+A layout is what `wave.do` is in ModelSim: the signals on show with their groups,
+names, dividers and radixes. It is a YAML file that people can read, edit, compare
+and keep in version control.
+
+### What the user sees
+
+- `Ctrl+S` (`Cmd+S`) or the toolbar button "Save" saves the layout. The first time
+  a dialog asks for the file and suggests `<waveform>.wave.yml` beside the
+  waveform; afterwards it saves without a question. `Ctrl+Shift+S` always asks.
+  The status bar says where it was saved.
+- The toolbar button "Load layout" asks for a file. Its rows replace those on show,
+  as one step that `Ctrl+Z` takes back. The keys work wherever the focus is.
+- When a waveform is opened, its layout comes back by itself: the file of the
+  layout last on show for this waveform in this workspace, else `<waveform>.wave.yml` beside
+  it. This is no undo step. `sim.ghw` and `sim.fst` share `sim.wave.yml`.
+- A layout can be loaded for another waveform. The row of a signal that the file
+  does not have says "Not in this run", as after a reload, and is saved again.
+- A file that cannot be read or is no layout: a message with the reason and the
+  place. At the opening, the waveform then opens without a layout.
+- A reload does not read the layout again; the rows on show stay.
+- Nothing is saved without the user asking for it.
+
+### What is saved
+
+| Saved | Not saved |
+|---|---|
+| Signals by full path with range, in order | Values |
+| Groups with name, collapsed state, and what they were made for, so signals added later still join them | Selection, scroll position, undo history |
+| Dividers | Zoom and cursors, as they belong to one run |
+| Radixes other than hexadecimal | Column widths, search text, state of the tree |
+| Arranged packet rows: fields, their radixes, groups between them | Packet rows as the format gives them |
+| Packet formats and clocks that the user has chosen | Those found by name or by an `.ip.yml` |
+
+```yaml
+version: 1
+rows:
+  - group: u_video
+    origin:
+      module: bus_protocols.u_video
+    rows:
+      - signal: bus_protocols.u_video.clk
+      - signal: bus_protocols.u_video.level[7:0]
+        radix: unsigned
+  - divider: Output
+streams:
+  - scope: bus_protocols.u_video.u_axi4_stream
+    prefix: axis
+    format: streams.pkt.yml#sample_block
+```
+
+### Rules
+
+- `src/shared/waveLayout.ts` is the format. The page makes rows from the entries and
+  entries from the rows; the host reads, checks and writes the file, and handles
+  `streams`.
+- A signal is looked up by path and range, then by path alone (another width). Of
+  several with the same path each is used once.
+- Formats and clocks of the streams: the layout file counts, and the workspace state
+  holds only what the user has chosen since the layout was last saved or loaded, which
+  goes before the file. Saving writes both into the file and clears the state; loading
+  clears it for what the file names. So a change of the file by someone else counts at
+  the next opening. Without a layout file the state keeps the choices as before.
+- A layout is one unit: its rows, its file, and the formats and clocks chosen for its
+  streams. Undo and redo over a load change all of them together, so `Ctrl+S` after the
+  undo of a load writes the layout from before it, complete, to its own file, or asks if
+  it had none. This is the exception to Part I, where an undo leaves formats alone. A
+  save that was asked for before a load was on show belongs to the layout before it.
+  "Save as" changes the file of the layout on show only.
+- What the next opening brings back is the layout that was on show last, as far as it
+  was saved, with the choices made since.
+- A layout can come from someone else: text of the file, and file names, never become a
+  link in a message, and no file keeps the waveform from opening.
+- Arranged packet rows apply when the stream has a format of the name they were
+  saved for. Until then, and while the signal is missing, they are kept as they were
+  read and saved again unchanged. Fields that the format no longer has are left out.
+- Saving over a file whose content is not what the viewer last read or wrote asks
+  first, since it may have been edited by hand.
+- The file is written as a whole; comments in it are not kept. Unknown keys are
+  ignored when reading. `version` above 1 is refused with a message.
+- With the big design (175 000 signals all shown) saving and loading each take less
+  than about 3 s and do not freeze the page for more than 0.5 s.

@@ -1,17 +1,16 @@
-import * as vscode from 'vscode';
+import type * as vscode from 'vscode';
 import { WaveformPanel } from '../../../../providers/waveform/WaveformPanel';
 import type {
   WaveformToExtensionMessage,
   WaveformToWebviewMessage,
 } from '../../../../shared/messages/waveform';
+import { mockWorkspaceFiles } from './workspaceFiles';
 
-/** A panel for a file, with the page replaced by `send` and the messages it gets. */
-export function openPanel(fsPath: string) {
-  (vscode.Uri.joinPath as jest.Mock).mockImplementation(
-    (base: { fsPath: string }, ...segments: string[]) => ({
-      fsPath: [base.fsPath, ...segments].join('/'),
-    })
-  );
+/**
+ * A panel for a file, with the page replaced by `send` and the messages it gets. The file itself
+ * is read from disk, its layout from `workspace`.
+ */
+export function openPanel(fsPath: string, workspace = mockWorkspaceFiles()) {
   const posted: WaveformToWebviewMessage[] = [];
   let send!: (message: WaveformToExtensionMessage) => void;
   const webview = {
@@ -25,13 +24,17 @@ export function openPanel(fsPath: string) {
     },
   };
   const panel = new WaveformPanel(
-    { scheme: 'file', fsPath } as vscode.Uri,
+    workspace.uriOf(fsPath),
     webview as unknown as vscode.Webview,
-    { extensionUri: { fsPath: '/ext' }, workspaceState: {} } as vscode.ExtensionContext
+    {
+      extensionUri: workspace.uriOf('/ext'),
+      workspaceState: workspace.memento,
+    } as vscode.ExtensionContext
   );
   return {
     panel,
     send,
+    workspace,
     /** The messages since the last call. */
     take: () => posted.splice(0),
   };

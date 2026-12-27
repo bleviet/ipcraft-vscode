@@ -10,6 +10,8 @@ export interface BusChannel {
 }
 
 export interface Bus {
+  /** Tells the buses apart. Layout files have it, so it must stay as it is. */
+  key: string;
   /** Set for a stream: its name in the bus definitions. */
   stream?: WaveStream['bus'];
   /** The name of the bus, given the ports that an interface has. */
@@ -31,6 +33,7 @@ const addressPorts = (channel: 'aw' | 'ar'): string[] =>
 /** In the order in which they are looked for: a variable belongs to the first match only. */
 export const BUSES: readonly Bus[] = [
   {
+    key: 'axi',
     nameOf: (ports) => ([...ports].some((port) => AXI4_ONLY.test(port)) ? 'AXI4' : 'AXI4-Lite'),
     needs: [
       ['awaddr', 'awvalid', 'awready'],
@@ -48,6 +51,7 @@ export const BUSES: readonly Bus[] = [
     ],
   },
   {
+    key: 'axi_stream',
     stream: 'axi_stream',
     nameOf: () => 'AXI4-Stream',
     needs: [['tdata', 'tvalid']],
@@ -62,6 +66,7 @@ export const BUSES: readonly Bus[] = [
     ],
   },
   {
+    key: 'avalon_mm',
     nameOf: () => 'Avalon-MM',
     needs: [
       ['address', 'read', 'readdata'],
@@ -80,6 +85,7 @@ export const BUSES: readonly Bus[] = [
     ],
   },
   {
+    key: 'avalon_st',
     stream: 'avalon_st',
     nameOf: () => 'Avalon-ST',
     needs: [

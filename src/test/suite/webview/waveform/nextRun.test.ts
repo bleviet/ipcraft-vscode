@@ -100,6 +100,15 @@ describe('the hierarchy of the next run', () => {
     expect(shown(runs(file('d[1:0]', 'd[7:4]'), file('d[7:4]', 'd[3:0]')))).toEqual(['d 1', 'd 0']);
   });
 
+  it('knows a bit of a vector also as a name without a range', () => {
+    const before = file('mem[1]', 'mem[2]');
+    const after: WaveHierarchy = {
+      ...{ scopes: [], enums: [] },
+      vars: ['mem[2]', 'mem[1]'].map((name, signalId) => ({ name, scope: -1, signalId, width: 1 })),
+    };
+    expect(shown(nextHierarchy(before, after))).toEqual(['mem[1] 1', 'mem[2] 0']);
+  });
+
   it('tells modules of one name apart by their order', () => {
     const next = runs(file('tb.u.a', 'tb.#u.a'), file('tb.u.b', 'tb.u.a', 'tb.#u.a', 'tb.##u.a'));
     expect(shown(next)).toEqual(['tb.u.a 1', 'tb.u.a 2', 'tb.u.b 0', 'tb.u.a 3']);

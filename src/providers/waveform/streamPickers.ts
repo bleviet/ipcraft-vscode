@@ -5,8 +5,9 @@ import type { FormatRef } from '../../services/packetFormat/streamFormats';
 import { escapeIcons } from '../systemDiagram/pickCompareBase';
 import type { WaveStream } from '../../shared/messages/waveform';
 import { normalizePath } from '../../shared/packetFormat';
+import type { FormatChoice } from './LayoutUnit';
+import { showError } from './notifications';
 import { formatsOfFile, type FormatCandidate } from './PacketFormatFiles';
-import type { FormatChoice } from './StreamChoices';
 
 type Item<T> = vscode.QuickPickItem & { value?: T };
 
@@ -92,7 +93,7 @@ async function browse({
   }
   const formats = fitting(formatsOfFile(normalizePath(uri.fsPath)));
   if (formats.length === 0) {
-    void vscode.window.showErrorMessage(
+    showError(
       `${vscode.workspace.asRelativePath(uri, false)} is invalid or has no packet format for ${stream.bus} with ${stream.dataWidth} data bits.`
     );
     return undefined;

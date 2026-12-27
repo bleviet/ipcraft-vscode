@@ -12,6 +12,7 @@ export function useVisibleRows(
   count: number
 ): RowRange {
   const [range, setRange] = useState<RowRange>({ first: 0, end: 0 });
+  const [isMounted, setIsMounted] = useState(false);
 
   const measure = useCallback(() => {
     const scroller = scrollerRef.current;
@@ -27,6 +28,8 @@ export function useVisibleRows(
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) {
+      // A list inside the scroller has its effects first. React renders again before the frame.
+      setIsMounted(true);
       return;
     }
     measure();
@@ -39,7 +42,7 @@ export function useVisibleRows(
       observer.disconnect();
       scroller.removeEventListener('scroll', onScroll);
     };
-  }, [scrollerRef, measure]);
+  }, [scrollerRef, measure, isMounted]);
 
   return range;
 }

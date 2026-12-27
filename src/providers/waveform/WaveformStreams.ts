@@ -29,15 +29,17 @@ import {
 } from '../../shared/packetFormat';
 import { Logger } from '../../utils/Logger';
 import type { FormatSearch, FoundFormats } from './FormatSearch';
+import { showError } from './notifications';
 import type { FormatCandidate } from './PacketFormatFiles';
 import type { PanelFormats } from './PanelFormats';
-import { StreamChoices } from './StreamChoices';
+import type { ShownLayout } from './ShownLayout';
 import { pickClock, pickForAll, pickFormat } from './streamPickers';
 
 export interface WaveformStreamsOptions {
   waveform: vscode.Uri;
   streams: WaveStream[];
-  memento: vscode.Memento;
+  /** The layout with the choices for the streams. */
+  shown: ShownLayout;
   /** These two are shared by all runs of the file. */
   formats: PanelFormats;
   search: FormatSearch;
@@ -73,7 +75,6 @@ const messageOf = (error: unknown): string =>
 
 export class WaveformStreams implements vscode.Disposable {
   private readonly logger = new Logger('WaveformStreams');
-  private readonly choices: StreamChoices;
   private states: StreamState[];
   private found: FoundFormats | undefined;
   private readonly searched: Promise<void>;
@@ -82,15 +83,10 @@ export class WaveformStreams implements vscode.Disposable {
   private disposed = false;
 
   constructor(private readonly options: WaveformStreamsOptions) {
-    const { memento, waveform, streams } = options;
-    this.choices = new StreamChoices(memento, waveform);
+    const { streams } = options;
     this.states = streams.map(() => ({}));
-    streams.forEach((stream, index) => {
-      const clock = this.choices.clockOf(stream);
-      if (clock !== undefined) {
-        this.post({ type: 'clockPicked', stream: index, clock });
-      }
-    });
+    // All of them, as the page can be a new one.
+    this.postClocks((clock) => clock !== undefined);
     this.searched = this.search();
   }
 
@@ -113,14 +109,38 @@ export class WaveformStreams implements vscode.Disposable {
     }
   }
 
+  /** Another layout is on show: posts what changes with its choices. */
+  onChoicesReplaced(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.postClocks();
+    this.update();
+  }
+
   dispose(): void {
     this.disposed = true;
+  }
+
+  /** Posts the clocks that the page does not have, and those that `isAsked` selects. */
+  private postClocks(isAsked: (clock?: string) => boolean = () => false): void {
+    this.options.streams.forEach((stream, index) => {
+      const clock = this.options.shown.unit.clockOf(stream);
+      if (clock !== this.options.formats.clockOf(stream) || isAsked(clock)) {
+        this.postClock(index, clock);
+      }
+    });
+  }
+
+  private postClock(stream: number, clock: string | undefined): void {
+    this.options.formats.setClock(this.options.streams[stream], clock);
+    this.post({ type: 'clockPicked', stream, ...(clock !== undefined && { clock }) });
   }
 
   private readonly onPickError = (error: unknown): void => {
     this.logger.error('Failed to choose for a stream', error as Error);
     if (!this.disposed) {
-      void vscode.window.showErrorMessage(messageOf(error));
+      showError(messageOf(error));
     }
   };
 
@@ -227,7 +247,7 @@ export class WaveformStreams implements vscode.Disposable {
   }
 
   private assignedTo(stream: WaveStream): Assigned | undefined {
-    const choice = this.choices.formatOf(stream);
+    const choice = this.options.shown.unit.formatOf(stream);
     if (choice) {
       return choice === 'none' ? undefined : { ref: choice, reason: 'chosen' };
     }
@@ -300,6 +320,8 @@ export class WaveformStreams implements vscode.Disposable {
     if (!this.found) {
       throw new Error('The packet formats of the workspace could not be read.');
     }
+    const { shown } = this.options;
+    const { unit } = shown;
     const { files, library } = this.found;
     const fitting = (candidates: FormatCandidate[]) =>
       filterCandidates(candidates, streamFilter(stream, library));
@@ -309,7 +331,7 @@ export class WaveformStreams implements vscode.Disposable {
       named: fitting(named),
       others: fitting(others),
       fitting,
-      hasChoice: this.choices.formatOf(stream) !== undefined,
+      hasChoice: unit.formatOf(stream) !== undefined,
       waveform: this.options.waveform,
       isCancelled: () => this.disposed,
     });
@@ -321,18 +343,23 @@ export class WaveformStreams implements vscode.Disposable {
       return;
     }
     const chosen = applies.all ? [index, ...alike] : [index];
-    await this.choices.rememberFormat(
+    await shown.choose(
+      unit,
       chosen.map((i) => this.options.streams[i]),
-      choice
+      { format: choice }
     );
     this.update(chosen);
   }
 
   private async pickClock(index: number, stream: WaveStream, candidates: string[]): Promise<void> {
+    const { shown } = this.options;
+    const { unit } = shown;
     const clock = await pickClock(stream, candidates);
     if (clock !== undefined && !this.disposed) {
-      await this.choices.rememberClock(stream, clock);
-      this.post({ type: 'clockPicked', stream: index, clock });
+      await shown.choose(unit, [stream], { clock });
+      if (unit === shown.unit) {
+        this.postClock(index, clock);
+      }
     }
   }
 }
