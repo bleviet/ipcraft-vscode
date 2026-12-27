@@ -35,6 +35,24 @@ describe('waveKeyAction', () => {
     expect(press('q')).toBeNull();
   });
 
+  it('moves rows with Alt and an arrow key', () => {
+    const moveUp = { type: 'moveRows', direction: -1, isRepeat: false };
+    expect(press('ArrowUp', { altKey: true })).toEqual(moveUp);
+    expect(press('ArrowDown', { altKey: true, repeat: true })).toEqual({
+      ...{ type: 'moveRows', direction: 1, isRepeat: true },
+    });
+    for (const modifier of ['ctrlKey', 'metaKey', 'shiftKey']) {
+      expect(press('ArrowUp', { altKey: true, [modifier]: true })).toBeNull();
+    }
+    expect(press('k', { altKey: true })).toBeNull();
+    expect(press('ArrowUp')).toEqual({ type: 'move', direction: -1, isExtending: false });
+  });
+
+  it('leaves with a press of Escape, not with one held since something else', () => {
+    expect(press('Escape')).toEqual({ type: 'leave' });
+    expect(press('Escape', { repeat: true })).toBeNull();
+  });
+
   it('deletes once while the key is held', () => {
     expect(press('Delete')).toEqual({ type: 'remove' });
     expect(press('Delete', { repeat: true })).toBeNull();

@@ -482,6 +482,60 @@ body {
   outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder));
 }
 
+.wave-row[data-dragged='true'] {
+  opacity: 0.4;
+}
+
+/* The table has the pointer during a drag, wherever that is. */
+.wave-table[data-drag],
+.wave-table[data-drag] .wave-row {
+  cursor: grabbing;
+}
+
+.wave-table[data-drag='none'],
+.wave-table[data-drag='none'] .wave-row {
+  cursor: no-drop;
+}
+
+.wave-drop-target {
+  position: absolute;
+  left: 0;
+  max-width: 70%;
+  background: var(--vscode-list-dropBackground, transparent);
+  outline: 1px dashed var(--vscode-contrastActiveBorder, transparent);
+  outline-offset: -1px;
+}
+
+.wave-drop-line-area {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Sticky, so that it does not cover the header and the ruler above a row that is half in view. */
+.wave-drop-line {
+  position: sticky;
+  height: 2px;
+  background: var(--vscode-list-dropBetweenBackground, var(--vscode-focusBorder));
+}
+
+.wave-drag-label {
+  position: fixed;
+  z-index: 20;
+  top: 12px;
+  left: 12px;
+  max-width: 300px;
+  padding: 2px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
+  background: var(--vscode-list-activeSelectionBackground, var(--vscode-editor-background));
+  border: 1px solid var(--vscode-contrastBorder, transparent);
+  border-radius: 10px;
+}
+
 /* With no selected row to carry it, the focus shows on the header. */
 .wave-table:focus-visible:not([aria-activedescendant]) .wave-table-header {
   outline: 1px solid var(--vscode-focusBorder);

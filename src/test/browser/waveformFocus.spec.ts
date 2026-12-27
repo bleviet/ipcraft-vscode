@@ -122,3 +122,21 @@ test('does not lose the focus in a signal panel that gets hidden', async ({ page
   await comeBack(page);
   await expect(grid(frame)).toBeFocused();
 });
+
+test('ends a drag of rows when VS Code takes the focus', async ({ page }) => {
+  const frame = await openInFrame(page);
+  const [from, to] = [
+    (await frame.locator('.wave-row').nth(2).boundingBox())!,
+    (await frame.locator('.wave-row').nth(0).boundingBox())!,
+  ];
+  await page.mouse.move(from.x + 60, from.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 60, to.y + 4, { steps: 3 });
+  await expect(frame.locator('.wave-drop-line')).toBeVisible();
+  await leave(page, frame);
+  await expect(frame.locator('.wave-drop-line')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(frame.locator('.wave-row').nth(2)).toContainText('s_2');
+  await comeBack(page);
+  await expect(grid(frame)).toBeFocused();
+});

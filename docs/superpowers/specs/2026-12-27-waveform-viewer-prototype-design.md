@@ -801,3 +801,64 @@ streams:
   it is that of the text, as the highlights of some themes are hard to read there.
 - With all 175 000 signals of the big design shown, an update takes less than about
   20 ms, and nothing is computed while the panel is hidden.
+
+## Part M: moving rows by drag and drop
+
+### What the user sees
+
+- Rows of the name and value columns can be dragged with the primary button: signals,
+  groups with all they have, dividers, and packet rows. A drag starts after 4 pixels;
+  until then it is a click.
+- Dragging a selected row takes the whole selection along, in display order and as one
+  block. Another row is selected by the press and dragged alone. So pressing a selected
+  row without a modifier key selects it alone only on release, when nothing was dragged.
+- When the selection is one group, a row inside it is dragged alone too, as a group stays
+  selected after it was added or moved. The header moves the group.
+- While dragging, the dragged rows are dimmed, a label at the pointer names the row or
+  says "3 rows", and a line over the whole width shows where they will land. The line
+  starts at the indent of the new place, and the header of the group they go into is
+  highlighted. Without a line, a release changes nothing.
+- Near the upper and lower edge the rows scroll, faster toward the edge. The wheel
+  scrolls too.
+- `Escape` cancels, and so does losing the pointer or the focus of the window. The other
+  keys for the rows and the waves do nothing during a drag. Saving the layout, which is
+  that from before the drop, and reloading still work.
+- After the drop the moved rows stay selected, and nothing scrolls. A drop is one undo step.
+- `Alt+Up` and `Alt+Down` move the selected rows by one place, for use without a pointer.
+  A held key is one undo step.
+
+### Where rows land
+
+| Pointer | Place |
+|---|---|
+| Upper half of a row | Before it, in its group |
+| Lower half of a row without visible rows below it as members | After it |
+| Lower half of the header of an open group | First in the group |
+| Middle half of the header of a collapsed group | Last in the group, which stays collapsed. The quarters above and below it: before and after the group |
+| Below the last row | At the end, outside all groups |
+
+- After the last row of a group there is more than one place: in the group, or after it,
+  and the same for the groups around it. The indent nearest to the pointer decides, so
+  moving it to the left leaves the group. The highlighted header and the start of the line
+  show it. The upper half of the row that follows means the same places.
+- `Alt+Up` goes to the place before the visible row above the selection, or to the end of
+  the group when that row is the last one of an open group; `Alt+Down` the other way
+  round. So the rows walk through open groups and past collapsed ones.
+
+### Rules
+
+- Packet rows stay below the data of their stream: they move among each other, also into
+  and out of groups there, but into another field only when they came from it. Signals,
+  and groups with signals, do not go between packet rows. Dividers go everywhere. Packet
+  rows selected together with rows outside stand for their data, as in "Group".
+- Rows do not go into themselves. A place that changes nothing shows no line and makes no
+  undo step.
+- A group left without a signal disappears with its dividers, as with "Remove".
+- Groups keep what they were made for, wherever they are: signals added later still join
+  them. Order and groups are saved in the layout as before.
+- When rows change during a drag, because of a packet format, a layout or a new run, the
+  drag goes on with what is left of its rows, and ends when none is left.
+- A drag does not end the editing of a name differently than a click does, and never
+  starts on the arrow or in the input of a name.
+- With all 175 000 signals of the big design shown, a move of the pointer costs less than
+  8 ms and a drop less than about 0.1 s, also inside one group with that many rows.

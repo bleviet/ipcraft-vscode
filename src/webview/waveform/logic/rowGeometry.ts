@@ -66,6 +66,21 @@ export function scrollToRow(
   return Math.max(Math.min(scrollTop, top), bottom - viewHeight);
 }
 
+/** Pixels from the edges of the rows in which a drag scrolls them, and the most in a second. */
+const SCROLL_ZONE = 40;
+const MAX_SCROLL_SPEED = 1200;
+
+/**
+ * Pixels in a second that a drag scrolls down, or up when negative, with the pointer at `y` from
+ * the top of the first row in view: more toward an edge, and the most beyond it.
+ */
+export function edgeScrollSpeed(y: number, viewHeight: number): number {
+  const zone = Math.min(SCROLL_ZONE, viewHeight / 4);
+  const above = Math.min(zone, Math.max(0, zone - y));
+  const below = Math.min(zone, Math.max(0, y - (viewHeight - zone)));
+  return zone > 0 ? ((below - above) / zone) * MAX_SCROLL_SPEED : 0;
+}
+
 /**
  * The scroll position that keeps the first row in view in its place, when the rows with the keys
  * `before` have become those of `after`. When that row is gone, the next one takes its place.

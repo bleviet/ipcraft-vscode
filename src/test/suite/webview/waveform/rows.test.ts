@@ -2,6 +2,7 @@ import type { WaveHierarchy, WaveSignalData } from '../../../../shared/messages/
 import {
   HEADER_HEIGHT,
   ROW_HEIGHT,
+  edgeScrollSpeed,
   heldScrollTop,
   isRowInView,
   rowAt,
@@ -63,6 +64,16 @@ describe('row geometry', () => {
     expect(scrollToRow(3, 40, 100, 20, 7)).toBe(60);
     expect(scrollToRow(3, 40, 100, 20, 50)).toBe(60);
     expect(scrollToRow(1, 40, 100, 20, 2)).toBe(20);
+  });
+
+  it('scrolls a drag faster toward the edges, and not in between', () => {
+    const speeds = [-500, 0, 10, 39, 40, 200, 360, 361, 390, 400, 900].map((y) =>
+      Math.round(edgeScrollSpeed(y, 400))
+    );
+    expect(speeds).toEqual([-1200, -1200, -900, -30, 0, 0, 0, 30, 900, 1200, 1200]);
+    // In a low view the middle is still free.
+    expect(edgeScrollSpeed(30, 60)).toBe(0);
+    expect(edgeScrollSpeed(10, 0)).toBe(0);
   });
 });
 

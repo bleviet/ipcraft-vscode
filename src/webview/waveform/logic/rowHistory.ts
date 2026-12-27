@@ -33,6 +33,8 @@ export interface RowHistory {
   position: number;
   /** The name being edited is the first one of what the last step made, and belongs to it. */
   isNaming: boolean;
+  /** The last step moved rows by a key, and nothing has changed since. */
+  isMoving: boolean;
   /**
    * After an undo or redo of a load: the formats of the layout can still come, also after late
    * ones of the other layout, and the rows for them wait.
@@ -46,6 +48,7 @@ export const EMPTY_ROW_HISTORY: RowHistory = {
   steps: [],
   position: 0,
   isNaming: false,
+  isMoving: false,
   isExpecting: false,
 };
 
@@ -64,6 +67,8 @@ const STEP_ACTIONS: ReadonlySet<RowHistoryAction['type']> = new Set([
   'group',
   'ungroup',
   'insertDivider',
+  'drop',
+  'moveRows',
   'rename',
   'load',
 ]);
@@ -97,16 +102,24 @@ export function reduceRowHistory(history: RowHistory, action: RowHistoryAction):
       next.renaming !== null &&
       action.type !== 'startRename' &&
       action.type !== 'group';
-    return { ...history, list: next, isNaming };
+    return { ...history, list: next, isNaming, isMoving: false };
   }
   const load = action.type === 'load' ? action.load : history.load;
-  const isFirstName = history.isNaming && action.type === 'rename';
-  const before = isFirstName ? steps[position - 1].before : stateOf(list, history.load);
-  const done = steps.slice(0, isFirstName ? position - 1 : position);
+  const isOfLastStep =
+    (history.isNaming && action.type === 'rename') ||
+    (history.isMoving && action.type === 'moveRows' && action.isRepeat);
+  const before = isOfLastStep ? steps[position - 1].before : stateOf(list, history.load);
+  const done = steps.slice(0, isOfLastStep ? position - 1 : position);
   const kept = [...done, { before, after: stateOf(next, load) }].slice(-MAX_STEPS);
-  const isNaming = next.renaming !== null;
-  const isExpecting = history.isExpecting && action.type !== 'load';
-  return { list: next, load, steps: kept, position: kept.length, isNaming, isExpecting };
+  return {
+    list: next,
+    load,
+    steps: kept,
+    position: kept.length,
+    isNaming: next.renaming !== null,
+    isMoving: action.type === 'moveRows',
+    isExpecting: history.isExpecting && action.type !== 'load',
+  };
 }
 
 function nextList({ list, isExpecting }: RowHistory, action: RowListAction | LoadAction): RowList {
@@ -155,8 +168,10 @@ function goTo(
     const steps = history.steps.map((each) => (each === step ? left : each));
     const { load } = target;
     const next = replaceRows(list, target);
-    return { list: next, load, steps, position, isNaming: false, isExpecting: true };
+    const flags = { isNaming: false, isMoving: false, isExpecting: true };
+    return { list: next, load, steps, position, ...flags };
   }
   const restore = isExpecting ? restoreExpectingRows : restoreRows;
-  return { ...history, list: restore(list, from, target), position, isNaming: false };
+  const restored = restore(list, from, target);
+  return { ...history, list: restored, position, isNaming: false, isMoving: false };
 }

@@ -4,9 +4,11 @@ import type { WaveTimescale } from '../../../shared/messages/waveform';
 import type { MenuPosition } from '../../shared/hooks/useClampedMenuPosition';
 import { useHeldScroll } from '../hooks/useHeldScroll';
 import type { StreamChoices } from '../hooks/usePacketStreams';
+import { useRowDrag } from '../hooks/useRowDrag';
 import { useRowLabels } from '../hooks/useRowLabels';
 import { useWaveWheel } from '../hooks/useWaveWheel';
 import { MIN_COLUMN_WIDTH, type ColumnWidths } from '../logic/columnWidths';
+import { movedText } from '../logic/movedText';
 import {
   HEADER_HEIGHT,
   isRowInView,
@@ -22,6 +24,7 @@ import { isLabelsKey, isMenuKey, waveKeyAction, type WaveAction } from '../logic
 import type { WaveRows } from '../logic/waveRows';
 import type { WaveView } from '../WaveView';
 import { ColumnResizer } from './ColumnResizer';
+import { DragLabel, DropLine, DropTarget } from './RowDragMarks';
 import { RowLabels } from './RowLabels';
 import { RowMenu } from './RowMenu';
 import { TimeSlider } from './TimeSlider';
@@ -70,7 +73,10 @@ export function WaveArea({
   const [nameWidth, setNameWidth] = useState(initialWidths.name);
   const [valueWidth, setValueWidth] = useState(initialWidths.value);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
+  const [moved, setMoved] = useState('');
   const { renaming, reveal } = list;
+  const latest = useRef({ list, rows });
+  latest.current = { list, rows };
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
@@ -96,6 +102,8 @@ export function WaveArea({
     changedRows: list.changedRows,
     onPick: (key) => dispatch({ type: 'select', key }),
   });
+
+  const drag = useRowDrag({ gridRef, scrollerRef, list, dispatch });
 
   const rowsInView = (): number[] => {
     const { scrollTop, clientHeight } = scrollerRef.current!;
@@ -129,6 +137,18 @@ export function WaveArea({
     setMenu({ x: left + MENU_INDENT, y: top + bottom });
   };
 
+  /** Moves the selected rows and tells assistive technology where they are now. */
+  const moveSelected = (action: WaveAction): void => {
+    flushSync(() => {
+      setMoved('');
+      onAction(action);
+    });
+    const { list: next, rows: nextRows } = latest.current;
+    if (next !== list) {
+      setMoved(movedText(next, nextRows.nameOf));
+    }
+  };
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>): void => {
     // Keys typed into a name are no commands.
     if (event.target !== event.currentTarget) {
@@ -151,7 +171,10 @@ export function WaveArea({
       return;
     }
     const action = waveKeyAction(event, activeEntry(list)?.kind);
-    if (action) {
+    if (action?.type === 'moveRows') {
+      event.preventDefault();
+      moveSelected(action);
+    } else if (action) {
       event.preventDefault();
       // The user must see what goes, or would not know that there is something to undo.
       const isUnseen = action.type === 'remove' && !rowsInView().some(rows.isSelected);
@@ -174,6 +197,7 @@ export function WaveArea({
       <div ref={areaRef} className="wave-area">
         <div ref={scrollerRef} className="wave-scroller">
           <div className="wave-columns" style={{ height: HEADER_HEIGHT + rows.count * ROW_HEIGHT }}>
+            <DropTarget place={drag.shown?.place ?? null} width={nameWidth + valueWidth} />
             <WaveTable
               gridRef={gridRef}
               scrollerRef={scrollerRef}
@@ -182,7 +206,9 @@ export function WaveArea({
               renaming={renaming === null ? -1 : list.keys.indexOf(renaming)}
               nameWidth={nameWidth}
               valueWidth={valueWidth}
+              drag={drag.shown}
               dispatch={dispatch}
+              onPress={drag.onPress}
               onView={onView}
               onMenu={openMenu}
               onRenameEnd={focusGrid}
@@ -215,10 +241,17 @@ export function WaveArea({
               onChange={setValueWidth}
               style={{ left: `min(${nameWidth + valueWidth}px, 70%)` }}
             />
+            <DropLine place={drag.shown?.place ?? null} count={rows.count} />
           </div>
         </div>
         <TimeSlider view={view} paneRef={paneRef} />
       </div>
+      <div role="status" className="sr-only">
+        {moved}
+      </div>
+      {drag.shown && (
+        <DragLabel moves={drag.shown.moves} labelRef={drag.labelRef} nameOf={rows.nameOf} />
+      )}
       {menu && (
         <RowMenu
           list={list}

@@ -14,14 +14,19 @@ interface RowProps {
   /** The number of rows that it is below, as a member. */
   depth: number;
   nameWidth: number;
+  /** The row is being dragged to another place. */
+  isDragged: boolean;
   dispatch: (action: RowListAction) => void;
+  /** A button went down on the row. */
+  onPress: (event: React.PointerEvent, key: number) => void;
   /** Opens the context menu at a client position. */
   onMenu: (x: number, y: number) => void;
 }
 
 /** What all rows share: their place, state and pointer actions. */
 function rowAttributes(props: RowProps) {
-  const { index, rowKey, isSelected, isActive, depth, dispatch, onMenu } = props;
+  const { index, rowKey, isSelected, isActive, isDragged, depth } = props;
+  const { dispatch, onPress, onMenu } = props;
   return {
     id: tableRowId(rowKey),
     role: 'row',
@@ -29,13 +34,9 @@ function rowAttributes(props: RowProps) {
     'aria-rowindex': index + 2,
     'aria-selected': isSelected,
     'data-active': isActive,
+    'data-dragged': isDragged,
     style: { top: HEADER_HEIGHT + index * ROW_HEIGHT, height: ROW_HEIGHT },
-    onPointerDown: (event: React.PointerEvent) => {
-      if (event.button === 0) {
-        const { shiftKey, ctrlKey, metaKey } = event;
-        dispatch({ type: 'click', key: rowKey, modifiers: { shiftKey, ctrlKey, metaKey } });
-      }
-    },
+    onPointerDown: (event: React.PointerEvent) => onPress(event, rowKey),
     onContextMenu: (event: React.MouseEvent) => {
       dispatch({ type: 'activate', key: rowKey });
       onMenu(event.clientX, event.clientY);
@@ -54,7 +55,7 @@ function Twistie({ isCollapsed, rowKey, dispatch }: TwistieProps) {
   return (
     <span
       aria-hidden="true"
-      className={`codicon codicon-chevron-${isCollapsed ? 'right' : 'down'}`}
+      className={`wave-twistie codicon codicon-chevron-${isCollapsed ? 'right' : 'down'}`}
       onClick={() => dispatch({ type: 'collapse', key: rowKey })}
     />
   );

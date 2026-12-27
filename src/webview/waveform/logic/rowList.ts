@@ -1,6 +1,7 @@
 /** The rows of the wave area with their groups and selection, and what the user does to them. */
 
 import { addVars } from './addVars';
+import { createRowMoves } from './dropPlace';
 import {
   dissolveGroups,
   groupableEntries,
@@ -14,6 +15,7 @@ import {
   wholeGroup,
 } from './entryTree';
 import type { AddRequest } from './groupPlan';
+import { movedSelection, moveEntries, type Place } from './moveEntries';
 import { withPacketRows, type PacketSources } from './packetRows';
 import {
   collapsedState,
@@ -88,6 +90,10 @@ export type RowListAction =
   | { type: 'startRename' }
   | { type: 'rename'; name: string }
   | { type: 'cancelRename' }
+  /** Moves the rows with the keys to a place, if they can go there. */
+  | { type: 'drop'; keys: ReadonlySet<number>; place: Place }
+  /** Moves the selected rows by one place. `isRepeat`: the key for it is still down. */
+  | { type: 'moveRows'; direction: 1 | -1; isRepeat: boolean }
   /** Makes a row active and selects it alone, without scrolling. */
   | { type: 'select'; key: number }
   /** Scrolls to the active row. */
@@ -111,6 +117,7 @@ const STAYING: ReadonlySet<RowListAction['type']> = new Set([
   'setRadix',
   'rename',
   'cancelRename',
+  'drop',
 ]);
 
 /** The rows and the selection after an action; `reduceRowList` adds the rest. */
@@ -337,6 +344,23 @@ function rename(list: RowList, name: string): RowListContent {
     : createRowList(replaceEntry(entries, target, { ...target, name: trimmed }), selection);
 }
 
+/** Moves rows to a place, or by one place up (-1) or down (1), and selects them. */
+function moveRows(
+  list: RowList,
+  keys: ReadonlySet<number>,
+  target: Place | 1 | -1
+): RowListContent {
+  const moves = createRowMoves(list, keys);
+  const place = typeof target === 'number' ? moves.placeBeside(target) : target;
+  if (!place || !moves.canGo(place)) {
+    return list;
+  }
+  const entries = moveEntries(list.entries, moves.moved, place);
+  const selection = movedSelection(moves.moved, list.selection);
+  // In a collapsed group they give the selection to its header.
+  return withEntries({ entries, selection, renaming: null }, entries);
+}
+
 /**
  * The list with other entries. What is selected stays, or goes to the nearest entry around it that
  * has a row.
@@ -420,6 +444,10 @@ function applyAction(
       return collapse(list, action.key ?? selection.active, action.isCollapsed);
     case 'insertDivider':
       return insertDividerAbove(list);
+    case 'drop':
+      return moveRows(list, action.keys, action.place);
+    case 'moveRows':
+      return moveRows(list, selection.keys, action.direction);
     case 'startRename':
       return { ...list, renaming: isNamed(activeEntry(list)) ? selection.active : null };
     case 'rename':

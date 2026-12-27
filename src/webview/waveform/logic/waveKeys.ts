@@ -73,6 +73,9 @@ export function isMenuKey({ key, shiftKey }: KeyPress): boolean {
 
 const ROW_STEPS: Record<string, 1 | -1> = { arrowup: -1, k: -1, arrowdown: 1, j: 1 };
 
+/** With Alt they move the selected rows. */
+const ARROW_STEPS: Partial<Record<string, 1 | -1>> = { ArrowUp: -1, ArrowDown: 1 };
+
 const EDGES: Record<string, Edge> = { r: 'rising', f: 'falling' };
 
 const ACTIONS: Record<string, WaveAction> = {
@@ -115,12 +118,13 @@ const KIND_ACTIONS: Record<WaveEntry['kind'], Record<string, WaveAction>> = {
 
 /**
  * A held key must not go on removing rows, more than the user meant to, opening lists, or hiding
- * and showing the signal panel.
+ * and showing the signal panel. Nor must it leave when its first press ended something else.
  */
 const ONCE: ReadonlySet<WaveAction['type']> = new Set([
   'remove',
   'pickPacketFormat',
   'togglePanel',
+  'leave',
 ]);
 
 /** @param activeKind what the active row shows. */
@@ -130,6 +134,10 @@ export function waveKeyAction(
 ): WaveAction | null {
   if (isSelectAll(press)) {
     return { type: 'selectAll' };
+  }
+  const arrow = ARROW_STEPS[press.key];
+  if (press.altKey && arrow && !press.ctrlKey && !press.metaKey && !press.shiftKey) {
+    return { type: 'moveRows', direction: arrow, isRepeat: press.repeat };
   }
   if (press.ctrlKey || press.metaKey || press.altKey) {
     return null;

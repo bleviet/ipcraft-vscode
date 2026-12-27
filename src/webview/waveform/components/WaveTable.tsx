@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useSyncExternalStore } from 'react';
+import type { ShownDrag } from '../hooks/useRowDrag';
 import { useVisibleRows } from '../hooks/useVisibleRows';
 import { collapsedState, entryKey } from '../logic/rowEntries';
 import { HEADER_HEIGHT, ROW_HEIGHT, type RowRange } from '../logic/rowGeometry';
@@ -25,7 +26,10 @@ interface WaveTableProps {
   renaming: number;
   nameWidth: number;
   valueWidth: number;
+  /** Null while no rows are dragged. */
+  drag: ShownDrag | null;
   dispatch: (action: RowListAction) => void;
+  onPress: (event: React.PointerEvent, key: number) => void;
   /** The rows in view changed. */
   onView: (range: RowRange) => void;
   onMenu: (x: number, y: number) => void;
@@ -42,7 +46,9 @@ export function WaveTable({
   renaming,
   nameWidth,
   valueWidth,
+  drag,
   dispatch,
+  onPress,
   onView,
   onMenu,
   onRenameEnd,
@@ -70,9 +76,11 @@ export function WaveTable({
       rowKey: key,
       isSelected: rows.isSelected(index),
       isActive: index === rows.active,
+      isDragged: drag?.moves.isMoved(index) ?? false,
       depth,
       nameWidth,
       dispatch,
+      onPress,
       onMenu,
     };
     if (entry.kind === 'divider') {
@@ -127,6 +135,7 @@ export function WaveTable({
       }
       tabIndex={0}
       className="wave-table"
+      data-drag={drag ? (drag.place ? 'place' : 'none') : undefined}
       style={{ width: nameWidth + valueWidth }}
       onKeyDown={onKeyDown}
     >
