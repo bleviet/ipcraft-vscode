@@ -63,7 +63,7 @@ Files: `wasm/waveform/{Cargo.toml,Cargo.lock,src/lib.rs}`,
   values into tight buffers before posting and transfer them.
 - FST value data is read on demand. When a load reads from a file that changed on
   disk since it was opened (size or modification time), it fails with "The file
-  changed on disk. Reopen it.", as it would mix two runs. VCD and GHW values are
+  changed on disk. Reload it.", as it would mix two runs. VCD and GHW values are
   in memory after opening, so their loads go on. Any error ends the session.
 - Released signals: a signal is unloaded from WASM memory after it is copied.
 - `WaveformSession`: `open(onProgress)`, `loadSignals(ids)`, `dispose()`
@@ -605,3 +605,77 @@ there is nothing to undo or redo.
   buttons do.
 - Undo in the viewer must never change the text of the search field, nor another
   editor.
+
+## Part J: reload after a new simulation
+
+When the simulator has written the file again, the viewer says so. The user
+reloads, and everything they have set up is kept. It never reloads by itself, so
+a run under examination is not replaced.
+
+### What the user sees
+
+- Once the file has stopped changing for a second, a bar above the waves says
+  "The file has changed" with a "Reload" button. It moves no focus, is announced
+  to screen readers once, and stays until the reload.
+- The toolbar button "Reload" and `Ctrl+Shift+R` (`Cmd+Shift+R`) read the file
+  again at any time, with or without the bar.
+- The old run stays on screen and usable until the new one is open; the bar shows
+  the progress. A second reload meanwhile does nothing.
+- When the new run cannot be read (a run in progress, an empty file, the file is
+  gone), the old one stays, and the bar says why and offers "Reload" again.
+- An FST file is read on demand. After it has changed, signals that were not
+  loaded before cannot come from the old run: their rows say "reload to show".
+  This is no error.
+- When the first opening failed, the error page has the "Reload" button too, and
+  says when the file has changed.
+
+### What stays
+
+| Kept | How |
+|---|---|
+| Rows, groups, dividers, names, radixes, collapsed state, selection, scroll position, undo history | By the full path of a signal; of several with one path, by their order |
+| Zoom and position | As times. If the full range was on show, the full range of the new run |
+| Cursors | As times, also behind the end of a shorter run |
+| Packet formats, clocks, the arrangement of their rows | By scope and prefix of the stream |
+| Tree: expanded modules, selection, search text | By the full path of the module |
+
+- With another timescale the times are converted.
+- A packet format that has an error at the time of the reload, or does not fit the
+  new width, keeps its rows as they were and shows the error at the packet row.
+- The row of a signal that the new run does not have stays, says "not in this
+  run", and shows waves again after a run that has it. The tree does not list it.
+- A signal with another width or type keeps its row and radix.
+
+### Extension side
+
+- Changes are found by polling size and modification time (`fs.watchFile`, 500
+  ms): that also works on network drives and Windows drives under WSL, and when
+  the simulator replaces the file. "Stopped changing" is the same result for one
+  second.
+- The new run opens in a second session; the old one ends when the new one is
+  open. If that fails, the old one goes on.
+- A file that changes while it is being opened counts as changed again, so the bar
+  comes back after the reload.
+- One class per panel in `src/providers/waveform/`; the provider only creates it.
+
+### Contract
+
+- `opened` carries `run`, a number that differs for each opening. `loadSignals`,
+  `streams`, `loadPackets`, `pickPacketFormat` and `pickClock` carry the `run` they
+  were made for, and the host drops those of another run: signal ids of one run
+  mean something else in the next.
+- `fileChanged` says that the file differs from the run on show, and whether that
+  run can still load signals. `reloadFailed` has the reason; the old run goes on.
+  `progress` also comes during a reload. `reload` asks for one.
+
+### Webview
+
+- The new hierarchy is renumbered once when it arrives: scopes and variables that
+  the run before had keep their index, new ones follow, and those that are gone
+  stay marked as missing. Rows, selection and undo history hold these indices, so
+  nothing in them has to change. Signal ids are those of the new file.
+- Streams keep their index in the same way.
+- Signal data and beats of the old run are dropped with it; what is in view is
+  asked for at once.
+- With an unchanged hierarchy of 100 000 variables the renumbering stays below
+  100 ms.

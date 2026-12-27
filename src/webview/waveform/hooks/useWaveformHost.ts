@@ -1,58 +1,74 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useReducer } from 'react';
 import type {
   WaveformToExtensionMessage,
   WaveformToWebviewMessage,
 } from '../../../shared/messages/waveform';
 import { vscode } from '../../vscode';
-import { reduceWaveformMessage, type WaveformState } from '../logic/messageState';
+import { isReading, reduceWaveformMessage, type WaveformState } from '../logic/messageState';
 
 function post(message: WaveformToExtensionMessage): void {
   vscode?.postMessage(message);
 }
 
+type WithoutRun<T> = T extends { run: number } ? Omit<T, 'run'> : never;
+
+/** A message about the run on show, whose number the connection adds. */
+export type RunRequest = WithoutRun<WaveformToExtensionMessage>;
+
 export interface WaveformHost {
   state: WaveformState;
-  /** Asks for signals, each one once. After an error the host has ended and is asked no more. */
+  /** Asks for signals, each one once, while the host can load any. */
   requestSignals: (signalIds: number[]) => void;
-  /** Sends another message, unless the host has ended. */
-  send: (message: WaveformToExtensionMessage) => void;
+  /** Sends another request, unless the run has ended. */
+  send: (request: RunRequest) => void;
+  /** Asks for the file to be read again, unless it is being read. */
+  reload: () => void;
 }
 
 /** The connection to the extension host. */
 export function useWaveformHost(): WaveformHost {
   const [state, dispatch] = useReducer(reduceWaveformMessage, { status: 'opening' });
-  const requested = useRef(new Set<number>());
-  const hasEnded = useRef(false);
 
   useEffect(() => {
-    const onMessage = (event: MessageEvent<WaveformToWebviewMessage>): void => {
-      const message = event.data;
-      if (message.type === 'error') {
-        hasEnded.current = true;
-      }
-      dispatch(message);
-    };
+    const onMessage = (event: MessageEvent<WaveformToWebviewMessage>): void => dispatch(event.data);
     window.addEventListener('message', onMessage);
     post({ type: 'ready' });
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  const send = useCallback((message: WaveformToExtensionMessage): void => {
-    if (!hasEnded.current) {
-      post(message);
-    }
-  }, []);
+  // From the state that is rendered, not from the last message: until the page shows a new run,
+  // its requests have the signal ids of the run before.
+  const supply = state.status === 'opened' ? state.supply : 'ended';
+  const run = state.status === 'opened' && supply !== 'ended' ? state.run.id : null;
+  const send = useCallback(
+    (request: RunRequest): void => {
+      if (run !== null) {
+        post({ ...request, run });
+      }
+    },
+    [run]
+  );
 
+  const canLoad = supply === 'open';
+  const requested = useMemo(() => new Set<number>(), [run]);
   const requestSignals = useCallback(
     (ids: number[]): void => {
-      const signalIds = [...new Set(ids)].filter((id) => !requested.current.has(id));
-      if (signalIds.length > 0) {
-        signalIds.forEach((id) => requested.current.add(id));
+      const signalIds = [...new Set(ids)].filter((id) => !requested.has(id));
+      if (canLoad && signalIds.length > 0) {
+        signalIds.forEach((id) => requested.add(id));
         send({ type: 'loadSignals', signalIds });
       }
     },
-    [send]
+    [canLoad, requested, send]
   );
 
-  return { state, requestSignals, send };
+  const isBusy = isReading(state);
+  const reload = useCallback((): void => {
+    if (!isBusy) {
+      post({ type: 'reload' });
+      dispatch({ type: 'reload' });
+    }
+  }, [isBusy]);
+
+  return { state, requestSignals, send, reload };
 }

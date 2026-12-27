@@ -1,6 +1,7 @@
 /** Plans which groups the variables of a request belong to: module, bus interface and channel. */
 
 import { findInterfaces, type BusInterface } from './busInterfaces';
+import type { RunHierarchy } from './nextRun';
 import type { GroupOrigin } from './rowEntries';
 import { uniqueScopeNames } from './scopeNames';
 import { scopePath, type SignalTree } from './signalTree';
@@ -20,6 +21,11 @@ export interface AddRequest {
   /** In the order of the signal tree. */
   varIndices: readonly number[];
   groups: readonly PlannedGroup[];
+  /**
+   * The places of the variables in the file, by index; none for those that it does not have.
+   * Absent when the indices are in the order of the file.
+   */
+  places?: readonly (number | undefined)[];
 }
 
 interface ScopePlan {
@@ -52,8 +58,10 @@ function planScope(
   const { hierarchy } = tree;
   const innerOrigins = new Map<number, GroupOrigin[]>();
   const vars = tree.vars[scope];
-  for (const { name: interfaceName, channels } of interfaces) {
-    const originOf = (label: string, member: number): GroupOrigin => ({
+  for (const { key, name: interfaceName, channels } of interfaces) {
+    /** Without a channel for the interface itself. */
+    const originOf = (label: string, member: number, channel = ''): GroupOrigin => ({
+      key: `${scope} ${key} ${channel}`,
       name: label,
       scopePath: null,
       rank: vars[member],
@@ -61,12 +69,19 @@ function planScope(
     // The group of the module stands for its only interface.
     const outer = interfaces.length > 1 ? [originOf(interfaceName, channels[0].members[0])] : [];
     for (const { name: channelName, members } of channels) {
-      const origins = channelName === null ? outer : [...outer, originOf(channelName, members[0])];
+      const origins =
+        channelName === null ? outer : [...outer, originOf(channelName, members[0], channelName)];
       members.forEach((member) => innerOrigins.set(vars[member], origins));
     }
   }
   const path = scopePath(hierarchy, scope);
-  return { origin: { name, scopePath: path, rank: vars[0] }, innerOrigins };
+  return { origin: { key: `${scope}`, name, scopePath: path, rank: vars[0] }, innerOrigins };
+}
+
+function placesOf({ varOrder }: RunHierarchy): AddRequest['places'] {
+  const places: (number | undefined)[] = [];
+  varOrder?.forEach((index, place) => (places[index] = place));
+  return varOrder && places;
 }
 
 /** Plans requests for a file. The groups of its scopes depend on the file only, so they are kept. */
@@ -78,6 +93,8 @@ export function createGroupPlanner(
   uniqueScopeNames(tree.hierarchy).forEach((name, scope) => {
     plans.set(scope, planScope(tree, scope, name, interfaces.get(scope) ?? []));
   });
+
+  const places = placesOf(tree.hierarchy);
 
   return (varIndices) => {
     const groups: PlannedGroup[] = [];
@@ -112,6 +129,6 @@ export function createGroupPlanner(
       }
       group.varIndices.push(varIndex);
     }
-    return { varIndices, groups };
+    return { varIndices, groups, places };
   };
 }

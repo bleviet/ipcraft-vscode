@@ -1,5 +1,9 @@
 import { layoutRuler } from '../../../../webview/waveform/logic/ruler';
-import { formatFrequency, formatTime } from '../../../../webview/waveform/logic/timeFormat';
+import {
+  formatFrequency,
+  formatTime,
+  stepRatio,
+} from '../../../../webview/waveform/logic/timeFormat';
 import { timeToX } from '../../../../webview/waveform/logic/viewport';
 
 const PS = { factor: 1, exponent: -12 };
@@ -64,5 +68,19 @@ describe('layoutRuler', () => {
     expect(layoutRuler({ start: 0, end: 0 }, 900, PS, 7).major).toEqual([
       { time: 0, label: '0 ps' },
     ]);
+  });
+});
+
+describe('stepRatio', () => {
+  it.each([
+    [1, -9, 1, -9, 1],
+    [1, -9, 1, -12, 1000],
+    [1, -12, 1, -9, 0.001],
+    [10, -12, 1, -12, 10],
+    [100, -12, 1, -9, 0.1],
+    [1, 0, 1, -15, 1e15],
+  ])('%d * 10^%d to %d * 10^%d', (factor, exponent, nextFactor, nextExponent, ratio) => {
+    const next = { factor: nextFactor, exponent: nextExponent };
+    expect(stepRatio({ factor, exponent }, next)).toBe(ratio);
   });
 });

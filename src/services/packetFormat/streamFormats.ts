@@ -112,6 +112,26 @@ export function assignmentFor(
   return agreed(matching) ?? agreed(named.filter((a) => a.ipName.length === longest));
 }
 
+/**
+ * What the `.ip.yml` of an earlier assignment says now, if it still names that format for the same
+ * interface, but with another data width than the stream has.
+ */
+export function assignmentButForWidth(
+  earlier: StreamAssignment,
+  stream: WaveStream,
+  assignments: readonly StreamAssignment[]
+): StreamAssignment | undefined {
+  return assignments.find(
+    (a) =>
+      a.ipFile === earlier.ipFile &&
+      a.busVlnv === earlier.busVlnv &&
+      a.prefix === earlier.prefix &&
+      formatKey(a) === formatKey(earlier) &&
+      a.dataWidth !== undefined &&
+      a.dataWidth !== stream.dataWidth
+  );
+}
+
 /** Selects the formats that fit a stream, for `filterCandidates`. */
 export function streamFilter(stream: WaveStream, library: NormalizedBusLibrary): CandidateFilter {
   const match = canonicalizeBusType(stream.bus, library);

@@ -28,6 +28,7 @@ interface WaveToolbarProps {
   canUngroup: boolean;
   onAction: (action: WaveAction) => void;
   onRadixChange: (radix: FieldRadix) => void;
+  onReload: () => void;
 }
 
 export function WaveToolbar({
@@ -41,6 +42,7 @@ export function WaveToolbar({
   canUngroup,
   onAction,
   onRadixChange,
+  onReload,
 }: WaveToolbarProps) {
   const { active } = useSyncExternalStore(view.subscribeCursors, view.getCursors);
   const radices: readonly FieldRadix[] = radix?.hasField ? ['format', ...RADICES] : RADICES;
@@ -139,6 +141,10 @@ export function WaveToolbar({
           </option>
         ))}
       </select>
+      <span className="wave-tool-separator" />
+      <ToolButton title="Reload (Ctrl+Shift+R)" onClick={onReload}>
+        <ToolIcon name="refresh" />
+      </ToolButton>
     </div>
   );
 }

@@ -1,13 +1,14 @@
-import type { WaveHierarchy } from '../../../shared/messages/waveform';
+import { varsInFile, type RunHierarchy } from './nextRun';
 
 /**
- * The names of the scopes with variables of their own: as many of the last names of the path as
- * tell a scope from the others. The work is proportional to the length of these names.
+ * The names of the scopes in the file with variables of their own: as many of the last names of
+ * the path as tell a scope from the others. The work is proportional to the length of these names.
  */
-export function uniqueScopeNames({ scopes, vars }: WaveHierarchy): ReadonlyMap<number, string> {
+export function uniqueScopeNames(hierarchy: RunHierarchy): ReadonlyMap<number, string> {
+  const { scopes, vars } = hierarchy;
   const names = new Map<number, string>();
   /** `parts` is the name so far from its end, `top` its first scope; equal names have one `key`. */
-  let open = [...new Set(vars.map(({ scope }) => scope))]
+  let open = [...new Set(varsInFile(hierarchy).map((index) => vars[index].scope))]
     .filter((scope) => scope !== -1)
     .map((scope) => ({ scope, top: scope, parts: [scopes[scope].name], key: scopes[scope].name }));
   while (open.length > 0) {

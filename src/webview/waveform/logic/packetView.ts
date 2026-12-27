@@ -13,6 +13,7 @@ import { createFieldText } from './fieldText';
 import type { StreamFormat } from './packetState';
 import type { WaveField, WavePacket } from './rowEntries';
 import type { RowView } from './rowView';
+import { NO_DATA_NOTES, NOT_IN_RUN_NOTE, type Supply } from './supply';
 import { formatVector, keepRecent, sliceWord, type ValueTexts } from './valueFormat';
 import { NO_BEAT } from './valueState';
 
@@ -24,11 +25,13 @@ export interface StreamState {
   beats?: WaveBeats;
   /** Unknown until the user picks one: `choosable`, or `none` without anything to pick from. */
   clock: 'known' | 'choosable' | 'none';
-  /** The host has ended, so nothing more comes. */
-  hasEnded: boolean;
+  supply: Supply;
+  /** Only an earlier run has the stream. */
+  isGone: boolean;
 }
 
 const NO_NAME = 'Packet format';
+const NO_CLOCK = 'No clock';
 
 function packetTitle({ format, error }: StreamFormat): string {
   const lines: string[] = [];
@@ -47,14 +50,17 @@ function packetTitle({ format, error }: StreamFormat): string {
 }
 
 /** Why there are no beats to show; undefined with beats. */
-function noteFor({ beats, clock, hasEnded }: StreamState): string | undefined {
+function noteFor({ beats, clock, supply, isGone }: StreamState): string | undefined {
+  if (isGone) {
+    return NOT_IN_RUN_NOTE;
+  }
   if (beats) {
     return beats.starts.length === 0 ? 'No beats' : undefined;
   }
   if (clock !== 'known') {
-    return 'No clock';
+    return NO_CLOCK;
   }
-  return hasEnded ? 'Not available' : 'Loading…';
+  return NO_DATA_NOTES[supply];
 }
 
 /** The texts of the changes that bring the value of a beat; the others have none. */
@@ -100,7 +106,7 @@ function packetView(state: StreamState, waves: BeatWaves | undefined): RowView {
   if (note !== undefined || !state.beats || !waves) {
     return {
       ...common,
-      note: !state.beats && state.clock === 'choosable' ? 'No clock, press P to pick it' : note,
+      note: note === NO_CLOCK && state.clock === 'choosable' ? `${note}, press P to pick it` : note,
     };
   }
   const { beats } = state;
@@ -158,7 +164,11 @@ export type PacketViewSource = (row: WavePacket | WaveField, state: StreamState)
 
 function isSameState(a: StreamState, b: StreamState): boolean {
   return (
-    a.format === b.format && a.beats === b.beats && a.clock === b.clock && a.hasEnded === b.hasEnded
+    a.format === b.format &&
+    a.beats === b.beats &&
+    a.clock === b.clock &&
+    a.supply === b.supply &&
+    a.isGone === b.isGone
   );
 }
 

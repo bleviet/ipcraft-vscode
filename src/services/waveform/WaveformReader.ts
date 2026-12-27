@@ -108,7 +108,7 @@ export class WaveformReader {
   private checkUnchanged(): void {
     const { size, mtimeMs } = fs.fstatSync(this.file);
     if (size !== this.fileSize || mtimeMs !== this.modifiedAt) {
-      throw new Error('The file changed on disk. Reopen it.');
+      throw new Error('The file changed on disk. Reload it.');
     }
   }
 

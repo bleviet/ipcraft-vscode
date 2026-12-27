@@ -83,3 +83,18 @@ export function revealTime(viewport: Viewport, time: number, endTime: number): V
   const span = viewport.end - viewport.start;
   return clampViewport(time - span / 2, span, endTime);
 }
+
+/** A range as the user has chosen it, for the runs that follow: the full one has no end. */
+export function chosenViewport(viewport: Viewport, endTime: number): Viewport {
+  return viewport.start <= 0 && viewport.end >= endTime ? { start: 0, end: Infinity } : viewport;
+}
+
+/** The same times where they have `ratio` times as many steps. */
+export function scaleViewport({ start, end }: Viewport, ratio: number): Viewport {
+  return { start: start * ratio, end: end * ratio };
+}
+
+/** A chosen range as far as the file has it. */
+export function fitViewport({ start, end }: Viewport, endTime: number): Viewport {
+  return clampViewport(start, end - start, endTime);
+}

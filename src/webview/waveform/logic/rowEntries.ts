@@ -60,12 +60,14 @@ export interface WaveDivider {
   name: string;
 }
 
-/** What a group is made for: a module, a bus interface or a channel. One object for each. */
+/** What a group is made for: a module, a bus interface or a channel. */
 export interface GroupOrigin {
+  /** Unique in the file, and the same in every run of it. */
+  key: string;
   name: string;
   /** Dotted full path of the module; null for an interface or a channel. */
   scopePath: string | null;
-  /** The first variable of the file in it, which gives the order beside others. */
+  /** The first variable of the file in it, whose place gives the order beside others. */
   rank: number;
 }
 

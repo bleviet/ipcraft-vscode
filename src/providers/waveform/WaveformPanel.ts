@@ -1,0 +1,285 @@
+/**
+ * One waveform viewer: opens the file, answers the page, tells it when the file has changed, and
+ * reads the file again when the page asks. During a reload the run on show goes on until the new
+ * one is open.
+ */
+
+import * as path from 'path';
+import * as vscode from 'vscode';
+import { loadRuntimeBusLibrary } from '../../services/loadRuntimeBusLibrary';
+import { resolveResourceRoots } from '../../services/ResourceRoots';
+import {
+  FileWatch,
+  isSameStamp,
+  stampNow,
+  stampOf,
+  type FileStamp,
+} from '../../services/waveform/fileWatch';
+import { openingFailure } from '../../services/waveform/openingFailure';
+import { WaveformSession } from '../../services/waveform/WaveformSession';
+import type {
+  WaveStream,
+  WaveformToExtensionMessage,
+  WaveformToWebviewMessage,
+} from '../../shared/messages/waveform';
+import { Logger } from '../../utils/Logger';
+import { FormatSearch } from './FormatSearch';
+import { PanelFormats } from './PanelFormats';
+import { WaveformStreams } from './WaveformStreams';
+
+/** One opening of the file. */
+interface Run {
+  readonly id: number;
+  readonly session: WaveformSession;
+  /** The file just before the opening. */
+  readonly stamp: FileStamp | undefined;
+  /**
+   * `outdated`: still on show, but the file has changed under its session, which has ended.
+   * `failed`: the opening failed, or the session ended for another reason.
+   */
+  state: 'opening' | 'open' | 'outdated' | 'failed';
+  /** The packet formats; undefined until the page names the streams. */
+  streams?: WaveformStreams;
+}
+
+const isOnShow = (run: Run | undefined): boolean =>
+  run?.state === 'open' || run?.state === 'outdated';
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+export class WaveformPanel implements vscode.Disposable {
+  private readonly logger = new Logger('WaveformPanel');
+  private readonly formats = new PanelFormats();
+  private readonly search = new FormatSearch(async () =>
+    loadRuntimeBusLibrary(resolveResourceRoots(this.context.extensionPath), this.file)
+  );
+  private readonly messages: vscode.Disposable;
+  private lastRun = 0;
+  /** The run on show, or the first opening; undefined before `ready` and after the panel closed. */
+  private current: Run | undefined;
+  /** The run that a reload opens while `current` is on show. */
+  private next: Run | undefined;
+  /** Only between openings: a change during an opening is found right after it. */
+  private watch: FileWatch | undefined;
+
+  constructor(
+    private readonly file: vscode.Uri,
+    private readonly webview: vscode.Webview,
+    private readonly context: vscode.ExtensionContext
+  ) {
+    this.messages = webview.onDidReceiveMessage((message: WaveformToExtensionMessage) =>
+      this.receive(message)
+    );
+  }
+
+  dispose(): void {
+    this.messages.dispose();
+    this.endAll();
+    this.search.dispose();
+  }
+
+  private receive(message: WaveformToExtensionMessage): void {
+    switch (message.type) {
+      case 'ready':
+        // A reloaded page is ready again and knows nothing of the previous run.
+        this.start();
+        return;
+      case 'reload':
+        this.reload();
+        return;
+    }
+    const run = this.current;
+    if (run?.id !== message.run) {
+      return;
+    }
+    switch (message.type) {
+      case 'loadSignals':
+        void this.loadSignals(run, message.signalIds);
+        break;
+      case 'streams':
+        this.openStreams(run, message.streams);
+        break;
+      case 'pickPacketFormat':
+      case 'pickClock':
+      case 'loadPackets':
+        run.streams?.handle(message);
+        break;
+    }
+  }
+
+  private start(): void {
+    this.endAll();
+    if (this.file.scheme !== 'file') {
+      this.post({
+        type: 'error',
+        message: `The waveform viewer reads local files only, not "${this.file.scheme}:" files.`,
+      });
+      return;
+    }
+    this.current = this.createRun();
+    void this.open(this.current);
+  }
+
+  private reload(): void {
+    if (this.next || this.current?.state === 'opening') {
+      return;
+    }
+    if (!isOnShow(this.current)) {
+      this.start();
+      return;
+    }
+    this.endWatch();
+    this.next = this.createRun();
+    void this.open(this.next);
+  }
+
+  private createRun(): Run {
+    // Before the session starts, so that a change during the opening is one.
+    const stamp = stampNow(this.file.fsPath);
+    const session = new WaveformSession({
+      workerPath: this.distPath('waveformWorker.js'),
+      wasmPath: this.distPath('resources', 'waveform.wasm'),
+      filePath: this.file.fsPath,
+    });
+    return { id: ++this.lastRun, session, stamp, state: 'opening' };
+  }
+
+  private async open(run: Run): Promise<void> {
+    const fileName = path.basename(this.file.fsPath);
+    const isWanted = () => run === this.current || run === this.next;
+    try {
+      const waveform = await run.session.open((bytesRead, totalBytes) => {
+        if (isWanted()) {
+          this.post({ type: 'progress', fileName, bytesRead, totalBytes });
+        }
+      });
+      if (!isWanted()) {
+        return;
+      }
+      run.state = 'open';
+      this.show(run);
+      this.post({ type: 'opened', run: run.id, fileName, ...waveform });
+    } catch (error) {
+      if (!isWanted()) {
+        return;
+      }
+      this.onOpeningFailed(run, error);
+    }
+    this.watch = new FileWatch(this.file.fsPath, run.stamp, () =>
+      this.post({ type: 'fileChanged', canLoad: this.current?.state === 'open' })
+    );
+  }
+
+  /** Makes a run the current one and ends the one before. */
+  private show(run: Run): void {
+    if (run === this.next) {
+      const previous = this.current;
+      this.current = run;
+      this.next = undefined;
+      this.end(previous);
+    }
+  }
+
+  private onOpeningFailed(run: Run, error: unknown): void {
+    this.logger.error('Failed to open the waveform', error as Error);
+    const isReload = run === this.next;
+    const message = openingFailure(error, run.stamp, isReload);
+    run.state = 'failed';
+    if (isReload && isOnShow(this.current)) {
+      this.next = undefined;
+      this.end(run);
+      this.post({ type: 'reloadFailed', message });
+    } else {
+      this.show(run);
+      this.post({ type: 'error', message });
+    }
+  }
+
+  private async loadSignals(run: Run, signalIds: number[]): Promise<void> {
+    if (run.state === 'outdated') {
+      return;
+    }
+    try {
+      const signals = await run.session.loadSignals(signalIds);
+      if (run === this.current) {
+        this.post({ type: 'signals', signals });
+      }
+    } catch (error) {
+      void this.onReadFailed(run, error);
+    }
+  }
+
+  private openStreams(run: Run, streams: WaveStream[]): void {
+    run.streams?.dispose();
+    run.streams = new WaveformStreams({
+      waveform: this.file,
+      streams,
+      memento: this.context.workspaceState,
+      formats: this.formats,
+      search: this.search,
+      loadBeats: (signals, format) =>
+        run.state === 'outdated'
+          ? Promise.reject(new Error('The file has changed.'))
+          : run.session.loadBeats(signals, format),
+      post: (message) => {
+        if (run === this.current) {
+          this.post(message);
+        }
+      },
+      onReadError: (error) => void this.onReadFailed(run, error),
+    });
+  }
+
+  /** A request failed, which ends the session. The run stays on show if a new one is the reason. */
+  private async onReadFailed(run: Run, error: unknown): Promise<void> {
+    if (run.state === 'open') {
+      const isUnchanged = isSameStamp(await stampOf(this.file.fsPath), run.stamp);
+      // Another request that failed with this one may have been faster.
+      if (run !== this.current || run.state !== 'open') {
+        return;
+      }
+      if (!isUnchanged) {
+        run.state = 'outdated';
+        this.endWatch();
+        this.post({ type: 'fileChanged', canLoad: false });
+        return;
+      }
+    }
+    if (run !== this.current || run.state === 'outdated') {
+      return;
+    }
+    this.logger.error('Failed to read the waveform', error as Error);
+    if (run.state === 'open') {
+      run.state = 'failed';
+      run.streams?.dispose();
+    }
+    this.post({ type: 'error', message: messageOf(error) });
+  }
+
+  private post(message: WaveformToWebviewMessage): void {
+    void this.webview.postMessage(message);
+  }
+
+  private end(run: Run | undefined): void {
+    run?.session.dispose();
+    run?.streams?.dispose();
+  }
+
+  private endWatch(): void {
+    this.watch?.dispose();
+    this.watch = undefined;
+  }
+
+  private endAll(): void {
+    const runs = [this.current, this.next];
+    this.current = undefined;
+    this.next = undefined;
+    this.endWatch();
+    runs.forEach((run) => this.end(run));
+  }
+
+  private distPath(...segments: string[]): string {
+    return vscode.Uri.joinPath(this.context.extensionUri, 'dist', ...segments).fsPath;
+  }
+}

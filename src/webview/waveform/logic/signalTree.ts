@@ -1,11 +1,13 @@
 /** The signal tree: its rows, and the search over the full paths of its variables. */
 
 import type { WaveHierarchy } from '../../../shared/messages/waveform';
+import { scopesInFile, varsInFile, type RunHierarchy } from './nextRun';
 
 export interface SignalTree {
-  hierarchy: WaveHierarchy;
+  hierarchy: RunHierarchy;
   /**
-   * Child scopes and variables of each scope; the last entry holds those outside any scope.
+   * Child scopes and variables of each scope that the file has, in its order; the last entry holds
+   * those outside any scope.
    * Scopes without a variable anywhere below them are left out, such as the packages in GHDL files.
    */
   scopes: number[][];
@@ -19,12 +21,13 @@ export interface TreeNode {
   depth: number;
 }
 
-export function buildSignalTree(hierarchy: WaveHierarchy): SignalTree {
+export function buildSignalTree(hierarchy: RunHierarchy): SignalTree {
   const root = hierarchy.scopes.length;
   const scopes: number[][] = Array.from({ length: root + 1 }, () => []);
   const vars: number[][] = Array.from({ length: root + 1 }, () => []);
-  hierarchy.vars.forEach((variable, index) => {
-    vars[variable.scope === -1 ? root : variable.scope].push(index);
+  varsInFile(hierarchy).forEach((index) => {
+    const { scope } = hierarchy.vars[index];
+    vars[scope === -1 ? root : scope].push(index);
   });
   const hasVars = vars.map((direct) => direct.length > 0);
   // A parent precedes its children, so going backward finishes a scope before its parent.
@@ -34,7 +37,8 @@ export function buildSignalTree(hierarchy: WaveHierarchy): SignalTree {
       hasVars[parent] = true;
     }
   }
-  hierarchy.scopes.forEach(({ parent }, index) => {
+  scopesInFile(hierarchy).forEach((index) => {
+    const { parent } = hierarchy.scopes[index];
     if (hasVars[index]) {
       scopes[parent === -1 ? root : parent].push(index);
     }

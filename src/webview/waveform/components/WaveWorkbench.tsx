@@ -1,27 +1,26 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { WaveformToExtensionMessage } from '../../../shared/messages/waveform';
 import { usePacketStreams } from '../hooks/usePacketStreams';
 import { useRowList } from '../hooks/useRowList';
 import { useSignalsInView } from '../hooks/useSignalsInView';
 import { useTextUndo } from '../hooks/useTextUndo';
+import type { RunRequest } from '../hooks/useWaveformHost';
 import { initialColumnWidths, MIN_TREE_WIDTH } from '../logic/columnWidths';
-import { createGroupPlanner, findScopeInterfaces } from '../logic/groupPlan';
-import type { OpenedMessage } from '../logic/messageState';
-import { packetSources, type PacketState } from '../logic/packetState';
+import { createGroupPlanner } from '../logic/groupPlan';
+import type { OpenedState } from '../logic/messageState';
+import { packetSources } from '../logic/packetState';
 import { createPacketViewSource } from '../logic/packetView';
 import type { WaveSource } from '../logic/rowEntries';
 import type { RowRange } from '../logic/rowGeometry';
 import { activeEntry, canGroup, hasSelectedGroup, selectedRadix } from '../logic/rowList';
 import { createRowViewSource, jumpTimes, type RowView } from '../logic/rowView';
-import type { SignalPages } from '../logic/signalPages';
-import { buildSignalTree } from '../logic/signalTree';
-import { findStreams } from '../logic/streams';
+import { stepRatio } from '../logic/timeFormat';
 import { historyKeyAction, isSelectAll, type WaveAction } from '../logic/waveKeys';
 import { createWaveRows } from '../logic/waveRows';
 import { WaveView } from '../WaveView';
 import { ColumnResizer } from './ColumnResizer';
 import { CursorReadout } from './CursorReadout';
+import { FileBar } from './FileBar';
 import { SignalPanel } from './SignalPanel';
 import { WaveArea } from './WaveArea';
 import { WaveToolbar } from './WaveToolbar';
@@ -31,28 +30,18 @@ const ZOOM_STEP = 2;
 const PAN_STEP = 0.1;
 
 interface WaveWorkbenchProps {
-  file: OpenedMessage;
-  signals: SignalPages;
-  problem?: string;
-  packets: PacketState;
+  state: OpenedState;
   requestSignals: (signalIds: number[]) => void;
-  send: (message: WaveformToExtensionMessage) => void;
+  send: (request: RunRequest) => void;
+  onReload: () => void;
 }
 
-export function WaveWorkbench({
-  file,
-  signals,
-  packets,
-  problem,
-  requestSignals,
-  send,
-}: WaveWorkbenchProps) {
-  const { hierarchy, timescale, endTime } = file;
-  const tree = useMemo(() => buildSignalTree(hierarchy), [hierarchy]);
-  const interfaces = useMemo(() => findScopeInterfaces(tree), [tree]);
+export function WaveWorkbench({ state, requestSignals, send, onReload }: WaveWorkbenchProps) {
+  const { run, signals, packets, supply, notice, reload } = state;
+  const { tree, interfaces, streams, timescale } = run;
+  const { hierarchy } = tree;
   const planGroups = useMemo(() => createGroupPlanner(tree, interfaces), [tree, interfaces]);
-  const [view] = useState(() => new WaveView(endTime, flushSync));
-  const streams = useMemo(() => findStreams(tree, interfaces), [tree, interfaces]);
+  const [view] = useState(() => new WaveView(run.endTime, flushSync));
   const { formats } = packets;
   const sources = useMemo(() => packetSources(streams, formats), [streams, formats]);
   const { list, canUndo, canRedo, dispatch } = useRowList(sources);
@@ -62,12 +51,11 @@ export function WaveWorkbench({
   const searchRef = useRef<HTMLInputElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
 
-  const hasProblem = problem !== undefined;
   const { stateOf, showPackets, choicesFor } = usePacketStreams({
     tree,
     streams,
     packets,
-    hasEnded: hasProblem,
+    supply,
     rows: list.rows,
     send,
   });
@@ -77,10 +65,10 @@ export function WaveWorkbench({
   const rows = useMemo(() => {
     const viewOf = (source: WaveSource): RowView =>
       source.kind === 'signal'
-        ? viewOfSignal(source, signals, hasProblem)
+        ? viewOfSignal(source, signals, supply)
         : viewOfPacketRow(source, stateOf(source.stream));
     return createWaveRows(list, viewOf);
-  }, [list, viewOfSignal, viewOfPacketRow, signals, stateOf, hasProblem]);
+  }, [list, viewOfSignal, viewOfPacketRow, signals, stateOf, supply]);
   const activeView = rows.active === -1 ? null : rows.viewAt(rows.active);
   const radix = useMemo(() => selectedRadix(list), [list]);
   const showSignals = useSignalsInView(list.rows, hierarchy, requestSignals);
@@ -93,6 +81,14 @@ export function WaveWorkbench({
   );
 
   useEffect(() => () => view.dispose(), [view]);
+
+  const shownRun = useRef(run);
+  useLayoutEffect(() => {
+    if (shownRun.current !== run) {
+      view.changeRun(run.endTime, stepRatio(shownRun.current.timescale, run.timescale));
+      shownRun.current = run;
+    }
+  }, [view, run]);
 
   const focusSearch = useCallback(() => {
     searchRef.current?.focus();
@@ -188,13 +184,14 @@ export function WaveWorkbench({
         canUngroup={hasSelectedGroup(list)}
         onAction={runAction}
         onRadixChange={(next) => dispatch({ type: 'setRadix', radix: next })}
+        onReload={onReload}
       />
-      {hasProblem && (
-        <div role="alert" className="wave-problem">
-          <span aria-hidden="true" className="codicon codicon-error wave-error-icon" />
-          {problem}
-        </div>
-      )}
+      <FileBar
+        notice={notice}
+        reload={reload}
+        onReload={onReload}
+        onLeave={() => gridRef.current?.focus({ preventScroll: true })}
+      />
       <div className="wave-body">
         <SignalPanel
           tree={tree}

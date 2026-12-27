@@ -25,26 +25,48 @@ export interface PacketState {
   clocks: ReadonlyMap<number, string>;
   /** Made with the current format of the stream. */
   beats: ReadonlyMap<number, WaveBeats>;
+  /**
+   * The streams whose format is still that of the run before. The first answer of a run repeats
+   * it without a pick of the user.
+   */
+  unconfirmed: ReadonlySet<number>;
 }
 
-export const NO_PACKETS: PacketState = { formats: new Map(), clocks: new Map(), beats: new Map() };
+export const NO_PACKETS: PacketState = {
+  formats: new Map(),
+  clocks: new Map(),
+  beats: new Map(),
+  unconfirmed: new Set(),
+};
+
+/** The state for the next run: formats and clocks hold until the host says something else. */
+export function packetsOfNextRun({ formats, clocks }: PacketState): PacketState {
+  return { formats, clocks, beats: new Map(), unconfirmed: new Set(formats.keys()) };
+}
+
+const NO_SOURCES: ReadonlyMap<number, StreamFormat> = new Map();
 
 /** What the rows show, by the variable of the data of each stream. */
 export function packetSources(
   streams: readonly StreamInfo[],
   formats: PacketState['formats']
 ): ReadonlyMap<number, StreamFormat> {
-  return new Map([...formats].map(([stream, format]) => [streams[stream].dataVar, format]));
+  // One object for none, so that a new run changes nothing for the rows.
+  return formats.size === 0
+    ? NO_SOURCES
+    : new Map([...formats].map(([stream, format]) => [streams[stream].dataVar, format]));
 }
 
 function withFormats(state: PacketState, changed: readonly WaveStreamFormat[]): PacketState {
   const formats = new Map(state.formats);
   const beats = new Map(state.beats);
+  const unconfirmed = new Set(state.unconfirmed);
   // Many streams can have the same format.
   const fieldsById = new Map<number, readonly PacketField[]>();
   formats.forEach(({ format, fields }) => format && fieldsById.set(format.id, fields));
   for (const { stream, format, error } of changed) {
-    const old = formats.get(stream);
+    const isOfRunBefore = unconfirmed.delete(stream);
+    const old = isOfRunBefore ? undefined : formats.get(stream);
     if (old?.format?.id !== format?.id) {
       beats.delete(stream);
     }
@@ -60,7 +82,7 @@ function withFormats(state: PacketState, changed: readonly WaveStreamFormat[]): 
     const isRepeated = old !== undefined && old.format?.id === format?.id && old.error === error;
     formats.set(stream, { stream, formatKey, isRepeated, fields, format, error });
   }
-  return { ...state, formats, beats };
+  return { ...state, formats, beats, unconfirmed };
 }
 
 export function reducePacketMessage(

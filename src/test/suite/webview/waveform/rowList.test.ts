@@ -26,10 +26,11 @@ const shiftClick = (key: number): RowListAction => ({
 const run = (list: RowList, ...actions: RowListAction[]): RowList =>
   actions.reduce(reduceRowList, list);
 
-/** One origin for each scope, as the planner keeps them. */
+/** One origin for each scope. */
 const origins = new Map<number, GroupOrigin>();
 const originOf = (index: number): GroupOrigin => {
   const origin = origins.get(index) ?? {
+    key: `${index}`,
     name: `u_${index}`,
     scopePath: `tb.u_${index}`,
     rank: index,
@@ -403,7 +404,7 @@ describe('dividers', () => {
 describe('groups inside groups', () => {
   /** 0, u_1 (1, A (2, 3), B (4, 5)), 6 */
   const channel = (name: string, varIndices: number[]): PlannedGroup => ({
-    origin: { name, scopePath: null, rank: varIndices[0] },
+    origin: { key: name, name, scopePath: null, rank: varIndices[0] },
     count: varIndices.length,
     varIndices,
     inner: [],

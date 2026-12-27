@@ -3,11 +3,14 @@ import { nextChange, previousChange } from './logic/changes';
 import { findEdge, type Edge } from './logic/edges';
 import {
   centerTime,
+  chosenViewport,
+  fitViewport,
   fullViewport,
   isVisible,
   panViewport,
   pixelsPerStep,
   revealTime,
+  scaleViewport,
   stepsPerPixel,
   zoomViewport,
   type Viewport,
@@ -34,15 +37,19 @@ export function activeTime({ times, active }: Cursors): number | null {
 }
 
 /**
- * The visible time range and the cursors of one file. They live outside React state: a gesture
+ * The visible time range and the cursors. They live outside React state: a gesture
  * changes them any number of times, and each animation frame draws the result once.
  */
 export class WaveView {
   viewport: Viewport;
   cursors: Cursors = { times: [null, null], active: 0 };
+  /** Time of the last change of the run on show. */
+  endTime: number;
   /** Width of the waves in CSS pixels, set by the canvas. */
   width = 0;
 
+  /** What the user has chosen to see, of which a short run can have only a part. */
+  private chosen: Viewport;
   private readonly painters = new Set<Painter>();
   private readonly cursorListeners = new Set<() => void>();
   private frame: number | null = null;
@@ -54,10 +61,12 @@ export class WaveView {
    * frame (`flushSync`).
    */
   constructor(
-    readonly endTime: number,
+    endTime: number,
     private readonly commit: (notify: () => void) => void
   ) {
+    this.endTime = endTime;
     this.viewport = fullViewport(endTime);
+    this.chosen = chosenViewport(this.viewport, endTime);
   }
 
   /** Adds what draws the range and the cursors in each frame; the result removes it. */
@@ -86,8 +95,25 @@ export class WaveView {
     }
   }
 
+  /**
+   * Goes on with the next run, in which the same times have `ratio` times as many steps. A cursor
+   * stays where it is, also behind the end.
+   */
+  changeRun(endTime: number, ratio: number): void {
+    this.chosen = scaleViewport(this.chosen, ratio);
+    this.viewport = fitViewport(this.chosen, endTime);
+    this.endTime = endTime;
+    const inSteps = (time: number | null): number | null => time && Math.round(time * ratio);
+    const [first, second] = this.cursors.times;
+    this.setCursors({ times: [inSteps(first), inSteps(second)], active: this.cursors.active });
+    this.repaint();
+  }
+
   fit(): void {
-    this.show(fullViewport(this.endTime));
+    const full = fullViewport(this.endTime);
+    this.show(full);
+    // Also when a short run is all in view already.
+    this.chosen = chosenViewport(full, this.endTime);
   }
 
   /** Zooms around `x`, or around the active cursor, or the center when it is not visible. */
@@ -135,6 +161,7 @@ export class WaveView {
   show(viewport: Viewport): void {
     if (viewport.start !== this.viewport.start || viewport.end !== this.viewport.end) {
       this.viewport = viewport;
+      this.chosen = chosenViewport(viewport, this.endTime);
       this.repaint();
     }
   }

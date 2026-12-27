@@ -19,6 +19,8 @@ export interface StreamInfo {
   /** The variables of its ports, by lowercase port name. */
   ports: ReadonlyMap<string, number>;
   dataVar: number;
+  /** Only an earlier run has it. */
+  isGone?: boolean;
 }
 
 export function findStreams(tree: SignalTree, interfaces: ScopeInterfaces): StreamInfo[] {
@@ -46,12 +48,30 @@ export function findStreams(tree: SignalTree, interfaces: ScopeInterfaces): Stre
   return streams;
 }
 
+/**
+ * Gives the streams of a run the indices of the run before. A stream is known by its data, below
+ * which it has its rows. New ones follow the others, and those that are gone stay.
+ */
+export function keepStreams(
+  found: readonly StreamInfo[],
+  before: readonly StreamInfo[]
+): readonly StreamInfo[] {
+  const streams = before.map((stream): StreamInfo => ({ ...stream, isGone: true }));
+  const known = new Map(before.map(({ dataVar, index }) => [dataVar, index]));
+  for (const stream of found) {
+    const index = known.get(stream.dataVar) ?? streams.length;
+    streams[index] = { ...stream, index };
+  }
+  return streams;
+}
+
 /** The other streams that differ only in their module. */
 export function streamsLike(streams: readonly StreamInfo[], stream: StreamInfo): number[] {
   const { prefix, bus, dataWidth } = stream.message;
   return streams
     .filter(
-      ({ message, index }) =>
+      ({ message, index, isGone }) =>
+        !isGone &&
         index !== stream.index &&
         message.prefix === prefix &&
         message.bus === bus &&
@@ -171,13 +191,14 @@ export function streamSignals(
 
 /**
  * Makes the function that finds the stream of an entry: of one of its ports, of a row of its
- * packet format, or of a group in which it is the only one.
+ * packet format, or of a group in which it is the only one. Those that are gone are not found.
  */
 export function streamFinder(
   streams: readonly StreamInfo[]
 ): (entry: WaveEntry) => StreamInfo | undefined {
   const byVar = new Map<number, StreamInfo>();
-  streams.forEach((stream) => stream.ports.forEach((index) => byVar.set(index, stream)));
+  const present = streams.filter(({ isGone }) => !isGone);
+  present.forEach((stream) => stream.ports.forEach((index) => byVar.set(index, stream)));
   return (entry) => {
     const found = new Set<StreamInfo>();
     forEachEntry([entry], (each) => {
@@ -185,7 +206,7 @@ export function streamFinder(
       const stream = isOfFormat
         ? streams[each.stream]
         : each.kind === 'signal' && byVar.get(each.varIndex);
-      if (stream) {
+      if (stream && !stream.isGone) {
         found.add(stream);
       }
     });

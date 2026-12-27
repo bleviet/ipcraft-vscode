@@ -2,25 +2,28 @@
 
 import { nextId } from './entryTree';
 import type { AddRequest, PlannedGroup } from './groupPlan';
-import {
-  forEachEntry,
-  type GroupOrigin,
-  type WaveEntry,
-  type WaveGroup,
-  type WaveSignal,
-} from './rowEntries';
+import { forEachEntry, type WaveEntry, type WaveGroup, type WaveSignal } from './rowEntries';
 
-/** The place of a group beside others that were made for something; undefined for other entries. */
-function rankOf(entry: WaveEntry): number | undefined {
-  return entry.kind === 'group' ? entry.origin?.rank : undefined;
+type Places = AddRequest['places'];
+
+/** Where a variable stands in the file; at the end when it is not there any more. */
+function placeOf(varIndex: number, places: Places): number {
+  return places ? (places[varIndex] ?? Infinity) : varIndex;
 }
 
 /** Adds signals below the other signals, and groups below them in the order of the file. */
-function arrange(members: readonly WaveEntry[], added: readonly WaveEntry[]): WaveEntry[] {
+function arrange(
+  members: readonly WaveEntry[],
+  added: readonly WaveEntry[],
+  places: Places
+): WaveEntry[] {
+  /** The place of a group beside others that were made for something; undefined for others. */
+  const rankOf = (entry: WaveEntry): number | undefined =>
+    entry.kind === 'group' && entry.origin ? placeOf(entry.origin.rank, places) : undefined;
   const next = [...members];
   const signals = added
     .filter((entry): entry is WaveSignal => entry.kind === 'signal')
-    .sort((a, b) => a.varIndex - b.varIndex);
+    .sort((a, b) => placeOf(a.varIndex, places) - placeOf(b.varIndex, places));
   const groups = added
     .filter((entry) => entry.kind === 'group')
     .sort((a, b) => rankOf(a)! - rankOf(b)!);
@@ -49,23 +52,25 @@ function arrange(members: readonly WaveEntry[], added: readonly WaveEntry[]): Wa
   return arranged;
 }
 
-/** Adds entries to the groups of their origins, and opens these and the groups around them. */
+/** Adds entries to the groups by their origins, and opens these and the groups around them. */
 function addToGroups(
   entries: readonly WaveEntry[],
-  added: ReadonlyMap<GroupOrigin, readonly WaveEntry[]>
+  /** By the key of the origin. */
+  added: ReadonlyMap<string, readonly WaveEntry[]>,
+  places: Places
 ): readonly WaveEntry[] {
   let isChanged = false;
   const next = entries.map((entry) => {
     if (entry.kind !== 'group') {
       return entry;
     }
-    const members = addToGroups(entry.members, added);
-    const own = entry.origin && added.get(entry.origin);
+    const members = addToGroups(entry.members, added, places);
+    const own = entry.origin && added.get(entry.origin.key);
     if (members === entry.members && !own) {
       return entry;
     }
     isChanged = true;
-    return { ...entry, isCollapsed: false, members: own ? arrange(members, own) : members };
+    return { ...entry, isCollapsed: false, members: own ? arrange(members, own, places) : members };
   });
   return isChanged ? next : entries;
 }
@@ -80,15 +85,15 @@ export function addVars(
   request: AddRequest
 ): { entries: readonly WaveEntry[]; shown: ReadonlySet<number> } {
   const shown = new Set<number>();
-  const existing = new Set<GroupOrigin>();
+  const existing = new Set<string>();
   forEachEntry(entries, (entry) => {
     if (entry.kind === 'signal') {
       shown.add(entry.varIndex);
     } else if (entry.kind === 'group' && entry.origin) {
-      existing.add(entry.origin);
+      existing.add(entry.origin.key);
     }
   });
-  const toExisting = new Map<GroupOrigin, readonly WaveEntry[]>();
+  const toExisting = new Map<string, readonly WaveEntry[]>();
   let id = nextId(entries);
 
   /** What the group around a planned one gets: the new group, or what has no group in here. */
@@ -102,8 +107,8 @@ export function addVars(
     if (added.length === 0 || !origin) {
       return added;
     }
-    if (existing.has(origin)) {
-      toExisting.set(origin, added);
+    if (existing.has(origin.key)) {
+      toExisting.set(origin.key, added);
       return [];
     }
     if (count < 2) {
@@ -115,12 +120,12 @@ export function addVars(
       name: origin.name,
       origin,
       isCollapsed: false,
-      members: inner.length > 0 ? arrange([], added) : added,
+      members: inner.length > 0 ? arrange([], added, request.places) : added,
     };
     return [group];
   };
 
   const atEnd = request.groups.flatMap(build);
-  const next = toExisting.size > 0 ? addToGroups(entries, toExisting) : entries;
+  const next = toExisting.size > 0 ? addToGroups(entries, toExisting, request.places) : entries;
   return { entries: atEnd.length > 0 ? next.concat(atEnd) : next, shown };
 }

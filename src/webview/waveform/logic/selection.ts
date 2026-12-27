@@ -55,6 +55,19 @@ function selectRange(selection: Selection, order: readonly number[], key: number
   return { keys, active: key, anchor: selection.anchor };
 }
 
+/** Drops all but the `kept` entries; null when nothing is left. */
+export function keepKeys(selection: Selection, kept: ReadonlySet<number>): Selection | null {
+  const keys = [...selection.keys].filter((key) => kept.has(key));
+  const orFirst = (key: number | null): number => (key !== null && kept.has(key) ? key : keys[0]);
+  return keys.length === 0
+    ? null
+    : {
+        keys: new Set(keys),
+        active: orFirst(selection.active),
+        anchor: orFirst(selection.anchor),
+      };
+}
+
 /** Drops entries. The nearest selected entry takes over from a dropped active one. */
 export function deselectKeys(
   selection: Selection,

@@ -86,6 +86,7 @@ async function openFile(page: Page): Promise<void> {
   await expect.poll(() => sentMessages(page)).toEqual([{ type: 'ready' }]);
   await post(page, {
     type: 'opened',
+    run: 1,
     fileName: 'tb.vcd',
     timescale: { factor: 1, exponent: -9 },
     endTime: END_TIME,
@@ -176,8 +177,8 @@ test('adds signals by search and by the tree, and asks for each signal once', as
   await expect(waves(page)).toHaveAttribute('aria-rowcount', String(ALL_ROWS));
 
   expect((await sentMessages(page)).slice(1)).toEqual([
-    { type: 'loadSignals', signalIds: [0] },
-    { type: 'loadSignals', signalIds: [1, 2, 3] },
+    { type: 'loadSignals', run: 1, signalIds: [0] },
+    { type: 'loadSignals', run: 1, signalIds: [1, 2, 3] },
   ]);
 });
 
@@ -430,21 +431,17 @@ test('keeps the waves on screen when loading more signals fails', async ({ page 
   await page.keyboard.press('Enter');
   await expect.poll(() => sentMessages(page)).toHaveLength(2);
   await post(page, { type: 'error', message: 'The reader stopped' });
-  await expect(page.getByRole('alert')).toHaveText(
-    'The reader stopped. Reopen the file to load more signals.'
-  );
+  await expect(page.getByRole('alert')).toHaveText('The reader stopped');
   await expect(value(page, 'clk')).toHaveText('Not available');
-  // The host session is over: nothing more is asked for, and the banner says what helps.
+  // The host session is over: nothing more is asked for, except to read the file again.
   await searchBox(page).fill('state');
   await page.keyboard.press('Enter');
   await expect(value(page, 'state')).toHaveText('Not available');
-  expect((await sentMessages(page)).slice(1)).toEqual([{ type: 'loadSignals', signalIds: [0] }]);
-});
-
-test('does not repeat the advice to reopen the file', async ({ page }) => {
-  await openFile(page);
-  await post(page, { type: 'error', message: 'The file changed on disk. Reopen it.' });
-  await expect(page.getByRole('alert')).toHaveText('The file changed on disk. Reopen it.');
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  expect((await sentMessages(page)).slice(1)).toEqual([
+    { type: 'loadSignals', run: 1, signalIds: [0] },
+    { type: 'reload' },
+  ]);
 });
 
 test('shows the first match while the search text changes in a scrolled list', async ({ page }) => {
@@ -464,6 +461,7 @@ test('keeps the end of a long path readable, in the rows and the search results'
   const scopes = ['a_rather_long_testbench', 'u_another_long_name', 'gen_lane(0)', 'gen_lane(1)'];
   await post(page, {
     type: 'opened',
+    run: 1,
     fileName: 'tb.vcd',
     timescale: { factor: 1, exponent: -9 },
     endTime: END_TIME,
@@ -542,6 +540,7 @@ async function colorColumns(
   // The waves are as wide as they are in the viewport of the other tests.
   await post(page, {
     type: 'opened',
+    run: 1,
     fileName: 'one.vcd',
     timescale: { factor: 1, exponent: -9 },
     endTime: stepsPerPixel * 680,
@@ -656,6 +655,7 @@ test('renders only the visible part of a large tree', async ({ page }) => {
     window.postMessage(
       {
         type: 'opened',
+        run: 1,
         fileName: 'large.vcd',
         timescale: { factor: 1, exponent: -9 },
         endTime: 100,
@@ -790,8 +790,8 @@ test('adds all signals and loads only those in view', async ({ page }) => {
   // The box had the focus, so typing can go on.
   await expect(searchBox(page)).toBeFocused();
   expect((await sentMessages(page)).slice(1)).toEqual([
-    { type: 'loadSignals', signalIds: [0] },
-    { type: 'loadSignals', signalIds: [1, 2, 3] },
+    { type: 'loadSignals', run: 1, signalIds: [0] },
+    { type: 'loadSignals', run: 1, signalIds: [1, 2, 3] },
   ]);
 });
 
@@ -800,6 +800,7 @@ test('loads signals when their rows scroll into view', async ({ page }) => {
   await openFile(page);
   await post(page, {
     type: 'opened',
+    run: 1,
     fileName: 'many.vcd',
     timescale: { factor: 1, exponent: -9 },
     endTime: END_TIME,
@@ -875,7 +876,7 @@ async function openInstances(page: Page): Promise<void> {
   }
   add('u_regs', 0, ['enable', 'mode']);
   await post(page, {
-    ...{ type: 'opened', fileName: 'instances.ghw', endTime: END_TIME },
+    ...{ type: 'opened', run: 1, fileName: 'instances.ghw', endTime: END_TIME },
     timescale: { factor: 1, exponent: -9 },
     hierarchy: { scopes, vars, enums: [] },
   });
@@ -1272,6 +1273,7 @@ async function openEdges(page: Page): Promise<void> {
   await openFile(page);
   await post(page, {
     type: 'opened',
+    run: 1,
     fileName: 'edges.vcd',
     timescale: { factor: 1, exponent: -9 },
     endTime: END_TIME,
@@ -1534,6 +1536,7 @@ async function openModules(page: Page): Promise<void> {
   const signals = ['tvalid', 'tready', 'tdata'];
   await post(page, {
     type: 'opened',
+    run: 1,
     fileName: 'modules.vcd',
     timescale: { factor: 1, exponent: -9 },
     endTime: END_TIME,
@@ -1610,6 +1613,7 @@ test('shows the channels of a bus interface as groups inside the module', async 
   names.push('m_axi_wdata', 'm_axi_wvalid', 'm_axi_wready', 'done');
   await post(page, {
     type: 'opened',
+    run: 1,
     fileName: 'axi.vcd',
     timescale: { factor: 1, exponent: -9 },
     endTime: END_TIME,
@@ -2509,6 +2513,7 @@ test.describe('packet formats on streams', () => {
     await expect.poll(() => sentMessages(page)).toEqual([{ type: 'ready' }]);
     await post(page, {
       type: 'opened',
+      run: 1,
       fileName: 'streams.vcd',
       timescale: { factor: 1, exponent: -9 },
       endTime: END_TIME,
@@ -2616,6 +2621,7 @@ test.describe('packet formats on streams', () => {
     expect((await sentMessages(page)).slice(1)).toEqual([
       {
         type: 'streams',
+        run: 1,
         streams: ['u_a', 'u_b', 'u_c'].map((name) => ({
           scope: `tb.${name}`,
           prefix: 's',
@@ -2646,6 +2652,7 @@ test.describe('packet formats on streams', () => {
     await expect.poll(loads).toEqual([
       {
         type: 'loadPackets',
+        run: 1,
         stream: 0,
         signals: { clock: 0, valid: 2, ready: 3, last: 4, ports: { tdata: 1, tuser: 5 } },
       },
@@ -2794,7 +2801,7 @@ test.describe('packet formats on streams', () => {
     await showPackets(page);
     const picks = async () =>
       (await sentMessages(page)).filter(({ type }) => type.startsWith('pick'));
-    const pick = { type: 'pickPacketFormat', stream: 0, alike: [1, 2] };
+    const pick = { type: 'pickPacketFormat', run: 1, stream: 0, alike: [1, 2] };
     await row(page, 'level').click();
     await page.keyboard.press('p');
     await expect.poll(picks).toEqual([pick]);
@@ -2809,7 +2816,7 @@ test.describe('packet formats on streams', () => {
     await page.getByRole('menuitem', { name: 'Packet format...' }).click();
     await expect
       .poll(picks)
-      .toEqual([pick, pick, { type: 'pickPacketFormat', stream: 1, alike: [0, 2] }]);
+      .toEqual([pick, pick, { type: 'pickPacketFormat', run: 1, stream: 1, alike: [0, 2] }]);
 
     await page.locator('.wave-row').filter({ hasText: 'aclk' }).first().click();
     await page.keyboard.press('p');
@@ -2835,19 +2842,20 @@ test.describe('packet formats on streams', () => {
     const last = async () => (await sentMessages(page)).at(-1);
     await expect.poll(last).toEqual({
       type: 'pickClock',
+      run: 1,
       stream: 2,
       candidates: ['tb.u_c.s_aclk', 'tb.u_c.aclk'],
     });
     await post(page, { type: 'clockPicked', stream: 2, clock: 'tb.u_c.s_aclk' });
     await expect
       .poll(last)
-      .toMatchObject({ type: 'loadPackets', stream: 2, signals: { clock: 99 } });
+      .toMatchObject({ type: 'loadPackets', run: 1, stream: 2, signals: { clock: 99 } });
     // Now the key is for the format again, and the menu for another clock.
     await page.keyboard.press('p');
     await expect.poll(last).toMatchObject({ type: 'pickPacketFormat', stream: 2 });
     await page.keyboard.press('Shift+F10');
     await page.getByRole('menuitem', { name: 'Clock of the stream...' }).click();
-    await expect.poll(last).toMatchObject({ type: 'pickClock', stream: 2 });
+    await expect.poll(last).toMatchObject({ type: 'pickClock', run: 1, stream: 2 });
   });
 
   test('shows an error beside the last good state', async ({ page }) => {

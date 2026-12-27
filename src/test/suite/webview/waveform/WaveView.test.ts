@@ -168,4 +168,87 @@ describe('WaveView', () => {
     view.jumpToEdge(data, 'rising', -1);
     expect(view.getCursors().times[0]).toBe(100);
   });
+
+  it('goes on with the next run at the same times', () => {
+    const listener = jest.fn();
+    view.subscribeCursors(listener);
+    view.show({ start: 200, end: 300 });
+    view.placeCursor(0, 250);
+    view.placeCursor(1, 990);
+    runFrame();
+    paint.mockClear();
+    listener.mockClear();
+
+    view.changeRun(400, 1);
+    runFrame();
+    expect(paint.mock.calls).toEqual([[{ waves: true }]]);
+    expect(listener).not.toHaveBeenCalled();
+    expect(view.viewport).toEqual({ start: 200, end: 300 });
+    // Behind the end, where a later run can have it again.
+    expect(view.cursors.times).toEqual([250, 990]);
+
+    view.changeRun(2000000, 1000);
+    runFrame();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(view.viewport).toEqual({ start: 200000, end: 300000 });
+    expect(view.cursors).toEqual({ times: [250000, 990000], active: 0 });
+    view.panToEnd(1);
+    expect(view.viewport.end).toBe(2000000);
+    view.changeRun(2000, 0.0011);
+    expect(view.cursors.times).toEqual([275, 1089]);
+  });
+
+  describe('after a run shorter than the visible range', () => {
+    const shown = { start: 200, end: 300 };
+    beforeEach(() => view.show(shown));
+
+    it('shows the range from before again', () => {
+      view.changeRun(0, 1);
+      expect(view.viewport).toEqual({ start: 0, end: 0 });
+      view.changeRun(250, 1);
+      expect(view.viewport).toEqual({ start: 150, end: 250 });
+      view.changeRun(1e6, 1000);
+      expect(view.viewport).toEqual({ start: 200000, end: 300000 });
+      view.changeRun(1000, 0.001);
+      expect(view.viewport).toEqual(shown);
+    });
+
+    it('goes on from where the user went meanwhile', () => {
+      view.changeRun(250, 1);
+      view.panFrom(view.viewport, -50);
+      view.changeRun(1000, 1);
+      expect(view.viewport).toEqual({ start: 100, end: 200 });
+    });
+
+    it('shows the full range when the user has asked for it, also with nothing to change', () => {
+      view.changeRun(60, 1);
+      view.fit();
+      view.changeRun(1000, 1);
+      expect(view.viewport).toEqual({ start: 0, end: 1000 });
+    });
+
+    it('stays when only a cursor moved', () => {
+      view.changeRun(250, 1);
+      view.jump(Float64Array.from([160]), 1);
+      expect(view.cursors.times[0]).toBe(160);
+      view.changeRun(1000, 1);
+      expect(view.viewport).toEqual(shown);
+    });
+
+    it('is no reason to leave the full range', () => {
+      view.fit();
+      view.changeRun(0, 1);
+      view.changeRun(500, 1);
+      expect(view.viewport).toEqual({ start: 0, end: 500 });
+    });
+  });
+
+  it('keeps the full range and cursors that are not placed', () => {
+    view.changeRun(300, 1);
+    expect(view.viewport).toEqual({ start: 0, end: 300 });
+    expect(view.cursors.times).toEqual([null, null]);
+    view.placeCursor(0, 0);
+    view.changeRun(300, 10);
+    expect(view.cursors.times).toEqual([0, null]);
+  });
 });

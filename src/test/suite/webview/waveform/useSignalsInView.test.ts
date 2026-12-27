@@ -1,5 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
-import type { WaveformToExtensionMessage } from '../../../../shared/messages/waveform';
+import type {
+  WaveformToExtensionMessage,
+  WaveformToWebviewMessage,
+} from '../../../../shared/messages/waveform';
 import { useSignalsInView } from '../../../../webview/waveform/hooks/useSignalsInView';
 import { useWaveformHost } from '../../../../webview/waveform/hooks/useWaveformHost';
 import {
@@ -45,10 +48,26 @@ describe('loading signals in view', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  const setup = () =>
-    renderHook(({ rows }) => useSignalsInView(rows, hierarchy, useWaveformHost().requestSignals), {
-      initialProps: { rows: all.rows },
+  const send = (message: WaveformToWebviewMessage) =>
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data: message }));
     });
+  const opened = (run: number): WaveformToWebviewMessage => ({
+    type: 'opened',
+    run,
+    fileName: 'a.vcd',
+    timescale: { factor: 1, exponent: -9 },
+    endTime: 10,
+    hierarchy,
+  });
+  const setup = () => {
+    const rendered = renderHook(
+      ({ rows }) => useSignalsInView(rows, hierarchy, useWaveformHost().requestSignals),
+      { initialProps: { rows: all.rows } }
+    );
+    send(opened(1));
+    return rendered;
+  };
 
   it('asks once per frame, for the last range, and never twice for one signal', () => {
     const { result } = setup();
@@ -84,6 +103,33 @@ describe('loading signals in view', () => {
     const { rows } = [...actions].reduce(reduceRowList, all);
     rerender({ rows });
     result.current({ first: 0, end: 10 });
+    runFrame();
+    expect(requests()).toEqual([]);
+  });
+
+  it('asks again in another run, each with its own number', () => {
+    const { result } = setup();
+    const runs = () =>
+      jest
+        .mocked(vscode!.postMessage)
+        .mock.calls.map(([message]) => message as WaveformToExtensionMessage)
+        .flatMap((message) => (message.type === 'loadSignals' ? [message.run] : []));
+    const showFirst = result.current;
+    showFirst({ first: 0, end: 2 });
+    runFrame();
+    send(opened(5));
+    showFirst({ first: 5, end: 6 });
+    runFrame();
+    result.current({ first: 0, end: 2 });
+    runFrame();
+    expect(requests()).toEqual([[1], [5], [1]]);
+    expect(runs()).toEqual([1, 1, 5]);
+  });
+
+  it('asks nothing of a run that can load no more', () => {
+    const { result } = setup();
+    send({ type: 'fileChanged', canLoad: false });
+    result.current({ first: 0, end: 2 });
     runFrame();
     expect(requests()).toEqual([]);
   });

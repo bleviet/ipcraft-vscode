@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
-import type { WaveformToExtensionMessage } from '../../../shared/messages/waveform';
+import { useCallback, useLayoutEffect, useMemo } from 'react';
 import type { PacketState } from '../logic/packetState';
 import type { StreamState } from '../logic/packetView';
 import type { ListRow, WaveEntry } from '../logic/rowEntries';
@@ -13,17 +12,18 @@ import {
   type StreamClock,
   type StreamInfo,
 } from '../logic/streams';
+import type { Supply } from '../logic/supply';
 import { keepRecent } from '../logic/valueFormat';
 import { useRowsInView } from './useRowsInView';
+import type { RunRequest } from './useWaveformHost';
 
 interface PacketStreamsOptions {
   tree: SignalTree;
   streams: readonly StreamInfo[];
   packets: PacketState;
-  /** The host has ended. */
-  hasEnded: boolean;
+  supply: Supply;
   rows: readonly ListRow[];
-  send: (message: WaveformToExtensionMessage) => void;
+  send: (request: RunRequest) => void;
 }
 
 /** What the user can pick for the stream that a row belongs to. */
@@ -49,14 +49,15 @@ export function usePacketStreams({
   tree,
   streams,
   packets,
-  hasEnded,
+  supply,
   rows,
   send,
 }: PacketStreamsOptions): PacketStreams {
   const findStream = useMemo(() => streamFinder(streams), [streams]);
   const { formats, clocks, beats } = packets;
 
-  useEffect(() => {
+  // Before the next frame, which can ask for beats: formats of the run before are there already.
+  useLayoutEffect(() => {
     if (streams.length > 0) {
       send({ type: 'streams', streams: streams.map(({ message }) => message) });
     }
@@ -71,10 +72,13 @@ export function usePacketStreams({
     [tree, streams, clocks]
   );
 
-  /** The clock that the beats of each stream were last asked for with. */
-  const requested = useRef(new Map<number, number>());
+  /** The clock that the beats of each stream of this run were last asked for with. */
+  const requested = useMemo(() => new Map<number, number>(), [streams]);
   const load = useCallback(
     (inView: readonly ListRow[]) => {
+      if (supply !== 'open') {
+        return;
+      }
       const shown = new Set(
         inView.flatMap(({ entry }) =>
           entry.kind === 'packet' || entry.kind === 'field' ? entry.stream : []
@@ -82,15 +86,15 @@ export function usePacketStreams({
       );
       shown.forEach((stream) => {
         const clock = clockOf(stream).signalId;
-        const isNew = clock !== undefined && requested.current.get(stream) !== clock;
-        if (isNew && formats.get(stream)?.format) {
-          requested.current.set(stream, clock);
+        const isNew = clock !== undefined && requested.get(stream) !== clock;
+        if (isNew && !streams[stream].isGone && formats.get(stream)?.format) {
+          requested.set(stream, clock);
           const signals = streamSignals(tree, streams[stream], clock);
           send({ type: 'loadPackets', stream, signals });
         }
       });
     },
-    [tree, streams, formats, clockOf, send]
+    [tree, streams, formats, clockOf, supply, requested, send]
   );
   const showPackets = useRowsInView(rows, load);
 
@@ -102,10 +106,11 @@ export function usePacketStreams({
         format: formats.get(stream)!,
         beats: beats.get(stream),
         clock: signalId === undefined ? unknown : 'known',
-        hasEnded,
+        supply,
+        isGone: streams[stream].isGone === true,
       };
     },
-    [formats, beats, clockOf, hasEnded]
+    [streams, formats, beats, clockOf, supply]
   );
 
   const choicesFor = (entry: WaveEntry | null): StreamChoices | null => {

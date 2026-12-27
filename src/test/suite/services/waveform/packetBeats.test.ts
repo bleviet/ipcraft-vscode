@@ -272,6 +272,20 @@ describe('findBeats', () => {
       expect(flags[2]).toBe(LAST_BEAT);
     });
 
+    it.each([
+      ['partly', 2, ['header 0', 'body 0', 'body 1']],
+      ['wholly', 8, ['header 0', 'trailing 0', 'trailing 1']],
+    ])('reads bits as 0 that are %s above the width of the data', (_name, lsb, expected) => {
+      const wide = format(
+        { name: 'header', signals: { data: [field('length', lsb, 16)] } },
+        { name: 'body', count: { field: 'length', perBeat: 1, add: 0 } }
+      );
+      for (const asLogic of [false, true]) {
+        const { places } = run({ data: [[0, '1011']], last }, { layout: wide, asLogic });
+        expect(places.slice(0, 3)).toEqual(expected);
+      }
+    });
+
     it('marks all beats of a truncated frame', () => {
       const { places, flags } = run(
         { data: [[0, '00000100']], last },

@@ -129,14 +129,14 @@ describe('WaveformViewerProvider', () => {
 
     expect(posted).toEqual([
       { type: 'progress', fileName: 'run.vcd', bytesRead: 5, totalBytes: 10 },
-      { type: 'opened', fileName: 'run.vcd', ...waveform },
+      { type: 'opened', run: 1, fileName: 'run.vcd', ...waveform },
     ]);
   });
 
   it('posts loaded signals', async () => {
     const { posted, receive } = setup();
     receive({ type: 'ready' });
-    receive({ type: 'loadSignals', signalIds: [3] });
+    receive({ type: 'loadSignals', run: 1, signalIds: [3] });
     mockSessions[0].loading.resolve(['data']);
     await settled();
     expect(posted).toEqual([{ type: 'signals', signals: ['data'] }]);
@@ -145,7 +145,7 @@ describe('WaveformViewerProvider', () => {
   it('posts an error when opening or loading fails', async () => {
     const { posted, receive } = setup();
     receive({ type: 'ready' });
-    receive({ type: 'loadSignals', signalIds: [3] });
+    receive({ type: 'loadSignals', run: 1, signalIds: [3] });
     mockSessions[0].opening.reject(new Error('bad file'));
     mockSessions[0].loading.reject(new Error('trap'));
     await settled();
@@ -167,7 +167,7 @@ describe('WaveformViewerProvider', () => {
   it('disposes the session with the panel and posts nothing after that', async () => {
     const { posted, receive, close, messages } = setup();
     receive({ type: 'ready' });
-    receive({ type: 'loadSignals', signalIds: [3] });
+    receive({ type: 'loadSignals', run: 1, signalIds: [3] });
     const [session] = mockSessions;
     close();
     expect(session.dispose).toHaveBeenCalledTimes(1);
@@ -189,7 +189,7 @@ describe('WaveformViewerProvider', () => {
     first.opening.reject(new Error('closed'));
     second.opening.resolve(waveform);
     await settled();
-    expect(posted).toEqual([{ type: 'opened', fileName: 'run.vcd', ...waveform }]);
+    expect(posted).toEqual([{ type: 'opened', run: 2, fileName: 'run.vcd', ...waveform }]);
   });
 
   describe('packet formats', () => {
@@ -198,7 +198,7 @@ describe('WaveformViewerProvider', () => {
     it('hands the streams and their requests over, with the session and the page', async () => {
       const { posted, receive } = setup();
       receive({ type: 'ready' });
-      receive({ type: 'streams', streams });
+      receive({ type: 'streams', run: 1, streams });
       const [{ options, handle }] = mockStreams;
       expect(options).toMatchObject({
         streams,
@@ -209,9 +209,9 @@ describe('WaveformViewerProvider', () => {
       expect(mockSessions[0].loadBeats).toHaveBeenCalledWith('signals', 'format');
 
       const requests = [
-        { type: 'pickPacketFormat', stream: 0, alike: [] },
-        { type: 'pickClock', stream: 0, candidates: ['clk'] },
-        { type: 'loadPackets', stream: 0, signals: {} },
+        { type: 'pickPacketFormat', run: 1, stream: 0, alike: [] },
+        { type: 'pickClock', run: 1, stream: 0, candidates: ['clk'] },
+        { type: 'loadPackets', run: 1, stream: 0, signals: {} },
       ];
       requests.forEach(receive);
       expect(handle.mock.calls).toEqual(requests.map((request) => [request]));
@@ -227,16 +227,16 @@ describe('WaveformViewerProvider', () => {
     it('ends with the page and with the panel', () => {
       const { posted, receive, close } = setup();
       receive({ type: 'ready' });
-      receive({ type: 'streams', streams });
+      receive({ type: 'streams', run: 1, streams });
       receive({ type: 'ready' });
       const [first] = mockStreams;
       expect(first.dispose).toHaveBeenCalledTimes(1);
-      receive({ type: 'loadPackets', stream: 0, signals: {} });
+      receive({ type: 'loadPackets', run: 1, stream: 0, signals: {} });
       expect(first.handle).not.toHaveBeenCalled();
       first.options.post({ type: 'packetFormats', formats: [] });
       expect(posted).toEqual([]);
 
-      receive({ type: 'streams', streams });
+      receive({ type: 'streams', run: 2, streams });
       close();
       expect(mockStreams[1].dispose).toHaveBeenCalledTimes(1);
     });

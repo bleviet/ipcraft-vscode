@@ -8,6 +8,8 @@ import {
   type StreamRequest,
   type WaveformStreamsOptions,
 } from '../../../../providers/waveform/WaveformStreams';
+import { FormatSearch } from '../../../../providers/waveform/FormatSearch';
+import { PanelFormats } from '../../../../providers/waveform/PanelFormats';
 import type {
   PacketToWebviewMessage,
   WaveBeats,
@@ -74,7 +76,13 @@ describe('WaveformStreams', () => {
     resolve(beats: WaveBeats): void;
     reject(error: Error): void;
   }>;
-  let opened: WaveformStreams[];
+  let opened: Array<{ dispose(): void }>;
+  /** For the runs of one panel; `open` makes one for a panel of its own. */
+  const newSearch = (loadLibrary = () => Promise.resolve(builtinBusLibrary())) => {
+    const search = new FormatSearch(loadLibrary);
+    opened.push(search);
+    return search;
+  };
   const onReadError = jest.fn();
   const showQuickPick = vscode.window.showQuickPick as jest.Mock;
   const showOpenDialog = vscode.window.showOpenDialog as jest.Mock;
@@ -131,7 +139,7 @@ describe('WaveformStreams', () => {
   });
 
   afterEach(() => {
-    opened.forEach((streams) => streams.dispose());
+    opened.forEach((item) => item.dispose());
     jest.useRealTimers();
     fs.rmSync(temp, { recursive: true, force: true });
   });
@@ -156,7 +164,8 @@ describe('WaveformStreams', () => {
       waveform: vscode.Uri.file(path.join(root, 'sim/run.vcd')),
       streams,
       memento: memento as unknown as vscode.Memento,
-      loadLibrary: () => Promise.resolve(builtinBusLibrary()),
+      formats: new PanelFormats(),
+      search: newSearch(),
       loadBeats: (requested, format) =>
         new Promise((resolve, reject) =>
           loads.push({ signals: requested, format, resolve, reject })
@@ -186,15 +195,16 @@ describe('WaveformStreams', () => {
   };
 
   const suffixOf = (name: string) => `**/*${/\.(pkt|ip)\.yml$/.exec(name)![0]}`;
-  const workspaceWatcher = (name: string) => watchers.find((w) => w.pattern === suffixOf(name))!;
+  const workspaceWatchers = (name: string) =>
+    watchers.filter((w) => w.pattern === suffixOf(name) && w.dispose.mock.calls.length === 0);
   async function write(name: string, text: string) {
     fs.writeFileSync(path.join(root, name), text);
-    workspaceWatcher(name)?.changed({ fsPath: path.join(root, name) });
+    workspaceWatchers(name).forEach((w) => w.changed({ fsPath: path.join(root, name) }));
     await settle();
   }
   async function remove(name: string) {
     fs.rmSync(path.join(root, name));
-    workspaceWatcher(name).deleted({ fsPath: path.join(root, name) });
+    workspaceWatchers(name).forEach((w) => w.deleted({ fsPath: path.join(root, name) }));
     await settle();
   }
 
@@ -346,6 +356,222 @@ describe('WaveformStreams', () => {
     });
   });
 
+  describe('over a reload', () => {
+    const BROKEN = 'pktVersion: 1\npacketFormats: 3\n';
+    const good = (id: number) => ({ id, resolved: { name: 'a' } });
+    const error = expect.stringContaining('x.pkt.yml') as unknown;
+    let formats: PanelFormats;
+    let search: FormatSearch;
+    let run: Awaited<ReturnType<typeof open>> | undefined;
+
+    beforeEach(async () => {
+      formats = new PanelFormats();
+      search = newSearch();
+      run = undefined;
+      await write('x.pkt.yml', pkt('a'));
+      await write('source.ip.yml', ip('source', 'x.pkt.yml#a'));
+    });
+
+    /** Opens the next run and returns the format of its only stream. */
+    async function reload(stream = video) {
+      run?.controller.dispose();
+      run = await open([stream], { formats, search });
+      return takeFormats()[0];
+    }
+    const choose = (format: string) =>
+      memory.set('ipcraft.waveform.streams:sim/run.vcd', {
+        'tb.u_video.u_source|axis': { format },
+      });
+
+    it('keeps the id unless the content has changed', async () => {
+      const first = await reload();
+      expect(await reload()).toEqual(first);
+      fs.writeFileSync(path.join(root, 'x.pkt.yml'), pkt('a', { field: 'code' }));
+      expect((await reload()).format).toMatchObject(good(2));
+    });
+
+    it.each([
+      ['invalid', () => fs.writeFileSync(path.join(root, 'x.pkt.yml'), BROKEN)],
+      ['gone', () => fs.rmSync(path.join(root, 'x.pkt.yml'))],
+    ])('keeps the last good state of a file that is %s', async (_name, damage) => {
+      await reload();
+      damage();
+      expect(await reload()).toMatchObject({ format: good(1), error });
+      expect(await reload()).toMatchObject({ format: good(1), error });
+      await run!.send({ type: 'loadPackets', run: 3, stream: 0, signals });
+      expect(loads).toMatchObject([{ format: { name: 'a' } }]);
+
+      await write('x.pkt.yml', pkt('a'));
+      const [repaired] = takeFormats();
+      expect(repaired.format).toMatchObject(good(1));
+      expect(repaired).not.toHaveProperty('error');
+    });
+
+    it.each([32, 128])('keeps the format when the data has %i bits now', async (dataWidth) => {
+      choose('x.pkt.yml#a');
+      await reload();
+      const changed = { ...video, dataWidth };
+      expect(await reload(changed)).toMatchObject({ format: good(1), error });
+      await write('x.pkt.yml', pkt('a', { width: dataWidth }));
+      const [adapted] = takeFormats();
+      expect(adapted.format).toMatchObject({ id: 2, resolved: { dataWidth } });
+      expect(adapted).not.toHaveProperty('error');
+    });
+
+    it.each(['none', 'other.pkt.yml#b'])(
+      'forgets the format after the choice %s',
+      async (other) => {
+        choose('x.pkt.yml#a');
+        await reload();
+        fs.writeFileSync(path.join(root, 'x.pkt.yml'), BROKEN);
+        choose(other);
+        expect(await reload()).not.toHaveProperty('format');
+        choose('x.pkt.yml#a');
+        expect(await reload()).toEqual({ stream: 0, error });
+      }
+    );
+
+    it('forgets the format when no .ip.yml names it any more', async () => {
+      await reload();
+      await remove('source.ip.yml');
+      take();
+      expect(await reload()).toEqual({ stream: 0 });
+      fs.writeFileSync(path.join(root, 'x.pkt.yml'), BROKEN);
+      await write('source.ip.yml', ip('source', 'x.pkt.yml#a'));
+      expect(takeFormats()).toEqual([{ stream: 0, error }]);
+    });
+
+    it('searches and watches once, from the first streams to the end of the panel', async () => {
+      run = await open([], { formats, search });
+      expect(vscode.workspace.findFiles).not.toHaveBeenCalled();
+      expect(take()).toEqual([]);
+      await reload();
+      await reload();
+      expect(vscode.workspace.findFiles).toHaveBeenCalledTimes(2);
+      expect(watchers).toHaveLength(2);
+      expect(watchers.every((w) => w.dispose.mock.calls.length === 0)).toBe(true);
+      // Only the run on show is told.
+      await write('x.pkt.yml', pkt('a', { field: 'code' }));
+      expect(takeFormats()).toMatchObject([{ stream: 0, format: good(2) }]);
+
+      search.dispose();
+      expect(watchers.every((w) => w.dispose.mock.calls.length === 1)).toBe(true);
+    });
+
+    it.each(['ends well', 'fails'])(
+      'gives the new run the search of the old one, which %s',
+      async (end) => {
+        let finish!: { resolve(library: unknown): void; reject(error: Error): void };
+        const loadLibrary = jest.fn(
+          () => new Promise<never>((resolve, reject) => (finish = { resolve, reject }))
+        );
+        search = newSearch(loadLibrary);
+        const first = await open([video], { formats, search });
+        first.controller.dispose();
+        await open([video], { formats, search });
+        expect(take()).toEqual([]);
+        expect(loadLibrary).toHaveBeenCalledTimes(1);
+        if (end === 'fails') {
+          finish.reject(new Error('no definitions'));
+          await settle();
+          expect(takeFormats()).toEqual([
+            { stream: 0, error: expect.stringContaining('no definitions') as unknown },
+          ]);
+          // The next run tries again.
+          await open([video], { formats, search });
+          expect(loadLibrary).toHaveBeenCalledTimes(2);
+        }
+        finish.resolve(builtinBusLibrary());
+        await settle();
+        expect(takeFormats()).toMatchObject([{ stream: 0, format: good(1) }]);
+      }
+    );
+
+    it('watches nothing when the panel closes during the search', async () => {
+      let finish!: (library: unknown) => void;
+      search = newSearch(() => new Promise<never>((resolve) => (finish = resolve as never)));
+      const { controller } = await open([video], { formats, search });
+      controller.dispose();
+      search.dispose();
+      finish(builtinBusLibrary());
+      await settle();
+      expect(watchers).toEqual([]);
+      expect(take()).toEqual([]);
+    });
+
+    it('keeps to an .ip.yml that is no YAML at the moment', async () => {
+      await reload();
+      await write('source.ip.yml', `${ip('source', 'x.pkt.yml#a')}  - [`);
+      expect(take()).toEqual([]);
+      const kept = await reload();
+      expect(kept.format).toMatchObject(good(1));
+      expect(kept).not.toHaveProperty('error');
+    });
+
+    describe('with another data width than the .ip.yml', () => {
+      const narrow = { ...video, dataWidth: 32 };
+      const misfit = 'source.ip.yml: the interface has 64 data bits, the stream has 32';
+      const narrowIp = (ref: string) => ip('source', ref).replace('TDATA: 64', 'TDATA: 32');
+
+      it('keeps the format until the .ip.yml fits again', async () => {
+        await reload();
+        const kept = { format: { ...good(1), reason: { ipFile: 'source.ip.yml' } }, error: misfit };
+        expect(await reload(narrow)).toMatchObject(kept);
+        expect(await reload(narrow)).toMatchObject(kept);
+
+        await write('x.pkt.yml', pkt('a', { width: 32 }));
+        expect(take()).toEqual([]);
+        await write('source.ip.yml', narrowIp('x.pkt.yml#a'));
+        const [adapted] = takeFormats();
+        expect(adapted.format).toMatchObject({ id: 2, resolved: { dataWidth: 32 } });
+        expect(adapted).not.toHaveProperty('error');
+      });
+
+      it('has no error when the old width is back', async () => {
+        const first = await reload();
+        await reload(narrow);
+        expect(await reload()).toEqual(first);
+      });
+
+      it('gives way to an .ip.yml that fits', async () => {
+        await write('y.pkt.yml', pkt('b', { width: 32 }));
+        await reload();
+        await reload(narrow);
+        await write('other.ip.yml', narrowIp('y.pkt.yml#b'));
+        const [other] = takeFormats();
+        expect(other.format?.resolved.name).toBe('b');
+        expect(other).not.toHaveProperty('error');
+      });
+
+      it.each([
+        ['names another format', () => write('source.ip.yml', ip('source', 'y.pkt.yml#b'))],
+        ['goes away', () => remove('source.ip.yml')],
+      ])('ends when the .ip.yml %s', async (_name, change) => {
+        await reload();
+        await reload(narrow);
+        await change();
+        expect(takeFormats()).toEqual([{ stream: 0 }]);
+        expect(await reload(narrow)).toEqual({ stream: 0 });
+      });
+
+      it('has no format when the stream never had it', async () => {
+        expect(await reload(narrow)).toEqual({ stream: 0 });
+        await write('x.pkt.yml', BROKEN);
+        expect(await reload()).toEqual({ stream: 0, error });
+        expect(await reload(narrow)).toEqual({ stream: 0 });
+      });
+    });
+
+    it('has only the error when there was no good state, or for another stream', async () => {
+      fs.writeFileSync(path.join(root, 'x.pkt.yml'), BROKEN);
+      expect(await reload()).toEqual({ stream: 0, error });
+      fs.writeFileSync(path.join(root, 'x.pkt.yml'), pkt('a'));
+      await reload();
+      fs.writeFileSync(path.join(root, 'x.pkt.yml'), BROKEN);
+      expect(await reload(audio)).toEqual({ stream: 0, error });
+    });
+  });
+
   describe('picking a format', () => {
     beforeEach(async () => {
       await write('a.pkt.yml', pkt('other'));
@@ -359,7 +585,7 @@ describe('WaveformStreams', () => {
       const { send } = await open([video]);
       take();
       answerPicks(undefined);
-      await send({ type: 'pickPacketFormat', stream: 0, alike: [] });
+      await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [] });
       expect(labelsOf(0)).toEqual([
         'Named by an .ip.yml',
         'a',
@@ -377,7 +603,7 @@ describe('WaveformStreams', () => {
       const { send, controller } = await open();
       take();
       answerPicks('other', 'Only tb.u_video.u_source.axis');
-      await send({ type: 'pickPacketFormat', stream: 0, alike: [1] });
+      await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [1] });
       expect(takeFormats()).toMatchObject([
         { stream: 0, format: { resolved: { name: 'other' }, reason: 'chosen' } },
       ]);
@@ -396,7 +622,7 @@ describe('WaveformStreams', () => {
       const { send } = await open();
       take();
       answerPicks('None', 'All 2 streams like this');
-      await send({ type: 'pickPacketFormat', stream: 1, alike: [0] });
+      await send({ type: 'pickPacketFormat', run: 1, stream: 1, alike: [0] });
       expect(takeFormats()).toEqual([{ stream: 0 }, { stream: 1 }]);
       await open();
       expect(takeFormats()).toEqual([{ stream: 0 }, { stream: 1 }]);
@@ -404,7 +630,7 @@ describe('WaveformStreams', () => {
 
     it('returns to the .ip.yml with "Automatic", which only a choice brings up', async () => {
       const { send } = await open([video]);
-      const pick: StreamRequest = { type: 'pickPacketFormat', stream: 0, alike: [] };
+      const pick: StreamRequest = { type: 'pickPacketFormat', run: 1, stream: 0, alike: [] };
       take();
       answerPicks('other');
       await send(pick);
@@ -424,7 +650,7 @@ describe('WaveformStreams', () => {
       const { send } = await open();
       take();
       answerPicks('None', undefined);
-      await send({ type: 'pickPacketFormat', stream: 0, alike: [1] });
+      await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [1] });
       expect(take()).toEqual([]);
       expect(memory.size).toBe(0);
     });
@@ -433,10 +659,10 @@ describe('WaveformStreams', () => {
       const { send } = await open([video]);
       take();
       answerPicks('other');
-      await send({ type: 'pickPacketFormat', stream: 0, alike: [] });
+      await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [] });
       take();
       answerPicks('other');
-      await send({ type: 'pickPacketFormat', stream: 0, alike: [] });
+      await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [] });
       expect(takeFormats()).toHaveLength(1);
     });
 
@@ -447,7 +673,7 @@ describe('WaveformStreams', () => {
       const { send } = await open([video]);
       take();
       answerPicks('Browse...');
-      await send({ type: 'pickPacketFormat', stream: 0, alike: [] });
+      await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [] });
       expect(takeFormats()[0].format).toMatchObject({ file: outside, resolved: { name: 'mine' } });
       expect(JSON.stringify([...memory])).toContain(`${outside}#mine`);
 
@@ -471,7 +697,7 @@ describe('WaveformStreams', () => {
       const { send } = await open([video]);
       answerPicks('far');
       take();
-      await send({ type: 'pickPacketFormat', stream: 0, alike: [] });
+      await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [] });
       expect(labelsOf(0)).toEqual([
         'Named by an .ip.yml',
         'far',
@@ -489,6 +715,7 @@ describe('WaveformStreams', () => {
     describe('after the viewer closed', () => {
       const pick = (alike: number[] = []): StreamRequest => ({
         type: 'pickPacketFormat',
+        run: 1,
         stream: 0,
         alike,
       });
@@ -502,7 +729,7 @@ describe('WaveformStreams', () => {
       it('shows nothing when the search ends', async () => {
         let loaded!: (library: ReturnType<typeof builtinBusLibrary>) => void;
         const loadLibrary = () => new Promise<never>((resolve) => (loaded = resolve as never));
-        const { send, controller } = await open([video], { loadLibrary });
+        const { send, controller } = await open([video], { search: newSearch(loadLibrary) });
         await send(pick());
         controller.dispose();
         loaded(builtinBusLibrary());
@@ -552,7 +779,7 @@ describe('WaveformStreams', () => {
       const { send } = await open([video]);
       take();
       answerPicks('Browse...');
-      await send({ type: 'pickPacketFormat', stream: 0, alike: [] });
+      await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [] });
       expect(showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('narrow.pkt.yml'));
       expect(take()).toEqual([]);
     });
@@ -563,7 +790,7 @@ describe('WaveformStreams', () => {
       const { send, controller } = await open([video]);
       expect(takeFormats()).toEqual([{ stream: 0 }]);
       answerPicks('Browse...');
-      await send({ type: 'pickPacketFormat', stream: 0, alike: [] });
+      await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [] });
       expect(labelsOf(0)).toEqual(['Other', 'None', 'Browse...']);
       expect(takeFormats()[0].format?.file).toBe(path.join(root, 'x.pkt.yml'));
       controller.dispose();
@@ -576,10 +803,10 @@ describe('WaveformStreams', () => {
     const { send, controller } = await open();
     take();
     answerPicks('tb.clk_b');
-    await send({ type: 'pickClock', stream: 1, candidates: ['tb.clk_a', 'tb.clk_b'] });
+    await send({ type: 'pickClock', run: 1, stream: 1, candidates: ['tb.clk_a', 'tb.clk_b'] });
     expect(take()).toEqual([{ type: 'clockPicked', stream: 1, clock: 'tb.clk_b' }]);
     answerPicks(undefined);
-    await send({ type: 'pickClock', stream: 1, candidates: ['tb.clk_a', 'tb.clk_b'] });
+    await send({ type: 'pickClock', run: 1, stream: 1, candidates: ['tb.clk_a', 'tb.clk_b'] });
     expect(take()).toEqual([]);
     controller.dispose();
     await open();
@@ -589,15 +816,53 @@ describe('WaveformStreams', () => {
     ]);
   });
 
+  it('ignores requests after the end', async () => {
+    await write('x.pkt.yml', pkt('a'));
+    await write('source.ip.yml', ip('source', 'x.pkt.yml#a'));
+    const { send, controller } = await open();
+    controller.dispose();
+    take();
+    await send({ type: 'pickClock', run: 1, stream: 0, candidates: ['tb.clk'] });
+    await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [1] });
+    await send({ type: 'loadPackets', run: 1, stream: 0, signals });
+    expect(showQuickPick).not.toHaveBeenCalled();
+    expect(loads).toEqual([]);
+    expect(take()).toEqual([]);
+  });
+
+  it('still answers picks when the file has changed and no beats can be loaded', async () => {
+    await write('x.pkt.yml', pkt('a'));
+    const loadBeats = () => Promise.reject(new Error('The file has changed.'));
+    const { send } = await open([video], { loadBeats });
+    await send({ type: 'loadPackets', run: 1, stream: 0, signals });
+    take();
+    answerPicks('a', 'tb.clk');
+    await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [] });
+    expect(takeFormats()).toMatchObject([{ stream: 0, format: { resolved: { name: 'a' } } }]);
+    expect(onReadError).toHaveBeenCalledTimes(1);
+    await send({ type: 'pickClock', run: 1, stream: 0, candidates: ['tb.clk'] });
+    expect(take()).toEqual([{ type: 'clockPicked', stream: 0, clock: 'tb.clk' }]);
+  });
+
+  it('stores no clock that is picked after the end', async () => {
+    const { send, controller } = await open();
+    showQuickPick.mockImplementationOnce((items: Item[]) => {
+      controller.dispose();
+      return Promise.resolve(items[0]);
+    });
+    await send({ type: 'pickClock', run: 1, stream: 1, candidates: ['tb.clk'] });
+    expect(memory.size).toBe(0);
+  });
+
   it('reports a failed search with the formats, and when the user picks', async () => {
     const loadLibrary = () => Promise.reject(new Error('no definitions'));
-    const { send } = await open([video, audio], { loadLibrary });
+    const { send } = await open([video, audio], { search: newSearch(loadLibrary) });
     const error = expect.stringContaining('no definitions') as unknown;
     expect(takeFormats()).toEqual([
       { stream: 0, error },
       { stream: 1, error },
     ]);
-    await send({ type: 'pickPacketFormat', stream: 0, alike: [] });
+    await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [] });
     expect(showQuickPick).not.toHaveBeenCalled();
     expect(showErrorMessage).toHaveBeenCalledTimes(1);
   });
@@ -606,6 +871,7 @@ describe('WaveformStreams', () => {
     const beatsNamed = (name: string) => ({ name }) as unknown as WaveBeats;
     const load = (requested = signals): StreamRequest => ({
       type: 'loadPackets',
+      run: 1,
       stream: 0,
       signals: requested,
     });
@@ -652,7 +918,6 @@ describe('WaveformStreams', () => {
       loads[1].resolve(beatsNamed('late'));
       await settle();
       expect(take()).toEqual([]);
-      expect(watchers.every((w) => w.dispose.mock.calls.length === 1)).toBe(true);
     });
 
     it('runs one computation per stream, then only the newest that waits', async () => {

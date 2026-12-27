@@ -1,10 +1,15 @@
 import {
+  chosenViewport,
   clampViewport,
+  fitViewport,
+  fullViewport,
   panViewport,
   revealTime,
+  scaleViewport,
   timeToX,
   xToTime,
   zoomViewport,
+  type Viewport,
 } from '../../../../webview/waveform/logic/viewport';
 
 describe('viewport', () => {
@@ -59,5 +64,35 @@ describe('viewport', () => {
     expect(revealTime(viewport, 200, 1000)).toBe(viewport);
     expect(revealTime(viewport, 500, 1000)).toEqual({ start: 450, end: 550 });
     expect(revealTime(viewport, 990, 1000)).toEqual({ start: 900, end: 1000 });
+  });
+});
+
+describe('the range in the next run', () => {
+  const range = { start: 200, end: 300 };
+  const inNextRun = (viewport: Viewport, endTime: number, nextEndTime: number, ratio = 1) =>
+    fitViewport(scaleViewport(chosenViewport(viewport, endTime), ratio), nextEndTime);
+
+  it('stays, also when the run is longer', () => {
+    expect(inNextRun(range, 1000, 1000)).toEqual(range);
+    expect(inNextRun(range, 1000, 5000)).toEqual(range);
+  });
+
+  it('is the full one when it was', () => {
+    const full = fullViewport(1000);
+    expect(inNextRun(full, 1000, 400)).toEqual(fullViewport(400));
+    expect(inNextRun(full, 1000, 7e6, 1000)).toEqual(fullViewport(7e6));
+    expect(inNextRun(fullViewport(0), 0, 50)).toEqual(fullViewport(50));
+    expect(inNextRun(range, 1000, 0)).toEqual(fullViewport(0));
+  });
+
+  it('ends at the end of a shorter run', () => {
+    expect(inNextRun(range, 1000, 250)).toEqual({ start: 150, end: 250 });
+    expect(inNextRun(range, 1000, 60)).toEqual({ start: 0, end: 60 });
+  });
+
+  it('has the same times in another timescale', () => {
+    expect(inNextRun(range, 1000, 1e6, 1000)).toEqual({ start: 200000, end: 300000 });
+    // Never fewer steps than zooming gives.
+    expect(inNextRun(range, 1000, 100, 0.01)).toEqual({ start: 2, end: 12 });
   });
 });

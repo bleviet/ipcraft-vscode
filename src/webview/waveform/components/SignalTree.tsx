@@ -127,11 +127,14 @@ export function SignalTree({
   const { first, end } = useVisibleRows(scrollerRef, TREE_ROW_HEIGHT, nodes.length);
   /** Set by a click on an arrow, which can move the active row: the tree stays at the pointer. */
   const keepsPlaceRef = useRef(false);
+  const shownHierarchy = useRef(hierarchy);
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
-    const keepsPlace = keepsPlaceRef.current;
+    // Nor does another run of the file move it.
+    const keepsPlace = keepsPlaceRef.current || shownHierarchy.current !== hierarchy;
     keepsPlaceRef.current = false;
+    shownHierarchy.current = hierarchy;
     if (scroller && active !== -1 && !keepsPlace) {
       scroller.scrollTop = scrollToRow(
         active,

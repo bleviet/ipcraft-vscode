@@ -39,6 +39,12 @@ export function isSelectAll(press: KeyPress): boolean {
   return isCommand && press.key.toLowerCase() === 'a';
 }
 
+/** Ctrl+Shift+R or Cmd+Shift+R. */
+export function isReloadKey(press: KeyPress): boolean {
+  const isCommand = (press.ctrlKey || press.metaKey) && press.shiftKey && !press.altKey;
+  return isCommand && press.key.toLowerCase() === 'r';
+}
+
 /** Undo with Ctrl+Z, redo with Ctrl+Y or Ctrl+Shift+Z; on macOS with Cmd. */
 export function historyKeyAction(
   press: KeyPress

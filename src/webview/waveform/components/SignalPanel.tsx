@@ -5,6 +5,7 @@ import {
   clickKey,
   EMPTY_SELECTION,
   hideKeys,
+  keepKeys,
   moveActive,
   selectAll,
   selectOnly,
@@ -51,6 +52,12 @@ export function SignalPanel({ tree, searchRef, width, onAdd, onLeave }: SignalPa
     [isSearching, findSignals, query, tree, expanded]
   );
   const keys = useMemo(() => nodes.map(nodeKey), [nodes]);
+  const [shownTree, setShownTree] = useState(tree);
+  if (shownTree !== tree) {
+    // During rendering: a run without some of the selected entries does not list them.
+    setShownTree(tree);
+    setSelection((previous) => previous && keepKeys(previous, new Set(keys)));
+  }
   const selection = useMemo(() => {
     // The best match is selected at once, so typing and Enter add a signal.
     const best = isSearching && keys.length > 0 ? selectOnly(keys[0]) : EMPTY_SELECTION;

@@ -72,15 +72,23 @@ body {
 
 /* --- Opening and error --- */
 
-.wave-state {
+.wave-state,
+.wave-state-text {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  text-align: center;
+}
+
+.wave-state {
   height: 100%;
   padding: 0 24px;
-  text-align: center;
+}
+
+.wave-state > .wave-button {
+  flex: none;
 }
 
 .wave-progress {
@@ -98,12 +106,30 @@ body {
   color: var(--wave-unknown);
 }
 
-.wave-problem {
+.wave-info-icon {
+  color: var(--vscode-notificationsInfoIcon-foreground, var(--vscode-focusBorder));
+}
+
+/* --- What has happened to the file --- */
+
+.wave-file-bar {
   display: flex;
-  gap: 6px;
+  flex: none;
+  gap: 8px;
   align-items: center;
+  min-height: 31px;
   padding: 4px 12px;
   border-bottom: 1px solid var(--wave-border);
+}
+
+.wave-file-bar[data-empty='true'] {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+
+.wave-file-bar > .wave-button {
+  flex: none;
 }
 
 /* --- Toolbar --- */

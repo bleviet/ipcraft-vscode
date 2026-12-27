@@ -28,7 +28,13 @@ const beats = beatsOf([
   [40, 50, 0, 0, TRUNCATED_FRAME, 4],
   [60, 70, TRAILING_SECTION, 0, 1, 5],
 ]);
-const loaded: StreamState = { format: streamFormat, beats, clock: 'known', hasEnded: false };
+const loaded: StreamState = {
+  format: streamFormat,
+  beats,
+  clock: 'known',
+  supply: 'open',
+  isGone: false,
+};
 const packet: WavePacket = { kind: 'packet', id: 1, stream: 0 };
 const fieldRow = (index: number, radix: WaveField['radix'] = 'format'): WaveField => ({
   kind: 'field',
@@ -134,7 +140,12 @@ describe('without beats', () => {
 
   it('the rows say why', () => {
     expect(notes({})).toEqual(['Loading…', 'Loading…']);
-    expect(notes({ hasEnded: true })).toEqual(['Not available', 'Not available']);
+    expect(notes({ supply: 'ended' })).toEqual(['Not available', 'Not available']);
+    expect(notes({ supply: 'outdated' })).toEqual(['Reload to show', 'Reload to show']);
+    expect(notes({ isGone: true, clock: 'choosable' })).toEqual([
+      'Not in this run',
+      'Not in this run',
+    ]);
     expect(notes({ clock: 'choosable' })).toEqual(['No clock, press P to pick it', 'No clock']);
     expect(notes({ clock: 'none' })).toEqual(['No clock', 'No clock']);
     expect(notes({ beats: beatsOf([]) })).toEqual(['No beats', 'No beats']);

@@ -1,9 +1,11 @@
-import type { WaveHierarchy, WaveSignalData } from '../../../shared/messages/waveform';
+import type { WaveHierarchy, WaveVar } from '../../../shared/messages/waveform';
 import type { BeatWave } from './beatWave';
 import type { WaveSignal } from './rowEntries';
 import { scopePath } from './signalTree';
 import { changeIndexAt } from './changes';
+import { NOT_IN_RUN } from './nextRun';
 import { getSignal, type SignalPages } from './signalPages';
+import { NO_DATA_NOTES, NOT_IN_RUN_NOTE, type Supply } from './supply';
 import { createValueTexts, type ValueTexts } from './valueFormat';
 import { EMPTY, stateOf, type IndexedSignal, type ValueState } from './valueState';
 
@@ -39,9 +41,16 @@ export function varLabel(hierarchy: WaveHierarchy, varIndex: number): string {
   return name + (range ?? '');
 }
 
-function noteFor(data: WaveSignalData | undefined, hasProblem: boolean): string | undefined {
+function noteFor(
+  { signalId }: WaveVar,
+  data: IndexedSignal | undefined,
+  supply: Supply
+): string | undefined {
+  if (signalId === NOT_IN_RUN) {
+    return NOT_IN_RUN_NOTE;
+  }
   if (!data) {
-    return hasProblem ? 'Not available' : 'Loading…';
+    return NO_DATA_NOTES[supply];
   }
   return data.times.length === 0 ? 'No changes' : undefined;
 }
@@ -50,7 +59,7 @@ export function createRowView(
   hierarchy: WaveHierarchy,
   { varIndex, radix }: WaveSignal,
   data: IndexedSignal | undefined,
-  hasProblem: boolean
+  supply: Supply
 ): RowView {
   const variable = hierarchy.vars[varIndex];
   const name = varLabel(hierarchy, varIndex);
@@ -61,16 +70,12 @@ export function createRowView(
     title: scope ? `${scope}.${name}` : name,
     data,
     values: data && createValueTexts(data, variable, hierarchy.enums, radix),
-    note: noteFor(data, hasProblem),
+    note: noteFor(variable, data, supply),
     isScalar: variable.width === 1 && variable.enumId === undefined,
   };
 }
 
-export type RowViewSource = (
-  signal: WaveSignal,
-  signals: SignalPages,
-  hasProblem: boolean
-) => RowView;
+export type RowViewSource = (signal: WaveSignal, signals: SignalPages, supply: Supply) => RowView;
 
 /**
  * Makes the view of a row when the row is first shown and keeps it, with its formatted values,
@@ -79,13 +84,14 @@ export type RowViewSource = (
 export function createRowViewSource(hierarchy: WaveHierarchy): RowViewSource {
   // A signal with another radix is another object.
   const views = new WeakMap<WaveSignal, RowView>();
-  return (signal, signals, hasProblem) => {
-    const data = getSignal(signals, hierarchy.vars[signal.varIndex].signalId);
+  return (signal, signals, supply) => {
+    const variable = hierarchy.vars[signal.varIndex];
+    const data = getSignal(signals, variable.signalId);
     const known = views.get(signal);
-    if (known && known.data === data && known.note === noteFor(data, hasProblem)) {
+    if (known && known.data === data && known.note === noteFor(variable, data, supply)) {
       return known;
     }
-    const view = createRowView(hierarchy, signal, data, hasProblem);
+    const view = createRowView(hierarchy, signal, data, supply);
     views.set(signal, view);
     return view;
   };

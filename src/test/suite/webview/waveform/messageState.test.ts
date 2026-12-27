@@ -1,10 +1,14 @@
 import type { WaveformToWebviewMessage } from '../../../../shared/messages/waveform';
 import {
+  isReading,
   reduceWaveformMessage,
+  type OpenedState,
+  type WaveformAction,
   type WaveformState,
 } from '../../../../webview/waveform/logic/messageState';
 import { getSignal, withSignals } from '../../../../webview/waveform/logic/signalPages';
 import { indexStates } from '../../../../webview/waveform/logic/valueState';
+import { file } from './runFiles';
 
 const progress: WaveformToWebviewMessage = {
   type: 'progress',
@@ -14,6 +18,7 @@ const progress: WaveformToWebviewMessage = {
 };
 const opened: WaveformToWebviewMessage = {
   type: 'opened',
+  run: 1,
   fileName: 'a.vcd',
   timescale: { factor: 1, exponent: -9 },
   endTime: 10,
@@ -23,7 +28,7 @@ const signal = (signalId: number): WaveformToWebviewMessage => ({
   type: 'signals',
   signals: [{ signalId, kind: 'event', times: new Float64Array(0) }],
 });
-const reduce = (...messages: WaveformToWebviewMessage[]): WaveformState =>
+const reduce = (...messages: WaveformAction[]): WaveformState =>
   messages.reduce(reduceWaveformMessage, { status: 'opening' } as WaveformState);
 
 describe('reduceWaveformMessage', () => {
@@ -39,11 +44,94 @@ describe('reduceWaveformMessage', () => {
     expect(reduce(progress, error)).toEqual({ status: 'error', message: 'truncated' });
     expect(reduce(opened, signal(1), error)).toMatchObject({
       status: 'opened',
-      problem: 'truncated. Reopen the file to load more signals.',
+      supply: 'ended',
+      notice: { kind: 'problem', message: 'truncated' },
     });
-    expect(reduce(opened, { type: 'error', message: 'It changed. Reopen it.' })).toMatchObject({
-      problem: 'It changed. Reopen it.',
+  });
+});
+
+describe('reading the file again', () => {
+  const reload: WaveformAction = { type: 'reload' };
+  const failed: WaveformAction = { type: 'reloadFailed', message: 'empty' };
+  const changed = (canLoad = true): WaveformAction => ({ type: 'fileChanged', canLoad });
+  const next: WaveformAction = {
+    ...opened,
+    run: 2,
+    endTime: 20,
+    hierarchy: file('tb.b', 'tb.a'),
+  };
+  const first: WaveformAction = { ...opened, hierarchy: file('tb.a') };
+  const error: WaveformAction = { type: 'error', message: 'stopped' };
+
+  it('says that the file has changed, and whether the run can still load', () => {
+    expect(reduce(first, changed())).toMatchObject({
+      supply: 'open',
+      notice: { kind: 'changed' },
     });
+    expect(reduce(first, changed(), changed(false))).toMatchObject({ supply: 'outdated' });
+    expect(reduce(first, changed(false), changed())).toMatchObject({ supply: 'outdated' });
+    expect(reduce(first, error, changed())).toMatchObject({
+      supply: 'ended',
+      notice: { kind: 'changed' },
+    });
+  });
+
+  it('goes on with the run on show until the new one is open', () => {
+    const before = reduce(first, signal(0), changed(false));
+    const during = [reload, progress].reduce(reduceWaveformMessage, before) as OpenedState;
+    expect(during).toMatchObject({ ...before, reload: { progress } });
+    expect([before, during].map(isReading)).toEqual([false, true]);
+
+    const after = reduceWaveformMessage(during, next) as OpenedState;
+    expect(after).toMatchObject({ supply: 'open', signals: [], run: { id: 2, endTime: 20 } });
+    expect([after.notice, after.reload]).toEqual([undefined, undefined]);
+    // `tb.a` keeps its index, and has the signal of the new file.
+    expect(after.run.tree.hierarchy.vars.map(({ name, signalId }) => [name, signalId])).toEqual([
+      ['a', 1],
+      ['b', 0],
+    ]);
+  });
+
+  it('keeps the run when the new one cannot be read', () => {
+    const before = reduce(first, signal(0)) as OpenedState;
+    const after = [reload, progress, failed].reduce(reduceWaveformMessage, before) as OpenedState;
+    expect(after).toMatchObject({ supply: 'open', notice: { kind: 'failed', message: 'empty' } });
+    expect(after.reload).toBeUndefined();
+    expect([after.run, after.signals]).toEqual([before.run, before.signals]);
+    expect(reduceWaveformMessage(after, changed())).toMatchObject({ notice: { kind: 'changed' } });
+  });
+
+  it('goes on reading when the run on show ends meanwhile', () => {
+    expect(reduce(first, reload, error)).toMatchObject({ supply: 'ended', reload: {} });
+  });
+
+  it('ends reading with an error when there was no run left to go on with', () => {
+    const empty: WaveformAction = { type: 'error', message: 'empty' };
+    for (const state of [
+      reduce(first, error, reload, empty),
+      reduce(first, reload, error, empty),
+    ]) {
+      expect(isReading(state)).toBe(false);
+      expect(state).toMatchObject({
+        status: 'opened',
+        supply: 'ended',
+        notice: { kind: 'failed', message: 'empty' },
+      });
+    }
+  });
+
+  it('ignores progress that nobody waits for', () => {
+    const state = reduce(first);
+    expect(reduceWaveformMessage(state, progress)).toBe(state);
+  });
+
+  it('starts again after a failed first opening', () => {
+    const state = reduce(error, changed());
+    expect(state).toEqual({ status: 'error', message: 'stopped', isChanged: true });
+    expect(isReading(state)).toBe(false);
+    expect([reload].reduce(reduceWaveformMessage, state)).toEqual({ status: 'opening' });
+    expect(reduce(error, reload, first)).toMatchObject({ status: 'opened' });
+    expect(reduce(changed())).toEqual({ status: 'opening' });
   });
 });
 

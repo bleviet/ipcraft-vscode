@@ -5,13 +5,14 @@
 
 import * as vscode from 'vscode';
 import {
+  assignmentButForWidth,
   assignmentFor,
   formatKey,
   misfitOf,
   streamFilter,
   type FormatRef,
+  type StreamAssignment,
 } from '../../services/packetFormat/streamFormats';
-import type { NormalizedBusLibrary } from '../../shared/busContracts';
 import type {
   PacketToWebviewMessage,
   WaveBeats,
@@ -27,7 +28,9 @@ import {
   type ResolvedFormat,
 } from '../../shared/packetFormat';
 import { Logger } from '../../utils/Logger';
-import { PacketFormatFiles, type FormatCandidate } from './PacketFormatFiles';
+import type { FormatSearch, FoundFormats } from './FormatSearch';
+import type { FormatCandidate } from './PacketFormatFiles';
+import type { PanelFormats } from './PanelFormats';
 import { StreamChoices } from './StreamChoices';
 import { pickClock, pickForAll, pickFormat } from './streamPickers';
 
@@ -35,7 +38,9 @@ export interface WaveformStreamsOptions {
   waveform: vscode.Uri;
   streams: WaveStream[];
   memento: vscode.Memento;
-  loadLibrary: () => Promise<NormalizedBusLibrary>;
+  /** These two are shared by all runs of the file. */
+  formats: PanelFormats;
+  search: FormatSearch;
   loadBeats: (signals: WaveStreamSignals, format: ResolvedFormat) => Promise<WaveBeats>;
   post: (message: PacketToWebviewMessage) => void;
   /** Reading the waveform failed. */
@@ -48,13 +53,13 @@ export type StreamRequest = Extract<
 >;
 
 interface Assigned {
-  ref: FormatRef;
+  ref: FormatRef | StreamAssignment;
   reason: WavePacketFormat['reason'];
+  /** Why it does not fit the stream now, although it did. */
+  misfit?: string;
 }
 
 interface StreamState {
-  /** `formatKey` of the format it should have. */
-  key?: string;
   format?: WavePacketFormat;
   error?: string;
   /** The last `loadPackets`. */
@@ -70,10 +75,7 @@ export class WaveformStreams implements vscode.Disposable {
   private readonly logger = new Logger('WaveformStreams');
   private readonly choices: StreamChoices;
   private states: StreamState[];
-  /** The content of each format when it was last valid, by `formatKey`. */
-  private readonly contents = new Map<string, { id: number; json: string }>();
-  private lastId = 0;
-  private found: { files: PacketFormatFiles; library: NormalizedBusLibrary } | undefined;
+  private found: FoundFormats | undefined;
   private readonly searched: Promise<void>;
   /** The streams whose beats are being computed. */
   private readonly answering = new Set<number>();
@@ -93,6 +95,9 @@ export class WaveformStreams implements vscode.Disposable {
   }
 
   handle(request: StreamRequest): void {
+    if (this.disposed) {
+      return;
+    }
     const stream = this.options.streams[request.stream];
     switch (request.type) {
       case 'pickPacketFormat':
@@ -110,7 +115,6 @@ export class WaveformStreams implements vscode.Disposable {
 
   dispose(): void {
     this.disposed = true;
-    this.found?.files.dispose();
   }
 
   private readonly onPickError = (error: unknown): void => {
@@ -135,18 +139,16 @@ export class WaveformStreams implements vscode.Disposable {
   }
 
   private async search(): Promise<void> {
-    let files: PacketFormatFiles | undefined;
+    if (this.states.length === 0) {
+      return;
+    }
     try {
-      const library = await this.options.loadLibrary();
+      this.found = await this.options.search.start(this.onFilesChanged);
+      this.update(this.states.keys());
+    } catch (error) {
       if (this.disposed) {
         return;
       }
-      files = new PacketFormatFiles(library, this.onFilesChanged);
-      this.found = { files, library };
-      await files.search();
-      this.update(this.states.keys());
-    } catch (error) {
-      files?.dispose();
       this.found = undefined;
       this.logger.error('Failed to search the packet formats', error as Error);
       const text = `The packet formats of the workspace could not be read: ${messageOf(error)}`;
@@ -200,27 +202,28 @@ export class WaveformStreams implements vscode.Disposable {
 
   private nextState(
     index: number,
-    previous: StreamState,
+    { request }: StreamState,
     resolve: (ref: FormatRef) => PacketFormatRefInfo
   ): StreamState {
-    const stream = this.options.streams[index];
-    const { request } = previous;
+    const { streams, formats } = this.options;
+    const stream = streams[index];
     const assigned = this.assignedTo(stream);
+    formats.assign(stream, assigned?.ref);
     if (!assigned) {
       return { request };
     }
-    const { ref, reason } = assigned;
-    const key = formatKey(ref);
+    const { ref, reason, misfit } = assigned;
     const info = resolve(ref);
-    const error = this.errorOf(ref, info, stream);
+    const error = misfit ?? this.errorOf(ref, info, stream);
     if (error === undefined && info.format) {
-      const id = this.idOf(key, info.format);
+      const id = formats.idOf(ref, info.format);
       const format = { id, file: displayPath(ref.file), resolved: info.format, reason };
-      return { request, key, format };
+      formats.setLastGood(stream, format);
+      return { request, format };
     }
-    // The last good state of the same format stays.
-    const format = previous.key === key && previous.format && { ...previous.format, reason };
-    return { request, key, error, ...(format && { format }) };
+    // The last good state of the same format stays, also over a reload.
+    const lastGood = formats.lastGoodOf(stream);
+    return { request, error, ...(lastGood && { format: { ...lastGood, reason } }) };
   }
 
   private assignedTo(stream: WaveStream): Assigned | undefined {
@@ -230,7 +233,18 @@ export class WaveformStreams implements vscode.Disposable {
     }
     const { files, library } = this.found!;
     const assignment = assignmentFor(stream, files.assignments, library);
-    return assignment && { ref: assignment, reason: { ipFile: displayPath(assignment.ipFile) } };
+    if (assignment) {
+      return { ref: assignment, reason: { ipFile: displayPath(assignment.ipFile) } };
+    }
+    // A new run may have another width: the rows stay until the `.ip.yml` follows.
+    const used = this.options.formats.usedAssignmentOf(stream);
+    const kept = used && assignmentButForWidth(used, stream, files.assignments);
+    if (!kept) {
+      return undefined;
+    }
+    const ipFile = displayPath(kept.ipFile);
+    const misfit = `${ipFile}: the interface has ${kept.dataWidth} data bits, the stream has ${stream.dataWidth}`;
+    return { ref: kept, reason: { ipFile }, misfit };
   }
 
   private errorOf(
@@ -244,18 +258,6 @@ export class WaveformStreams implements vscode.Disposable {
     }
     const misfit = format && misfitOf(format, stream, this.found!.library);
     return misfit && `${displayPath(ref.file)}: ${misfit}`;
-  }
-
-  /** A new number when the content differs from the last valid one. */
-  private idOf(key: string, format: ResolvedFormat): number {
-    const json = JSON.stringify(format);
-    const known = this.contents.get(key);
-    if (known?.json === json) {
-      return known.id;
-    }
-    const id = ++this.lastId;
-    this.contents.set(key, { id, json });
-    return id;
   }
 
   /**
@@ -328,7 +330,7 @@ export class WaveformStreams implements vscode.Disposable {
 
   private async pickClock(index: number, stream: WaveStream, candidates: string[]): Promise<void> {
     const clock = await pickClock(stream, candidates);
-    if (clock !== undefined) {
+    if (clock !== undefined && !this.disposed) {
       await this.choices.rememberClock(stream, clock);
       this.post({ type: 'clockPicked', stream: index, clock });
     }

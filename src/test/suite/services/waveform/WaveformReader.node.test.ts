@@ -219,7 +219,7 @@ describe('WaveformReader', () => {
   });
 
   describe('when the file changes on disk after opening', () => {
-    const message = 'The file changed on disk. Reopen it.';
+    const message = 'The file changed on disk. Reload it.';
     // Explicit times: a quick rewrite may leave the modification time as it was.
     const openedAt = new Date(1_000_000_000_000);
     const rewrittenAt = new Date(1_000_000_002_000);

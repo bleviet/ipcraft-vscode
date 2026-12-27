@@ -6,7 +6,12 @@ import {
   reduceWaveformMessage,
   type WaveformState,
 } from '../../../../webview/waveform/logic/messageState';
-import { NO_PACKETS, reducePacketMessage } from '../../../../webview/waveform/logic/packetState';
+import {
+  NO_PACKETS,
+  packetSources,
+  packetsOfNextRun,
+  reducePacketMessage,
+} from '../../../../webview/waveform/logic/packetState';
 import { beatsOf, field, format, packetFormat, section } from './packetData';
 
 const resolved = format(section('all', { data: [field('a', 0, 4)] }));
@@ -83,9 +88,38 @@ describe('messages about packets', () => {
     expect(state.clocks.get(4)).toBe('tb.clk_a');
   });
 
+  it('holds formats and clocks in the next run, whose first answer is no pick', () => {
+    const other = format(section('all', { data: [field('b', 0, 8)] }));
+    const picked: PacketToWebviewMessage = { type: 'clockPicked', stream: 0, clock: 'tb.clk' };
+    const before = reduce(formats(1), formats(1), formats(2, 1), picked, packets(1));
+    const next = packetsOfNextRun(before);
+    expect(next.beats.size).toBe(0);
+    expect([next.formats, next.clocks]).toEqual([before.formats, before.clocks]);
+
+    const answered = reducePacketMessage(next, {
+      type: 'packetFormats',
+      formats: [
+        { stream: 0, format: packetFormat(resolved, 1) },
+        { stream: 5, format: packetFormat(other, 3) },
+      ],
+    });
+    expect(answered.formats.get(0)).toMatchObject({ isRepeated: false });
+    expect(answered.formats.get(0)!.formatKey).toBe(before.formats.get(0)!.formatKey);
+    expect(answered.formats.get(5)!.fields.map(({ name }) => name)).toEqual(['b']);
+    // A format has one number in all runs.
+    expect(answered.formats.get(0)!.fields).toBe(before.formats.get(0)!.fields);
+    expect(reducePacketMessage(answered, formats(1)).formats.get(0)!.isRepeated).toBe(true);
+    expect(reducePacketMessage(answered, formats(9, 1)).formats.get(1)!.isRepeated).toBe(false);
+  });
+
+  it('gives the rows the same object while no stream has a format', () => {
+    expect(packetSources([], new Map())).toBe(packetSources([], reduce().formats));
+  });
+
   it('is part of an opened file', () => {
     const opened: WaveformToWebviewMessage = {
       type: 'opened',
+      run: 1,
       fileName: 'a.vcd',
       timescale: { factor: 1, exponent: -9 },
       endTime: 1,

@@ -8,6 +8,7 @@ import {
   scrollToRow,
   visibleRows,
 } from '../../../../webview/waveform/logic/rowGeometry';
+import { NOT_IN_RUN } from '../../../../webview/waveform/logic/nextRun';
 import type { WaveSignal } from '../../../../webview/waveform/logic/rowEntries';
 import {
   createRowView,
@@ -15,6 +16,7 @@ import {
   valueAt,
 } from '../../../../webview/waveform/logic/rowView';
 import { withSignals } from '../../../../webview/waveform/logic/signalPages';
+import type { Supply } from '../../../../webview/waveform/logic/supply';
 import { indexStates, KNOWN, UNKNOWN } from '../../../../webview/waveform/logic/valueState';
 
 describe('row geometry', () => {
@@ -78,8 +80,8 @@ describe('row views', () => {
     values: Uint8Array.from('xxxxxxxx00001111', (char) => char.charCodeAt(0)),
   };
   const row: WaveSignal = { kind: 'signal', varIndex: 0, radix: 'hex' };
-  const view = (signal?: WaveSignalData, hasProblem = false) =>
-    createRowView(hierarchy, row, signal && indexStates(signal), hasProblem);
+  const view = (signal?: WaveSignalData, supply: Supply = 'open') =>
+    createRowView(hierarchy, row, signal && indexStates(signal), supply);
 
   it('gives the value at a time', () => {
     const loaded = view(data);
@@ -92,24 +94,38 @@ describe('row views', () => {
 
   it('says why there is no wave', () => {
     expect(view().note).toBe('Loading…');
-    expect(view(undefined, true).note).toBe('Not available');
+    expect(view(undefined, 'ended').note).toBe('Not available');
+    expect(view(undefined, 'outdated').note).toBe('Reload to show');
     expect(view({ ...data, times: new Float64Array(0), values: new Uint8Array(0) }).note).toBe(
       'No changes'
     );
     expect(view(data).note).toBeUndefined();
   });
 
+  it('says that a signal is not in the run, whatever else is wrong', () => {
+    const [variable] = hierarchy.vars;
+    const gone = { ...hierarchy, vars: [{ ...variable, signalId: NOT_IN_RUN }] };
+    const viewOf = createRowViewSource(gone);
+    expect(viewOf(row, withSignals([], [indexStates(data)]), 'ended')).toMatchObject({
+      name: 'data[7:0]',
+      data: undefined,
+      note: 'Not in this run',
+    });
+  });
+
   it('keeps the view of a row until its data, its radix or the problem changes', () => {
     const viewOf = createRowViewSource(hierarchy);
-    const loading = viewOf(row, [], false);
+    const loading = viewOf(row, [], 'open');
     const other = indexStates({ ...data, signalId: 4 });
-    expect(viewOf(row, withSignals([], [other]), false)).toBe(loading);
-    expect(viewOf(row, [], true).note).toBe('Not available');
+    expect(viewOf(row, withSignals([], [other]), 'open')).toBe(loading);
+    expect(viewOf(row, [], 'ended').note).toBe('Not available');
 
     const signals = withSignals([], [indexStates(data)]);
-    const loaded = viewOf(row, signals, false);
+    const loaded = viewOf(row, signals, 'open');
     expect(loaded.note).toBeUndefined();
-    expect(viewOf(row, withSignals(signals, [other]), true)).toBe(loaded);
-    expect(valueAt(viewOf({ ...row, radix: 'binary' }, signals, false), 20)?.text).toBe('00001111');
+    expect(viewOf(row, withSignals(signals, [other]), 'ended')).toBe(loaded);
+    expect(valueAt(viewOf({ ...row, radix: 'binary' }, signals, 'open'), 20)?.text).toBe(
+      '00001111'
+    );
   });
 });

@@ -24,6 +24,15 @@ const FREQUENCY_UNITS: { symbol: string; scale: number }[] = [
   { symbol: 'Hz', scale: 1 },
 ];
 
+/** What a number of steps of one timescale is multiplied by for another. */
+export function stepRatio(from: WaveTimescale, to: WaveTimescale): number {
+  const exponent = from.exponent - to.exponent;
+  // Only the powers with a positive exponent are exact.
+  return exponent >= 0
+    ? (from.factor * 10 ** exponent) / to.factor
+    : from.factor / (to.factor * 10 ** -exponent);
+}
+
 /** The largest unit in which `steps` is at least 1. */
 export function fittingUnit(steps: number, timescale: WaveTimescale): TimeUnit {
   const digits = (BigInt(Math.abs(steps)) * BigInt(timescale.factor)).toString();

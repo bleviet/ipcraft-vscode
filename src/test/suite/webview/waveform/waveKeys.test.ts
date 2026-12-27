@@ -2,6 +2,7 @@ import type { WaveEntry } from '../../../../webview/waveform/logic/rowEntries';
 import {
   historyKeyAction,
   isLabelsKey,
+  isReloadKey,
   waveKeyAction,
   wheelIntent,
 } from '../../../../webview/waveform/logic/waveKeys';
@@ -154,6 +155,17 @@ describe('wheelIntent', () => {
     expect(turn({ deltaY: -120, ctrlKey: true })).toEqual({ type: 'zoom', factor: Math.SQRT2 });
     const pinch = turn({ deltaY: 2, ctrlKey: true });
     expect(pinch.type === 'zoom' && pinch.factor).toBeCloseTo(0.973, 3);
+  });
+});
+
+describe('isReloadKey', () => {
+  it('is Ctrl+Shift+R or Cmd+Shift+R', () => {
+    const isReload = (modifiers: object, key = 'R') => isReloadKey(keyPress(key, modifiers));
+    expect(isReload({ ctrlKey: true, shiftKey: true })).toBe(true);
+    expect(isReload({ metaKey: true, shiftKey: true }, 'r')).toBe(true);
+    expect(isReload({ ctrlKey: true })).toBe(false);
+    expect(isReload({ shiftKey: true })).toBe(false);
+    expect(isReload({ ctrlKey: true, shiftKey: true, altKey: true })).toBe(false);
   });
 });
 
