@@ -20,8 +20,8 @@ throughout. Follow the phases sequentially.
 How to dispatch a role depends on the tool:
 
 - **Claude Code:** use the Agent tool with `subagent_type` `coder` or
-  `reviewer`. Both are defined in `.claude/agents/` (coder on Sonnet,
-  reviewer on Opus) and load their role prompt from this folder.
+  `reviewer`. Both are defined in `.claude/agents/` (both on
+  Opus) and load their role prompt from this folder.
 - **Tools with subagents or custom agents** (e.g. GitHub Copilot, Antigravity):
   start a subagent with fresh context. Pass it the role prompt file plus the
   handoff described below.
