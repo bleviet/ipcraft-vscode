@@ -3,10 +3,11 @@ const path = require('path');
 const { readVsixArchive } = require('./vsix-archive');
 
 // Budgets include the elkjs layout engine, shipped once as dist/elk.bundled.js for the
-// system diagram webview and the CLI (issues #239, #268), and the resvg WebAssembly
-// rasterizer for PNG and JPG output of `ipcraft render` (issue #268); see
+// system diagram webview and the CLI (issues #239, #268), the resvg WebAssembly
+// rasterizer for PNG and JPG output of `ipcraft render` (issue #268), the waveform
+// viewer with its WebAssembly reader, and room for further features; see
 // docs/architecture/vsix-packaging.md.
-const COMPRESSED_BUDGET_BYTES = 3.5 * 1024 * 1024;
+const COMPRESSED_BUDGET_BYTES = 10 * 1024 * 1024;
 const UNPACKED_BUDGET_BYTES = 25 * 1024 * 1024;
 const repoRoot = path.resolve(__dirname, '..');
 const vsixPath = path.resolve(process.argv[2] ?? 'artifacts/ipcraft-vscode.vsix');
