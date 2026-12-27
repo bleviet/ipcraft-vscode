@@ -6,6 +6,12 @@ attention when you update, for example because generated files change.
 Contributors: the technical changelog, with modules, issues and pull requests,
 is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 
+## [Unreleased]
+
+### Added
+
+- **Waveform viewer.** `.vcd`, `.ghw` and `.fst` files now open as waves in VS Code. Zoom, pan and jump between changes and edges with single keys, some of them known from ModelSim and Vim, and measure times with two cursors. Signals arrive grouped by module, and AXI4, AXI4-Lite and Avalon-MM interfaces by channel; you can group, rename, reorder and drag them, add dividers, and undo each step. AXI4-Stream and Avalon-ST data can be shown as the fields of a packet format (`*.pkt.yml`), which is found through your `.ip.yml` files or chosen with `P`. Save the arrangement as a layout (`*.wave.yml`) that comes back the next time. When a new simulation has written the file, a bar offers to reload it and keeps everything you have set up. To open such a file differently, right-click it and choose **Open With...**. See [Viewing Waveforms](docs/how-to/view-waveforms.md).
+
 ## [1.8.0] - 2026-12-01
 
 ### Added
