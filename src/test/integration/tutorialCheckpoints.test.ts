@@ -266,7 +266,10 @@ describe('tutorial checkpoints', () => {
       const tbDir = path.join(generatedFor(compiled[0]).dir, 'tb');
       const resultsXml = path.join(tbDir, 'results.xml');
       fs.rmSync(resultsXml, { force: true });
-      const run = spawnSync('python3', ['-m', 'pytest', '-q', tbDir], {
+      // Started from another drive, pytest visits every folder beside tbDir, also those that
+      // other tests are deleting.
+      const run = spawnSync('python3', ['-m', 'pytest', '-q'], {
+        cwd: tbDir,
         encoding: 'utf8',
         timeout: 150_000,
         env: { ...process.env, SIM: 'ghdl', WAVES: '0' },
@@ -303,7 +306,7 @@ describe('tutorial checkpoints', () => {
         [
           'SIM ?= ghdl',
           'TOPLEVEL_LANG = vhdl',
-          ...vhdl.map((f) => `VHDL_SOURCES += ${path.join(dir, f)}`),
+          ...vhdl.map((f) => `VHDL_SOURCES += ${path.join(dir, f).replace(/\\/g, '/')}`),
           `TOPLEVEL = ${TOP_ENTITY}`,
           'COCOTB_TEST_MODULES = episode_test',
           'export COCOTB_TEST_MODULES',

@@ -5,6 +5,7 @@ import * as path from 'path';
 import { WaveformReader } from '../../../../services/waveform/WaveformReader';
 import type { WaveSignalData } from '../../../../shared/messages/waveform';
 import { fixture, hexValues, logicValues, read, times, wasm } from './readWaveform';
+import { removeWaveformFolder } from '../../../helpers/removeWaveformFolder';
 
 // How the files are made is in their sources: fst-arrays.c, fst-blocks.v, fst-values.vcd, fst-verilator.sv, and
 // fst-vhdl.vhd. The others:
@@ -35,7 +36,7 @@ describe('WaveformReader with FST files', () => {
     folder = fs.mkdtempSync(path.join(os.tmpdir(), 'waveform-reader-fst-'));
   });
   afterAll(() => {
-    fs.rmSync(folder, { recursive: true, force: true });
+    removeWaveformFolder(folder);
   });
   const write = (content: Uint8Array) => {
     const filePath = path.join(folder, 'test.fst');

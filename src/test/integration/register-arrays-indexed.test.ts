@@ -25,7 +25,7 @@ import {
   simulateSv,
   type HdlLanguage,
 } from './registerArraysHarness';
-import { guardTier1, toolOnPath } from './tier';
+import { VERILATOR, guardTier1, toolOnPath } from './tier';
 
 const FIXTURES_DIR = path.join(__dirname, '../fixtures/register-arrays');
 const IP_YAML = path.join(FIXTURES_DIR, 'array_regs.ip.yml');
@@ -367,8 +367,8 @@ describe('indexed register arrays: SystemVerilog', () => {
       if (compile.status !== 0) {
         failures.push(`${fixture.name}: iverilog failed\n${compile.stderr || compile.stdout}`);
       }
-      if (toolOnPath('verilator')) {
-        const lint = spawnSync('verilator', ['--lint-only', '--top-module', top, ...ordered], {
+      if (toolOnPath(VERILATOR)) {
+        const lint = spawnSync(VERILATOR, ['--lint-only', '--top-module', top, ...ordered], {
           cwd: fixture.outputDir,
           encoding: 'utf8',
           timeout: 120_000,

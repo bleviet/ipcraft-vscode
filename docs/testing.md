@@ -89,6 +89,23 @@ npm run test:integration:hdl
 
 Use this suite after changing schemas, generator logic, or HDL templates.
 
+To run all tests that need only free tools (GHDL, Icarus Verilog, Verilator,
+cocotb, `make`, `xmllint`), including the simulations of the generated
+testbenches, use:
+
+```bash
+npm run test:integration:open-source
+```
+
+CI runs this suite on Linux and Windows. The separate workflow `CI (macOS)` runs
+it on macOS, because GitHub often has no free Mac and then cancels the job. If
+it fails, check whether the job ran at all.
+
+On Windows the tools come from MSYS2 (UCRT64). Put its `ucrt64\bin` and
+`usr\bin` folders in front of the other entries in `PATH`: otherwise `make` can
+start the `bash.exe` of WSL. Set `VERILATOR_ROOT` to its
+`ucrt64\share\verilator` folder.
+
 ### Vendor integration tests
 
 Vendor tests validate generated Quartus and Vivado projects:

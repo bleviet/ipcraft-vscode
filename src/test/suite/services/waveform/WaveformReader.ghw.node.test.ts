@@ -5,6 +5,7 @@ import * as path from 'path';
 import { WaveformReader } from '../../../../services/waveform/WaveformReader';
 import type { WaveSignalData } from '../../../../shared/messages/waveform';
 import { fixture, hexValues, logicValues, read, times, wasm } from './readWaveform';
+import { removeWaveformFolder } from '../../../helpers/removeWaveformFolder';
 
 describe('GHW files', () => {
   const nanoseconds = (signal: WaveSignalData) => times(signal).map((time) => time / 1e6);
@@ -175,7 +176,7 @@ describe('GHW files', () => {
       folder = fs.mkdtempSync(path.join(os.tmpdir(), 'waveform-ghw-'));
     });
     afterAll(() => {
-      fs.rmSync(folder, { recursive: true, force: true });
+      removeWaveformFolder(folder);
     });
     const file = fs.readFileSync(fixture('vhdl-ports.ghw'));
     const readUpTo = (end: number) => {

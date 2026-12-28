@@ -19,6 +19,9 @@
 import * as fs from 'fs';
 import { spawnSync, type SpawnSyncReturns } from 'child_process';
 
+/** The program to start for Verilator. On Windows, `verilator` is a Perl script, which cannot be started directly. */
+export const VERILATOR = process.platform === 'win32' ? 'verilator_bin' : 'verilator';
+
 export function toolOnPath(name: string): boolean {
   return spawnSync('which', [name], { encoding: 'utf8' }).status === 0;
 }

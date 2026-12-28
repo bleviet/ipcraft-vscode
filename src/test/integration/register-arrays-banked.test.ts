@@ -16,7 +16,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import { spawnSync } from 'child_process';
 import type { RegisterArrayStyle } from '../../generator/types';
-import { cocotbAvailable, guardTier1, runCocotbMake, toolOnPath } from './tier';
+import { VERILATOR, cocotbAvailable, guardTier1, runCocotbMake, toolOnPath } from './tier';
 import {
   generateRegs,
   parseChecks,
@@ -188,9 +188,9 @@ describe('banked register arrays: the whole core compiles', () => {
       });
       fs.rmSync(out, { force: true });
       expect(compile.status).toBe(0);
-      if (toolOnPath('verilator')) {
+      if (toolOnPath(VERILATOR)) {
         const lint = spawnSync(
-          'verilator',
+          VERILATOR,
           ['--lint-only', '--top-module', 'banked_regs', ...files('sv')],
           { cwd: dir, encoding: 'utf8', timeout: 120_000 }
         );

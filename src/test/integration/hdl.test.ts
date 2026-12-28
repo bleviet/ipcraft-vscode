@@ -20,7 +20,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import { spawnSync } from 'child_process';
 import { generateFixtures, Fixture } from './generator';
-import { guardTier1, toolOnPath } from './tier';
+import { VERILATOR, guardTier1, toolOnPath } from './tier';
 
 let fixtures: Fixture[] = [];
 
@@ -135,7 +135,7 @@ describe('Icarus Verilog: generated SystemVerilog compiles', () => {
 
 describe('Verilator: generated SystemVerilog passes lint', () => {
   it('lints every SystemVerilog fixture with verilator --lint-only', () => {
-    if (guardTier1('verilator', () => toolOnPath('verilator'))) {
+    if (guardTier1('verilator', () => toolOnPath(VERILATOR))) {
       return;
     }
 
@@ -158,7 +158,7 @@ describe('Verilator: generated SystemVerilog passes lint', () => {
       // Verilator's default warning set (WIDTH*, PINMISSING, ...) is fatal by
       // default — already stricter than iverilog. -Wall adds style warnings;
       // enable it once the templates are clean against the defaults.
-      const result = spawnSync('verilator', ['--lint-only', '--top-module', top, ...ordered], {
+      const result = spawnSync(VERILATOR, ['--lint-only', '--top-module', top, ...ordered], {
         cwd: fixture.outputDir,
         encoding: 'utf8',
         timeout: 120_000,

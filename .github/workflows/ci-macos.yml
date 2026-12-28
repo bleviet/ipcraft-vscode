@@ -1,0 +1,90 @@
+# Separate from ci.yml: GitHub often has no free Mac and cancels a job after
+# 15 minutes of waiting, which would make the whole CI run fail.
+name: CI (macOS)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  browser-tests:
+    name: Browser tests (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build browser assets
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run compile
+
+      - name: Install Chromium
+        run: npx playwright install chromium
+
+      - name: Run browser tests with parallel workers
+        run: npm run test:browser
+
+      - name: Upload browser test failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: browser-test-results-macos
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+
+  hdl-integration:
+    name: HDL simulation (macOS)
+    # GHDL has no macOS build for "latest", only for a named version.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # Webpack copies resources/bus_definitions into dist/, which the
+      # fixture generator loads at runtime.
+      - name: Build
+        run: npm run compile
+
+      - name: Install Icarus Verilog and Verilator
+        run: brew install icarus-verilog verilator
+
+      - name: Install GHDL
+        uses: ghdl/setup-ghdl@v1
+        with:
+          version: 6.1.0
+          # llvm-jit crashes on macOS when cocotb ends the simulation.
+          backend: llvm
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install cocotb
+        run: pip3 install --no-cache-dir cocotb pytest cocotbext-axi
+
+      - name: Open-source integration suite
+        env:
+          # Real-world fixtures are fetched by the nightly discovery workflow.
+          SKIP_FETCH: 1
+        run: npm run test:integration:open-source

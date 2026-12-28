@@ -397,15 +397,24 @@ busInterfaces:
           status: 0,
           output: analyze.stderr,
         });
-        const elaborate = spawnSync(
-          'ghdl',
-          ['-e', '--std=08', `--workdir=${workdir}`, '-gSYMBOL_W=16', 'param_symbol'],
-          { cwd: rootDir, encoding: 'utf8', timeout: 120_000 }
-        );
-        expect({ status: elaborate.status, output: elaborate.stderr }).toEqual({
-          status: 0,
-          output: elaborate.stderr,
-        });
+        // The generic is given to -r: with the LLVM backend, -e does not know -g.
+        for (const args of [
+          ['-e', '--std=08', `--workdir=${workdir}`, 'param_symbol'],
+          [
+            '-r',
+            '--std=08',
+            `--workdir=${workdir}`,
+            'param_symbol',
+            '-gSYMBOL_W=16',
+            '--stop-time=0ns',
+          ],
+        ]) {
+          const run = spawnSync('ghdl', args, { cwd: rootDir, encoding: 'utf8', timeout: 120_000 });
+          expect({ status: run.status, output: run.stderr }).toEqual({
+            status: 0,
+            output: run.stderr,
+          });
+        }
       } finally {
         fs.rmSync(workdir, { recursive: true, force: true });
       }
