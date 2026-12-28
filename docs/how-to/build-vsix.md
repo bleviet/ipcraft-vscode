@@ -101,7 +101,7 @@ The production Marketplace release is operated from the
 GitHub Actions workflow, not from a developer workstation. It is manually
 dispatched against an exact release tag and builds the VSIX once, uploads it as
 a versioned workflow artifact with a SHA-256 sidecar, smoke-tests that exact
-artifact on VS Code 1.80.0 and stable, and only then permits a protected
+artifact on VS Code 1.100.0 and stable, and only then permits a protected
 publication.
 
 ### One-time Azure and Marketplace setup
@@ -169,7 +169,7 @@ manifest](https://code.visualstudio.com/api/references/extension-manifest).
 3. Inspect the `ipcraft-vscode-vsix` workflow artifact: it must contain the
    versioned `ipcraft-vscode-X.Y.Z.vsix` and its `.sha256` file. Review the
    `verify` job's checks and both `smoke` matrix legs, which install that
-   artifact on VS Code 1.80.0 and stable after verifying its checksum.
+   artifact on VS Code 1.100.0 and stable after verifying its checksum.
 
 ### Publish
 

@@ -74,7 +74,7 @@ export interface StagingDecision {
   actions: Record<string, StagingAction>;
 }
 
-// TabInputTextMerge is missing from the pinned @types/vscode (1.80) typings; the class exists at runtime.
+// TabInputTextMerge is missing from the pinned @types/vscode (1.100) typings; the class exists at runtime.
 type MergeTabInputCtor = new (...args: never[]) => { result: vscode.Uri };
 const MergeTabInput = (vscode as unknown as { TabInputTextMerge?: MergeTabInputCtor })
   .TabInputTextMerge;

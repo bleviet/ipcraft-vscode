@@ -4,7 +4,7 @@ const engineRange = manifest.engines?.vscode;
 const engineMatch = /^\^(\d+\.\d+\.\d+)$/.exec(engineRange ?? '');
 
 if (!engineMatch) {
-  console.error('engines.vscode must be a caret range such as ^1.80.0.');
+  console.error('engines.vscode must be a caret range such as ^1.100.0.');
   process.exit(1);
 }
 

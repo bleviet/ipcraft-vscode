@@ -429,7 +429,7 @@ const BIGINT_SENTINEL_PATTERN = new RegExp(`"${BIGINT_SENTINEL}(-?\\d+)"`, 'g');
 /**
  * Serialize the manifest as JSON, writing bigint masks and reset values as bare
  * integer literals. The Python consumers parse them exactly; `JSON.rawJSON` is
- * unavailable on the Node 16 runtime of VS Code 1.80.
+ * unavailable on the Node 20 runtime of VS Code 1.100.
  */
 export function serializeVerificationManifest(manifest: VerificationManifest): string {
   const json = JSON.stringify(

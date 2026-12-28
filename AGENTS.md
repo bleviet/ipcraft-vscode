@@ -102,7 +102,7 @@ Deeper references: `docs/architecture/overview.md` (module map), `docs/architect
 
 - Normalized fields and registers keep `resetValue: number` (0 for a token) plus `versionRef`; `serialize.ts` writes the token back into `resetValue` and never emits `versionRef`.
 - Generation resolves tokens exactly once, with `resolveVersionRefsInMap` at the generator seam (`resolveIpCoreVersionRefs` in `registerProcessor.ts`); consumers read the resolved maps and never re-resolve.
-- Register-set hashing uses the pure SHA-256 in `src/shared/versioning/` (VS Code 1.80 / Node 16 has no WebCrypto); do not use `crypto.subtle` or Node `crypto` there.
+- Register-set hashing uses the pure SHA-256 in `src/shared/versioning/` (synchronous, and the webview has no Node `crypto`); do not use `crypto.subtle` or Node `crypto` there.
 
 ### Revisioned sync protocol (V-3/V-4)
 

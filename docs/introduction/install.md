@@ -4,7 +4,7 @@
 
 Install **IPCraft** from the
 [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=bahonavi.ipcraft-vscode),
-or search for IPCraft in the Extensions view of VS Code. It needs VS Code 1.80
+or search for IPCraft in the Extensions view of VS Code. It needs VS Code 1.100
 or later.
 
 The visual editors, the System Viewer, and the Data Inspector need nothing

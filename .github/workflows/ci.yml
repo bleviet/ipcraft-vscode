@@ -129,8 +129,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: minimum VS Code 1.80.0
-            vscode-version: 1.80.0
+          - name: minimum VS Code 1.100.0
+            vscode-version: 1.100.0
           - name: stable VS Code
             vscode-version: stable
     steps:
@@ -199,7 +199,7 @@ jobs:
 
       - name: Extension smoke tests (minimum VS Code)
         env:
-          VSCODE_TEST_VERSION: 1.80.0
+          VSCODE_TEST_VERSION: 1.100.0
           VSIX_PATH: artifacts/ipcraft-vscode.vsix
         run: npm run test:e2e
 
