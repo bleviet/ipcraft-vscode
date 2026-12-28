@@ -1,0 +1,19 @@
+$version Written by hand: no timescale, a string, a signal without changes, two changes at one time $end
+$scope module top $end
+$var string 1 ! message $end
+$var wire 4 " silent [3:0] $end
+$var real 64 # silent_real $end
+$var wire 1 $ glitch $end
+$var wire 1 % bits [2] $end
+$upscope $end
+$var wire 1 $ outside $end
+$enddefinitions $end
+#0
+shello !
+0$
+1%
+#7
+1$
+0$
+1$
+sworld !

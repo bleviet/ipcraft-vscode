@@ -1,0 +1,882 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#waveform-root {
+  height: 100%;
+  margin: 0;
+}
+
+/* The canvas reads these too (canvas/palette.ts), so a theme sets every color in one place. */
+#waveform-root {
+  --wave-background: var(--vscode-editor-background);
+  --wave-selection: var(--vscode-list-inactiveSelectionBackground, transparent);
+  --wave-grid: color-mix(in srgb, var(--vscode-foreground) 9%, transparent);
+  --wave-tick: color-mix(in srgb, var(--vscode-foreground) 35%, transparent);
+  --wave-ruler-text: var(--vscode-descriptionForeground, var(--vscode-foreground));
+  --wave-text: var(--vscode-editor-foreground, var(--vscode-foreground));
+  --wave-muted: var(--vscode-descriptionForeground, var(--vscode-foreground));
+  --wave-scalar: var(--vscode-charts-green, #89d185);
+  --wave-lane: var(--vscode-charts-blue, #3794ff);
+  --wave-unknown: var(--vscode-editorError-foreground, #f14c4c);
+  --wave-high-z: var(--vscode-editorWarning-foreground, #cca700);
+  --wave-cursor-1: var(--vscode-charts-orange, #d18616);
+  --wave-cursor-2: var(--vscode-charts-purple, #b180d7);
+  --wave-font: var(--vscode-editor-font-family, monospace);
+  --wave-border: var(--vscode-panel-border, var(--vscode-contrastBorder, transparent));
+  color: var(--vscode-foreground);
+  background: var(--wave-background);
+}
+
+/* VS Code's default webview styles pad the body by 20px each side; the viewer fills the editor. */
+body {
+  padding: 0;
+  overflow: hidden;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+}
+
+.wave-workbench,
+.wave-main {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.wave-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.wave-main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* VS Code answers Ctrl+A by selecting all text of the page, whatever the page does with the key. */
+.wave-workbench {
+  user-select: none;
+}
+
+.wave-muted {
+  color: var(--wave-muted);
+}
+
+.wave-number {
+  font-family: var(--wave-font);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Opening and error --- */
+
+.wave-state,
+.wave-state-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.wave-state {
+  height: 100%;
+  padding: 0 24px;
+}
+
+.wave-state > .wave-button {
+  flex: none;
+}
+
+.wave-progress {
+  width: 240px;
+  height: 2px;
+  background: color-mix(in srgb, var(--vscode-foreground) 15%, transparent);
+}
+
+.wave-progress > div {
+  height: 100%;
+  background: var(--vscode-progressBar-background, var(--vscode-focusBorder));
+}
+
+.wave-error-icon {
+  color: var(--wave-unknown);
+}
+
+.wave-info-icon {
+  color: var(--vscode-notificationsInfoIcon-foreground, var(--vscode-focusBorder));
+}
+
+/* --- What has happened to the file --- */
+
+.wave-file-bar {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  min-height: 31px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--wave-border);
+}
+
+.wave-file-bar[data-empty='true'] {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+
+.wave-file-bar > .wave-button {
+  flex: none;
+}
+
+/* --- Toolbar --- */
+
+.wave-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--wave-border);
+}
+
+.wave-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+}
+
+.wave-tool:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground, transparent);
+  outline: 1px dashed var(--vscode-contrastActiveBorder, transparent);
+  outline-offset: -1px;
+}
+
+.wave-tool[aria-pressed='true'] {
+  background: var(--vscode-inputOption-activeBackground, transparent);
+  outline: 1px solid var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+
+.wave-tool:disabled,
+.wave-button:disabled,
+.wave-select:disabled {
+  opacity: 0.4;
+}
+
+.wave-tool:focus-visible,
+.wave-button:focus-visible,
+.wave-select:focus-visible,
+.wave-input:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+.wave-tool[aria-pressed='true']:focus-visible {
+  outline-width: 2px;
+}
+
+.wave-tool-separator {
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--wave-border);
+}
+
+.wave-select {
+  height: 24px;
+  padding: 0 4px;
+  color: var(--vscode-dropdown-foreground);
+  background: var(--vscode-dropdown-background);
+  border: 1px solid var(--vscode-dropdown-border, transparent);
+  border-radius: 2px;
+}
+
+/* The number of a cursor, in its color: in the toolbar, on its line and in the readout. */
+[data-cursor='1'] {
+  --wave-cursor: var(--wave-cursor-1);
+}
+
+[data-cursor='2'] {
+  --wave-cursor: var(--wave-cursor-2);
+}
+
+.wave-cursor-badge {
+  display: inline-block;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  color: var(--wave-background);
+  background: var(--wave-cursor);
+}
+
+/* --- Signal tree --- */
+
+/* Its parts, the panel and its separator, are in the row of the body. */
+.wave-panel {
+  display: contents;
+}
+
+/* It keeps its place and size without room, so the scroll position and the rows stay right. */
+.wave-panel[data-hidden='true'] {
+  visibility: hidden;
+}
+
+.wave-panel[data-hidden='true'] > * {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.wave-side {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-width: 50%;
+  color: var(--vscode-sideBar-foreground, var(--vscode-foreground));
+  background: var(--vscode-sideBar-background, var(--wave-background));
+  border-right: 1px solid var(--vscode-sideBar-border, var(--wave-border));
+}
+
+.wave-search {
+  flex: none;
+  padding: 6px 8px;
+}
+
+.wave-side-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 8px 6px;
+}
+
+.wave-button {
+  flex: 1 1 auto;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  background: var(--vscode-button-secondaryBackground, transparent);
+  border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, transparent));
+  border-radius: 2px;
+}
+
+.wave-button:hover:not(:disabled) {
+  background: var(--vscode-button-secondaryHoverBackground, transparent);
+}
+
+.wave-input {
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
+}
+
+.wave-input::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+
+.wave-tree {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  outline: none;
+}
+
+.wave-tree-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.wave-tree-row:hover {
+  background: var(--vscode-list-hoverBackground, transparent);
+}
+
+.wave-tree-row[aria-selected='true'] {
+  color: var(--vscode-list-inactiveSelectionForeground, inherit);
+  background: var(--vscode-list-inactiveSelectionBackground, transparent);
+  outline: 1px dotted var(--vscode-contrastActiveBorder, transparent);
+  outline-offset: -1px;
+}
+
+.wave-side:focus-within .wave-tree-row[aria-selected='true'] {
+  color: var(--vscode-list-activeSelectionForeground, inherit);
+  background: var(--vscode-list-activeSelectionBackground, transparent);
+}
+
+.wave-side:focus-within .wave-tree-row[data-active='true'] {
+  outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+
+.wave-side:focus-within .wave-tree-row[aria-selected='true'] .wave-muted,
+.wave-side:focus-within .wave-tree-row[aria-selected='true'] .wave-path {
+  color: inherit;
+}
+
+/* The room for the mark, which stays in view in a narrow panel. */
+.wave-tree-row[data-shown] {
+  padding-right: 28px;
+}
+
+.wave-tree-mark {
+  position: absolute;
+  right: 8px;
+  /* In a narrow panel it can be over the arrow of a row far down in the tree. */
+  pointer-events: none;
+}
+
+.wave-tree-mark,
+.wave-tree-row[data-shown='all'] .wave-tree-name {
+  color: var(--vscode-list-highlightForeground, inherit);
+}
+
+.wave-side:focus-within .wave-tree-row[aria-selected='true'] .wave-tree-mark,
+.wave-side:focus-within .wave-tree-row[data-shown='all'][aria-selected='true'] .wave-tree-name {
+  /* Some themes have highlights that are hard to read on this background. */
+  color: inherit;
+}
+
+.wave-tree-twistie {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  width: 20px;
+}
+
+.wave-tree-name,
+.wave-signal-name {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wave-tree-name {
+  flex-shrink: 1;
+}
+
+.wave-path {
+  min-width: 0;
+  direction: rtl;
+  overflow: hidden;
+  font-size: 0.9em;
+  color: var(--wave-muted);
+  text-overflow: ellipsis;
+}
+
+/* Only what the name leaves, so that the path is cut first. */
+.wave-tree-row .wave-path {
+  flex: 1 1 0;
+  margin-left: 4px;
+  text-align: left;
+}
+
+.wave-side-note {
+  position: absolute;
+  top: 110px;
+  right: 12px;
+  left: 12px;
+}
+
+.wave-fuzzy-note:not(:empty) {
+  flex: none;
+  padding: 0 8px 6px;
+}
+
+/* --- Wave area --- */
+
+.wave-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wave-scroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  /* The pane is as high as the visible part (100cqh) while the columns scroll behind it. */
+  container-type: size;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.wave-columns {
+  position: relative;
+  display: flex;
+  min-height: 100%;
+}
+
+.wave-table {
+  position: relative;
+  flex: none;
+  max-width: 70%;
+  outline: none;
+}
+
+.wave-table-header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--wave-muted);
+  background: var(--wave-background);
+  border-bottom: 1px solid var(--wave-tick);
+}
+
+.wave-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  cursor: default;
+  user-select: none;
+}
+
+.wave-row:hover {
+  background: var(--vscode-list-hoverBackground, transparent);
+}
+
+.wave-row[aria-selected='true'] {
+  background: var(--wave-selection);
+  outline: 1px dotted var(--vscode-contrastActiveBorder, transparent);
+  outline-offset: -1px;
+}
+
+.wave-table:focus .wave-row[data-active='true'] {
+  outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder));
+}
+
+.wave-row[data-dragged='true'] {
+  opacity: 0.4;
+}
+
+/* The table has the pointer during a drag, wherever that is. */
+.wave-table[data-drag],
+.wave-table[data-drag] .wave-row {
+  cursor: grabbing;
+}
+
+.wave-table[data-drag='none'],
+.wave-table[data-drag='none'] .wave-row {
+  cursor: no-drop;
+}
+
+.wave-drop-target {
+  position: absolute;
+  left: 0;
+  max-width: 70%;
+  background: var(--vscode-list-dropBackground, transparent);
+  outline: 1px dashed var(--vscode-contrastActiveBorder, transparent);
+  outline-offset: -1px;
+}
+
+.wave-drop-line-area {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Sticky, so that it does not cover the header and the ruler above a row that is half in view. */
+.wave-drop-line {
+  position: sticky;
+  height: 2px;
+  background: var(--vscode-list-dropBetweenBackground, var(--vscode-focusBorder));
+}
+
+.wave-drag-label {
+  position: fixed;
+  z-index: 20;
+  top: 12px;
+  left: 12px;
+  max-width: 300px;
+  padding: 2px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
+  background: var(--vscode-list-activeSelectionBackground, var(--vscode-editor-background));
+  border: 1px solid var(--vscode-contrastBorder, transparent);
+  border-radius: 10px;
+}
+
+/* With no selected row to carry it, the focus shows on the header. */
+.wave-table:focus-visible:not([aria-activedescendant]) .wave-table-header {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+.wave-cell {
+  flex: none;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wave-cell:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.wave-name-cell {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.wave-group-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wave-row-error {
+  flex: 1 1 0;
+  min-width: 16px;
+  overflow: hidden;
+  font-size: 0.9em;
+  text-overflow: ellipsis;
+}
+
+.wave-row-error .wave-error-icon {
+  font-size: 13px;
+  vertical-align: text-bottom;
+}
+
+.wave-group-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.wave-name-input {
+  min-width: 0;
+  height: 20px;
+  padding: 0 2px;
+}
+
+/* In the middle of the row, where the canvas goes on with it. */
+.wave-divider-line {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  height: 1px;
+  background: var(--wave-muted);
+}
+
+/* As wide as the name column, which clips the labels like the names. */
+.wave-labels {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  max-width: 70%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Text and background swapped, which stands out in every theme. */
+.wave-label {
+  position: absolute;
+  left: 0;
+  height: 16px;
+  margin-top: 4px;
+  padding: 0 2px;
+  font-family: var(--wave-font);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  color: var(--wave-background);
+  background: var(--wave-text);
+  border-radius: 2px;
+  /* Hides what is left of the arrow of a group. */
+  box-shadow: -4px 0 0 var(--wave-background);
+}
+
+.wave-label[data-tight='true'] {
+  padding: 0;
+}
+
+/* --- Context menu --- */
+
+.wave-menu {
+  position: fixed;
+  z-index: 20;
+  min-width: 160px;
+  padding: 4px 0;
+  outline: none;
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, transparent));
+  border-radius: 5px;
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+}
+
+.wave-menu-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 3px 20px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.wave-menu-item-active {
+  color: var(--vscode-menu-selectionForeground, var(--vscode-list-activeSelectionForeground));
+  background: var(--vscode-menu-selectionBackground, var(--vscode-list-activeSelectionBackground));
+}
+
+.wave-menu-item[aria-disabled='true'] {
+  opacity: 0.5;
+}
+
+.wave-menu-shortcut {
+  opacity: 0.8;
+}
+
+/* Enough contrast on the selection colors of all themes. */
+.wave-menu-item-active .wave-menu-shortcut {
+  opacity: 1;
+}
+
+.wave-value {
+  font-family: var(--wave-font);
+  font-size: 12px;
+}
+
+.wave-value[data-state='unknown'] {
+  color: var(--wave-unknown);
+}
+
+.wave-value[data-state='highZ'] {
+  color: var(--wave-high-z);
+}
+
+/* The selection leaves too little contrast to the plain colors. */
+.wave-row[aria-selected='true'] .wave-value[data-state='unknown'] {
+  color: color-mix(in srgb, var(--wave-unknown), var(--wave-text));
+}
+
+.wave-row[aria-selected='true'] .wave-value[data-state='highZ'] {
+  color: color-mix(in srgb, var(--wave-high-z), var(--wave-text));
+}
+
+.wave-value[data-state='note'] {
+  font-family: inherit;
+  color: var(--wave-muted);
+}
+
+.wave-pane-column {
+  flex: 1;
+  min-width: 0;
+}
+
+.wave-pane {
+  position: sticky;
+  top: 0;
+  height: 100cqh;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.wave-pane[data-panning] {
+  cursor: grabbing;
+}
+
+.wave-pane > canvas {
+  display: block;
+}
+
+.wave-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  pointer-events: none;
+  background: var(--wave-cursor);
+  will-change: transform;
+}
+
+.wave-cursor > .wave-cursor-badge {
+  position: absolute;
+  left: 0;
+  min-width: 12px;
+  border-radius: 0 0 2px 0;
+  font-size: 9px;
+  line-height: 12px;
+}
+
+.wave-hint {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 24px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.wave-hint kbd {
+  padding: 0 4px;
+  font-family: inherit;
+  border: 1px solid var(--vscode-keybindingLabel-border, var(--wave-border));
+  border-radius: 3px;
+  background: var(--vscode-keybindingLabel-background, transparent);
+}
+
+/* --- Time slider --- */
+
+/* As thick as the horizontal scroll bar of an editor. */
+.wave-slider {
+  flex: none;
+  height: 12px;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.wave-slider-thumb {
+  height: 100%;
+  background: var(
+    --vscode-scrollbarSlider-background,
+    color-mix(in srgb, var(--vscode-foreground) 25%, transparent)
+  );
+}
+
+.wave-slider:not([data-full]) > .wave-slider-thumb:hover {
+  background: var(
+    --vscode-scrollbarSlider-hoverBackground,
+    color-mix(in srgb, var(--vscode-foreground) 40%, transparent)
+  );
+}
+
+.wave-slider[data-panning]:not([data-full]) > .wave-slider-thumb {
+  background: var(
+    --vscode-scrollbarSlider-activeBackground,
+    color-mix(in srgb, var(--vscode-foreground) 50%, transparent)
+  );
+}
+
+/* --- Column separators --- */
+
+.wave-resizer {
+  z-index: 2;
+  flex: none;
+  width: 5px;
+  margin: 0 -2px 0 -3px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.wave-columns > .wave-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+/* The line between the columns, in the middle of the wider handle. */
+.wave-columns > .wave-resizer::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 1px;
+  content: '';
+  background: var(--wave-border);
+}
+
+.wave-resizer:hover,
+.wave-resizer:active,
+.wave-resizer:focus-visible {
+  outline: none;
+  background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder));
+}
+
+/* --- Line below the waves --- */
+
+.wave-footer {
+  display: flex;
+  flex: none;
+  height: 26px;
+  white-space: nowrap;
+  border-top: 1px solid var(--wave-border);
+}
+
+.wave-readout {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  gap: 24px;
+  padding: 0 8px;
+  overflow: hidden;
+}
+
+/* Its name gives way to the times of the cursors, down to the list alone. */
+.wave-time-step {
+  display: flex;
+  flex: 0 9999 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 80px;
+  padding-right: 8px;
+}
+
+.wave-time-step > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wave-time-step .wave-select {
+  flex: none;
+  height: 20px;
+}
+
+.wave-readout-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

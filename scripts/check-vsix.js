@@ -3,10 +3,11 @@ const path = require('path');
 const { readVsixArchive } = require('./vsix-archive');
 
 // Budgets include the elkjs layout engine, shipped once as dist/elk.bundled.js for the
-// system diagram webview and the CLI (issues #239, #268), and the resvg WebAssembly
-// rasterizer for PNG and JPG output of `ipcraft render` (issue #268); see
+// system diagram webview and the CLI (issues #239, #268), the resvg WebAssembly
+// rasterizer for PNG and JPG output of `ipcraft render` (issue #268), the waveform
+// viewer with its WebAssembly reader, and room for further features; see
 // docs/architecture/vsix-packaging.md.
-const COMPRESSED_BUDGET_BYTES = 3.5 * 1024 * 1024;
+const COMPRESSED_BUDGET_BYTES = 10 * 1024 * 1024;
 const UNPACKED_BUDGET_BYTES = 25 * 1024 * 1024;
 const repoRoot = path.resolve(__dirname, '..');
 const vsixPath = path.resolve(process.argv[2] ?? 'artifacts/ipcraft-vscode.vsix');
@@ -26,15 +27,15 @@ const exactAllowedFiles = new Set([
 ]);
 
 const allowedPatterns = [
-  /^extension\/dist\/(extension|cli|webview|ipcore|dataInspector|systemDiagram)\.js$/,
-  /^extension\/dist\/(extension|cli|webview|ipcore|dataInspector|systemDiagram)\.js\.LICENSE\.txt$/,
-  /^extension\/dist\/(webview|ipcore|dataInspector|systemDiagram)\.css$/,
+  /^extension\/dist\/(extension|cli|waveformWorker|webview|ipcore|dataInspector|systemDiagram|waveform)\.js$/,
+  /^extension\/dist\/(extension|cli|waveformWorker|webview|ipcore|dataInspector|systemDiagram|waveform)\.js\.LICENSE\.txt$/,
+  /^extension\/dist\/(webview|ipcore|dataInspector|systemDiagram|waveform)\.css$/,
   /^extension\/dist\/elk\.bundled\.js$/,
   /^extension\/dist\/[a-f0-9]+\.ttf$/,
   /^extension\/dist\/packs\/[A-Za-z0-9._/-]+\.(j2|md|yml)$/,
   /^extension\/dist\/resources\/bus_definitions\/[A-Za-z0-9._-]+\.yml$/,
   /^extension\/dist\/resources\/fonts\/ibm-plex-(sans|mono)-latin-\d+-normal\.woff$/,
-  /^extension\/dist\/resources\/resvg\.wasm$/,
+  /^extension\/dist\/resources\/(resvg|waveform)\.wasm$/,
   /^extension\/dist\/resources\/schemas\/[A-Za-z0-9._-]+\.json$/,
   /^extension\/dist\/templates\/[A-Za-z0-9._-]+\.j2$/,
   /^extension\/syntaxes\/(vhdl\.tmLanguage|verilog\.tmLanguage|systemverilog\.tmLanguage|vhdl\.language-configuration|verilog\.language-configuration)\.json$/,
@@ -53,8 +54,12 @@ const requiredFiles = new Set([
   'extension/dist/dataInspector.css',
   'extension/dist/systemDiagram.js',
   'extension/dist/systemDiagram.css',
+  'extension/dist/waveform.js',
+  'extension/dist/waveform.css',
+  'extension/dist/waveformWorker.js',
   'extension/dist/elk.bundled.js',
   'extension/dist/resources/resvg.wasm',
+  'extension/dist/resources/waveform.wasm',
   'extension/dist/resources/fonts/ibm-plex-sans-latin-400-normal.woff',
   'extension/dist/resources/fonts/ibm-plex-sans-latin-600-normal.woff',
   'extension/dist/resources/fonts/ibm-plex-mono-latin-400-normal.woff',

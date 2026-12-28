@@ -44,6 +44,9 @@ Prefer full quality? [Watch the demo video directly](docs/media/ipcraft-demo.mp4
   design script or a Platform Designer system as a read-only diagram in seconds,
   with no vendor install or license, and follow hierarchy, connections, and the
   address map.
+- **Read simulation results where you write the code** — open VCD, GHW, and FST
+  waveforms in VS Code, with bus signals grouped by channel and stream data shown
+  as the fields of its packets.
 - **Reuse common and custom interfaces** — work with built-in AXI, Avalon, and
   streaming bus definitions, or describe project-specific conduit interfaces
   once and reuse them across cores.
@@ -57,6 +60,10 @@ Prefer full quality? [Watch the demo video directly](docs/media/ipcraft-demo.mp4
 | Data Inspector                                                    | System Viewer                                                                                 |
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | ![Data Inspector](docs/images/data-inspector-workspace-light.png) | ![System Viewer showing a Vivado block design](docs/images/system-diagram-overview-light.png) |
+
+| Waveform Viewer                                                                                          |
+| -------------------------------------------------------------------------------------------------------- |
+| ![Waveform Viewer with an AXI4-Lite interface grouped by channel](docs/images/waveform-viewer-light.png) |
 
 Generated from the real editor UI by `npm run docs:screenshots` — see [Automated Docs Screenshots](docs/concepts/docs-screenshots.md).
 
@@ -73,6 +80,7 @@ Generated from the real editor UI by `npm run docs:screenshots` — see [Automat
 - **Stream Packet Formats** — describe the fields and beats of an AXI4-Stream or Avalon-ST interface in a `*.pkt.yml` file, assign it in the IP Core editor, and see the bit layout below the core symbol ([guide](docs/how-to/describing-stream-packet-formats.md))
 - **Data Inspector** — decode literals and captured CSV data against registers, then transform and combine values in a visual workspace ([guide](docs/how-to/use-data-inspector.md))
 - **System Viewer** — open a Vivado `write_bd_tcl` script or `.bd` file, a Platform Designer `.qsys` system, or a Platform Designer system script as a read-only diagram with hierarchy, address map, and problems, offline and without a vendor tool ([guide](docs/how-to/view-a-system-design.md))
+- **Waveform Viewer** — open `.vcd`, `.ghw`, and `.fst` files with single-key navigation, two cursors, groups by module and bus channel, packet fields on streams, and layouts you can save and share ([guide](docs/how-to/view-waveforms.md))
 - **Custom Interfaces** — define conduit (custom) bus interfaces with user-named signals, stored as reusable `.busdef.yml` files ([guide](docs/how-to/defining-a-custom-interface.md))
 - **Consistency Check** — cross-references a spec against the generated top-level HDL and vendor artifacts (`component.xml`, `_hw.tcl`), flagging drift in either direction ([guide](docs/how-to/check-consistency.md))
 - **HDL and Vendor Generation** — scaffolds a full RTL project (package, top entity, user-logic skeleton, bus wrapper, register file, testbench) in VHDL or SystemVerilog, plus Vivado `component.xml`, Platform Designer `*_hw.tcl`, and vendor project files ([guide](docs/how-to/generating-a-project.md))

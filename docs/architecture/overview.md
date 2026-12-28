@@ -2,7 +2,7 @@
 
 ## System overview
 
-`ipcraft-vscode` is a VS Code extension with four webview surfaces:
+`ipcraft-vscode` is a VS Code extension with five webview surfaces:
 
 | Surface | Files | Kind |
 |---|---|---|
@@ -10,6 +10,7 @@
 | Memory Map editor | `*.mm.yml` | Visual editor |
 | Data Inspector | `*.ipci.yml`, or a panel opened from a register or port | Analysis tool |
 | System diagram | Vivado block design `.tcl`, Platform Designer `.qsys` and system `.tcl` | Read-only viewer |
+| Waveform viewer | `*.vcd`, `*.ghw`, `*.fst` | Read-only viewer |
 
 The **extension host** is the Node.js process that can access VS Code and the
 file system. A **webview** is an embedded browser that renders one of these
@@ -100,6 +101,81 @@ part of the YAML round trip: the files are read statically and never written.
 | Workspace enrichment from `.ip.yml` and HDL files | `src/services/systemDiagram/SystemDesignEnricher.ts` |
 | Webview (React Flow and elkjs layout) | `src/webview/systemDiagram/` |
 
+## Waveform viewer
+
+The waveform viewer shows simulation results. Like the system viewer it is not part
+of the YAML round trip: it never writes the waveform, and the only file it writes is
+the layout (`*.wave.yml`) that the user saves. User guide:
+[Viewing Waveforms](../how-to/view-waveforms.md).
+
+```text
+WaveformViewerProvider      custom editor, creates one WaveformPanel per editor
+  WaveformPanel             answers the page, watches the file, reloads on request
+    WaveformSession         owns one worker thread per run of the file
+      waveformWorker        dist/waveformWorker.js
+        WaveformReader      binds waveform.wasm and reads the file in chunks
+          wasm/waveform     Rust crate with our readers for VCD, GHW, and FST
+webview                     React for the lists, a canvas for the waves
+```
+
+| Part | Location |
+|---|---|
+| Message contract | `src/shared/messages/waveform.ts` |
+| Custom editor provider (`ipcraft.waveformViewer`, `priority: default`) | `src/providers/WaveformViewerProvider.ts` |
+| Panel, packet formats of streams, and layout files | `src/providers/waveform/` |
+| Worker, reader, search for beats, file watch, and text of a layout file | `src/services/waveform/` |
+| Reader for the file formats | `wasm/waveform/`, built into `resources/waveform.wasm` |
+| Format of a layout | `src/shared/waveLayout.ts` |
+| Webview | `src/webview/waveform/`, see [Webview Architecture](webview.md#waveform-viewer-application) |
+
+These decisions keep large files usable:
+
+- **Reading blocks nothing.** Opening a VCD file of a gigabyte takes several seconds. It
+  runs in a worker thread, and the file never becomes a `TextDocument` or one string.
+- **Signals load on demand.** The page asks for a signal when its row first comes
+  into view, and gets all its changes once, as typed arrays. Zooming, panning, and
+  cursors need no message.
+- **Requests belong to a run.** `opened` carries a `run` number and the page puts it
+  into its requests. The host drops requests of another run, as signal ids differ from
+  run to run.
+- **The user decides when to reload.** `fileWatch.ts` polls size and modification
+  time, which also works on network drives. The panel only reports the change. On a
+  reload the old session goes on until the new one is open.
+- **A layout is one unit.** Rows, file, packet formats, and clocks of a layout change
+  together, also when undo goes back over a load (`ShownLayout.ts`, `LayoutUnit.ts`).
+  The page owns the rows, the host the file, the choices for the streams, and the time step.
+- **The time step can be a guess.** GHW and VCD files may not name theirs. The reader says so
+  (`isTimescaleAssumed`), and the user can choose it. The choice changes labels only.
+
+### The readers
+
+`wasm/waveform` has no dependencies. Every format has its own module, and all of them
+use the same modules for what is not specific to a format:
+
+| Module in `wasm/waveform/src/` | Responsibility |
+|---|---|
+| `lib.rs` | The exports `open` and `load`, detection of the format |
+| `vcd/`, `ghw/`, `fst/` | One reader per format. `ghw/mod.rs` and `fst/mod.rs` describe their formats, which matters most for GHW: it has no specification |
+| `host.rs` | The imports: reading the file, unpacking zlib and gzip data with Node.js, handing over results |
+| `names.rs`, `hierarchy.rs`, `json.rs` | Names with ranges and indices; scopes, variables, and enumerations; vectors that a file declares bit by bit become one variable |
+| `store.rs`, `parts.rs` | The changes of a VCD or GHW file in memory, about a byte for each change of a bit; signals that consist of parts |
+| `changes.rs`, `bits.rs` | The changes of one signal as the contract wants them: one value per time, and only when it differs |
+
+- **VCD and GHW are read once**, and all changes stay in memory. An FST is read block by
+  block when signals are loaded, so its file must not change while it is open.
+- **GHW numbers every bit.** A vector is a run of bits with the leftmost first, and a port
+  connected to a part of a vector is a shorter run of the same bits.
+- **GHW has no field for its time step.** Only the units of the type `time` reveal it, and that
+  type is there only when a signal needs it.
+- **Incomplete files open as far as they go**, and an unusable file fails with a sentence
+  for the user. A panic is always an error of ours.
+
+`resources/waveform.wasm` is checked in, so building the extension needs no Rust
+toolchain. After a change in `wasm/waveform`, run `npm run build:waveform-wasm`, and
+update `THIRD_PARTY_NOTICES.md` when the version of Rust has changed. The tests of
+`WaveformReader` use the checked-in file; `cargo test` runs those of single modules.
+Design: `docs/superpowers/specs/2026-12-28-waveform-readers-design.md`.
+
 ## Register-set versioning modules
 
 IP core versioning (version scheme, `$version` register references, and register-set
@@ -165,6 +241,8 @@ provider only converts offsets to positions.
 | IP Core webview bundle | `dist/ipcore.js` |
 | Data Inspector bundle | `dist/dataInspector.js` |
 | System diagram bundle | `dist/systemDiagram.js` |
+| Waveform viewer bundle, and the worker that reads the files | `dist/waveform.js`, `dist/waveformWorker.js` |
+| Waveform reader | `dist/resources/waveform.wasm` |
 | Shared elkjs layout engine (system diagram page and CLI) | `dist/elk.bundled.js` |
 | IBM Plex fonts for rendered images | `dist/resources/fonts/` |
 | Nunjucks templates and scaffold packs | `dist/templates/`, `dist/packs/` |

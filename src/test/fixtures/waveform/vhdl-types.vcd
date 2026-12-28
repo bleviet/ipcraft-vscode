@@ -1,0 +1,164 @@
+$version
+  GHDL v0
+$end
+$timescale
+  1 fs
+$end
+$scope module standard $end
+$upscope $end
+$scope module textio $end
+$upscope $end
+$scope module std_logic_1164 $end
+$upscope $end
+$scope module numeric_std $end
+$upscope $end
+$scope module types_pkg $end
+$upscope $end
+$scope module types $end
+$var reg 8 ! down[7:0] $end
+$var reg 8 " up[0:7] $end
+$var reg 131 # wide[130:0] $end
+$var reg 9 $ weak[8:0] $end
+$comment none is not handled $end
+$var reg 1 % one[5:5] $end
+$var reg 4 & below[1:-2] $end
+$var reg 4 ' sum[3:0] $end
+$var reg 1 ( clean $end
+$var reg 1 ) b $end
+$var reg 4 * bits[3:0] $end
+$var reg 1 + bool $end
+$comment bools is not handled $end
+$comment char is not handled $end
+$comment text is not handled $end
+$var integer 32 , int $end
+$var integer 32 - nat $end
+$comment ints is not handled $end
+$comment long is not handled $end
+$var real 64 . re $end
+$var real 64 / level $end
+$comment t is not handled $end
+$comment volt is not handled $end
+$comment state is not handled $end
+$comment active is not handled $end
+$comment states is not handled $end
+$comment single is not handled $end
+$comment three is not handled $end
+$comment counts is not handled $end
+$comment marks is not handled $end
+$comment matrix is not handled $end
+$comment cube is not handled $end
+$comment bytes is not handled $end
+$comment pages is not handled $end
+$comment around is not handled $end
+$comment frames is not handled $end
+$comment packet is not handled $end
+$comment queue is not handled $end
+$comment rename is not handled $end
+$comment renames is not handled $end
+$comment again is not handled $end
+$comment merged is not handled $end
+$var reg 2 0 q[1:0] $end
+$scope module each_state(?) $end
+$var reg 1 1 here $end
+$upscope $end
+$scope module each_state(?) $end
+$var reg 1 2 here $end
+$upscope $end
+$scope module each_row(0) $end
+$scope module u_leaf $end
+$comment head is not handled $end
+$var reg 2 3 row[1:0] $end
+$var reg 1 4 q $end
+$upscope $end
+$upscope $end
+$scope module each_row(1) $end
+$scope module u_leaf $end
+$comment head is not handled $end
+$var reg 2 5 row[1:0] $end
+$var reg 1 6 q $end
+$upscope $end
+$upscope $end
+$upscope $end
+$enddefinitions $end
+#0
+b00000000 !
+b00000000 "
+b00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 #
+bUX01ZWLH- $
+b1 %
+b0000 &
+b0111 '
+0(
+0)
+b0001 *
+0+
+b11111111111111111111111111111011 ,
+b11 -
+r1.5 .
+r5.0e-1 /
+b00 0
+01
+02
+b01 3
+04
+b01 5
+06
+#1000000
+b10100101 !
+b11000001 "
+b1001 &
+b1000 '
+1(
+1)
+b1110 *
+1+
+b11000011010100000 ,
+b0 -
+r-2.75 .
+r4.5 /
+12
+#2000000
+b00100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 #
+b10 0
+b10 5
+16
+#5000000
+b01001010 !
+b01000001 "
+b00100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001 #
+b-UX01ZWLH $
+#8000000
+b10010101 !
+b00000001 "
+b00100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000001 #
+bH-UX01ZWL $
+#11000000
+b00101010 !
+b00100001 "
+b00100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000000010000000000000001 #
+bLH-UX01ZW $
+#14000000
+b01010101 !
+b00110001 "
+b00100000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000100000000000000010000000000000001 #
+bWLH-UX01Z $
+#17000000
+b10101011 !
+b00111001 "
+b00100000000000000000000000000000000000000000000000000000000000000010000000000000001000000000000000100000000000000010000000000000001 #
+bZWLH-UX01 $
+#20000000
+b01010110 !
+b00111101 "
+b00100000000000000000000000000000000000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000001 #
+b1ZWLH-UX0 $
+#23000000
+b10101101 !
+b00111111 "
+b00100000000000000000000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000001 #
+b01ZWLH-UX $
+#26000000
+b01011010 !
+b00111110 "
+b00100000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000001 #
+bX01ZWLH-U $

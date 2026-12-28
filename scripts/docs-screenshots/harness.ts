@@ -7,8 +7,9 @@ import { diffFindings } from '../../src/services/systemDiagram/diff/diffFindings
 import { diffSystemGraphs } from '../../src/services/systemDiagram/diff/diffSystemGraphs';
 import { unionAdditions } from '../../src/services/systemDiagram/diff/unionAdditions';
 import { readSystemDesign } from '../../src/services/systemDiagram/readSystemDesign';
+import { serveWaveform } from './waveformHost';
 
-export type HarnessKind = 'memorymap' | 'ipcore' | 'dataInspector' | 'systemDiagram';
+export type HarnessKind = 'memorymap' | 'ipcore' | 'dataInspector' | 'systemDiagram' | 'waveform';
 export type ThemeVariant = 'dark' | 'light';
 
 // Reuses the existing Playwright browser-test harness pages unmodified --
@@ -22,6 +23,7 @@ const HARNESS_FILE: Record<HarnessKind, string> = {
   ipcore: 'ipcore.html',
   dataInspector: 'data-inspector.html',
   systemDiagram: 'system-diagram.html',
+  waveform: 'waveform.html',
 };
 
 const ROOT_SELECTOR: Record<HarnessKind, string> = {
@@ -29,6 +31,7 @@ const ROOT_SELECTOR: Record<HarnessKind, string> = {
   ipcore: '#ipcore-root',
   dataInspector: '#data-inspector-root',
   systemDiagram: '#system-diagram-root',
+  waveform: '#waveform-root',
 };
 
 // The active dark-theme stylesheet -- Dracula rather than VS Code's bundled
@@ -54,6 +57,8 @@ export interface OpenOptions {
   harness: HarnessKind;
   theme: ThemeVariant;
   yamlText: string;
+  /** waveform: absolute path of the file, which is binary and read by the real reader. */
+  sourcePath: string;
   fileName?: string;
   /** Parsed memoryMaps import list -- see useIpCoreState.ts's imports.memoryMaps
    *  (an array of {name, ...} objects, matched against busInterfaces[].memoryMapRef).
@@ -90,6 +95,9 @@ export async function openHarness(page: Page, opts: OpenOptions): Promise<void> 
     await route.fulfill({ body: injected, contentType: 'text/html' });
   });
 
+  if (harness === 'waveform') {
+    await serveWaveform(page, opts.sourcePath);
+  }
   await page.goto(harnessPath);
   await page.waitForSelector(ROOT_SELECTOR[harness]);
   await readyPromise;
@@ -173,6 +181,8 @@ export async function openHarness(page: Page, opts: OpenOptions): Promise<void> 
       undefined,
       { timeout: 15000 }
     );
+  } else if (harness === 'waveform') {
+    await page.waitForSelector('.wave-workbench', { timeout: 15000 });
   } else {
     const recipe = YAML.parse(yamlText) as unknown;
     await page.evaluate((value) => {

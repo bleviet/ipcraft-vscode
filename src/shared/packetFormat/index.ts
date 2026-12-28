@@ -1,12 +1,19 @@
 export * from './types';
 export { resolve } from './resolver';
-export { decode, enumText, findDecoded, packetToPlain, toPlain } from './decode';
+export { decode, enumText, packetToPlain, toPlain } from './decode';
 export type { BeatInput, DecodedField, DecodedPacket } from './decode';
+export { countFieldBits, isSameSignal, sectionBeats } from './sectionCount';
+export type { FieldBits } from './sectionCount';
 export { basename, dirname, isMapFile, joinPath, normalizePath, relativePath } from './paths';
 export { iterFields } from './util';
 export { candidatesOfFile, filterCandidates } from './candidates';
 export type { CandidateFilter, PacketFormatCandidate } from './candidates';
-export { checkPacketFormatRefs, splitPacketFormatRef } from './ipCoreRefs';
+export {
+  busTypeNames,
+  checkPacketFormatRefs,
+  dataPortOf,
+  splitPacketFormatRef,
+} from './ipCoreRefs';
 export type { PacketFormatLookup, PacketFormatRefInfo } from './ipCoreRefs';
 export { bitRange, buildLanes, countText, laneOf, PALETTE_SIZE, wrapLane } from './lanes';
 export type { BeatLanes, Lane, LaneSegment } from './lanes';

@@ -3,8 +3,8 @@
 IPCraft is a VS Code extension for FPGA IP cores. It keeps the description of a
 core in two readable YAML files and builds everything else from them: HDL,
 register logic, testbenches, documentation, and the packaging and projects that
-Vivado and Quartus expect. Around that core it adds a viewer for whole systems
-and a tool for decoding data captured from hardware.
+Vivado and Quartus expect. Around that core it adds viewers for whole
+systems and for waveforms, and a tool for decoding data captured from hardware.
 
 This page explains the idea from the inside out. Each section links to the
 guide that covers it in detail.
@@ -99,14 +99,21 @@ generates it.
 
 Read more: [Viewing a system design](../how-to/view-a-system-design.md)
 
-## 5. Debug: values from hardware
+## 5. Debug: waveforms and values from hardware
+
+The waveform viewer opens the VCD, GHW, and FST files of a simulation. It groups
+the signals of a bus by channel and can show a stream as the fields of its
+packet format instead of long hexadecimal words.
 
 The Data Inspector decodes values against register definitions. Paste a
 literal, or load a waveform or a CSV capture from Vivado ILA or SignalTap, and
 read the fields. Operators such as concat, slice, shift, and byte swap combine
 values on a canvas, and the setup can be saved and shared.
 
-Read more: [Using the Data Inspector](../how-to/use-data-inspector.md)
+Read more:
+
+- [Viewing waveforms](../how-to/view-waveforms.md)
+- [Using the Data Inspector](../how-to/use-data-inspector.md)
 
 ## The command line
 
@@ -125,6 +132,7 @@ Read more: [Command line](../reference/command-line.md)
 | Bring an existing core into IPCraft | [Importing an existing design](../how-to/importing-an-existing-design.md) |
 | Port a core between Altera and AMD | [Importing an existing design](../how-to/importing-an-existing-design.md), then [Generating a project](../how-to/generating-a-project.md) |
 | Understand a block design | [Viewing a system design](../how-to/view-a-system-design.md) |
+| Look at a simulation result | [Viewing waveforms](../how-to/view-waveforms.md) |
 | Decode captured register values | [Using the Data Inspector](../how-to/use-data-inspector.md) |
 | Generate in CI | [Command line](../reference/command-line.md) |
 | Contribute to IPCraft | [Development setup](../getting-started/development.md) |

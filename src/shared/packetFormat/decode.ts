@@ -1,6 +1,6 @@
+import { countFieldBits, isSameSignal, sectionBeats } from './sectionCount';
 import {
   DATA,
-  UNTIL_LAST,
   type ResolvedEnum,
   type ResolvedField,
   type ResolvedFormat,
@@ -37,17 +37,13 @@ export interface DecodedPacket {
 
 const mask = (width: number): bigint => (ONE << BigInt(width)) - ONE;
 
-function signalKey(sig: string): string {
-  return ['data', 'tdata'].includes(sig.toLowerCase()) ? DATA : sig;
-}
-
 function toBeat(b: BeatInput): Beat {
   if (typeof b === 'number' || typeof b === 'bigint') {
     return { [DATA]: BigInt(b) };
   }
   const out: Beat = {};
   for (const [k, v] of Object.entries(b)) {
-    out[signalKey(k)] = BigInt(v);
+    out[isSameSignal(k, DATA) ? DATA : k] = BigInt(v);
   }
   return out;
 }
@@ -56,8 +52,7 @@ function findSignal(beat: Beat, sig: string): bigint {
   if (sig in beat) {
     return beat[sig];
   }
-  const low = sig.toLowerCase();
-  const hit = Object.entries(beat).find(([k]) => k.toLowerCase() === low);
+  const hit = Object.entries(beat).find(([k]) => isSameSignal(k, sig));
   return hit ? hit[1] : ZERO;
 }
 
@@ -142,35 +137,15 @@ function topNames(sec: ResolvedSection): string[] {
   return Object.values(sec.signals).flatMap((fl) => fl.map((f) => f.name));
 }
 
-function beatCount(sec: ResolvedSection, pkt: DecodedPacket, remaining: number): number {
-  const c = sec.count;
-  if (c === UNTIL_LAST) {
-    return remaining;
-  }
-  if (typeof c === 'object') {
-    const f = findDecoded(pkt, c.field);
-    if (!f) {
-      return 0;
-    }
-    return Math.max(0, Math.ceil((Number(f.raw) + c.add) / c.perBeat));
-  }
-  return c;
-}
-
-/** The decoded field at `path` (names joined by `.`, array elements by index) of a count-1 section, or the first beat's. */
-export function findDecoded(pkt: DecodedPacket, path: string): DecodedField | undefined {
-  const [head, ...rest] = path.split('.');
-  for (const sec of pkt.format.beats) {
-    if (!topNames(sec).includes(head)) {
-      continue;
-    }
-    let f: DecodedField | undefined = (pkt.sections[sec.name] ?? [])[0]?.[head];
-    for (const part of rest) {
-      f = f && (/^\d+$/.test(part) ? f.elements[Number(part)] : f.fields[part]);
-    }
-    return f;
-  }
-  return undefined;
+/** The raw value of the count field at `path`, given the first beat of each section so far. */
+function countValue(
+  format: ResolvedFormat,
+  path: string,
+  firstBeats: ReadonlyArray<Beat | undefined>
+): number | undefined {
+  const bits = countFieldBits(format, path);
+  const beat = bits && firstBeats[bits.section];
+  return beat && Number((findSignal(beat, bits.signal) >> BigInt(bits.lsb)) & mask(bits.width));
 }
 
 /**
@@ -180,10 +155,15 @@ export function findDecoded(pkt: DecodedPacket, path: string): DecodedField | un
 export function decode(format: ResolvedFormat, frame: readonly BeatInput[]): DecodedPacket {
   const beats = frame.map(toBeat);
   const pkt: DecodedPacket = { format, sections: {}, truncated: false, trailing: [] };
+  const firstBeats: Array<Beat | undefined> = [];
   let pos = 0;
   for (const sec of format.beats) {
-    const want = beatCount(sec, pkt, beats.length - pos);
+    const { count } = sec;
+    const value =
+      typeof count === 'object' ? countValue(format, count.field, firstBeats) : undefined;
+    const want = sectionBeats(count, value, beats.length - pos);
     const got = beats.slice(pos, pos + want);
+    firstBeats.push(got[0]);
     if (got.length < want) {
       pkt.truncated = true;
     }

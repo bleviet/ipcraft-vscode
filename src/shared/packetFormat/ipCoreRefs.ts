@@ -1,5 +1,10 @@
 import type { IpCore, Parameter } from '../../domain/ipcore.types';
-import { resolveBusInterface, type NormalizedBusLibrary } from '../busContracts';
+import {
+  resolveBusInterface,
+  type BusDefinitionContract,
+  type NormalizedBusLibrary,
+  type NormalizedBusPort,
+} from '../busContracts';
 import type { IpcraftIssue } from '../issues';
 import type { ResolvedFormat } from './types';
 
@@ -23,11 +28,15 @@ export function splitPacketFormatRef(ref: string): { file: string; format: strin
 
 const DATA_PORTS = ['tdata', 'data'];
 
-function busTypeNames(contractKey: string, canonicalVlnv: string): string[] {
+/** The names `busTypes` of a format may use for a bus, in lower case. */
+export function busTypeNames({ key, canonicalVlnv }: BusDefinitionContract): string[] {
   const parts = canonicalVlnv.split(':');
-  return [contractKey, parts.length >= 3 ? parts[parts.length - 2] : ''].map((n) =>
-    n.toLowerCase()
-  );
+  return [key, parts.length >= 3 ? parts[parts.length - 2] : ''].map((n) => n.toLowerCase());
+}
+
+/** The port that `dataWidth` of a format is about. */
+export function dataPortOf(contract: BusDefinitionContract): NormalizedBusPort | undefined {
+  return contract.ports.find((p) => DATA_PORTS.includes(p.name.toLowerCase()));
 }
 
 /**
@@ -96,7 +105,7 @@ export function checkPacketFormatRefs(
     if (!format || !contract || resolution === undefined) {
       return;
     }
-    const names = busTypeNames(contract.key, contract.canonicalVlnv);
+    const names = busTypeNames(contract);
     if (
       format.busTypes.length > 0 &&
       !format.busTypes.some((t) => names.includes(t.toLowerCase()))
@@ -107,7 +116,7 @@ export function checkPacketFormatRefs(
         `${bus.name}: format ${format.name} is for ${format.busTypes.join(', ')}, not ${contract.key}.`
       );
     }
-    const dataPort = contract.ports.find((p) => DATA_PORTS.includes(p.name.toLowerCase()));
+    const dataPort = dataPortOf(contract);
     const width = dataPort ? resolution.portWidths[dataPort.name]?.value : undefined;
     if (width !== undefined && width !== format.dataWidth) {
       add(

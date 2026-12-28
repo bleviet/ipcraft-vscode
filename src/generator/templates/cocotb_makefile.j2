@@ -83,6 +83,12 @@ export COCOTB_REDUCED_LOG_FMT=1
 {% for kv in engine_extra_env %}
 export {{ kv.key }}={{ kv.value }}
 {% endfor %}
+{% if engine_wave_ext == 'ghw' %}
+
+# A GHW file does not name its time unit, and waveform viewers take fs. The default of
+# cocotb for {{ engine_display_name }} is 1ps.
+COCOTB_HDL_TIMEPRECISION ?= 1fs
+{% endif %}
 
 
 

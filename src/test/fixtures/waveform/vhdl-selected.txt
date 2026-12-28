@@ -1,0 +1,4 @@
+$ version 1.1
+/ports/down_bit1/b
+/ports/down_bit0/b
+/ports/all_down/v

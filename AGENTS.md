@@ -144,7 +144,7 @@ Both refs are checked in the same `useEffect([wrappedRows, editor])`. Never use 
 
 ### Drag-to-reorder — separate UIs, one ordering invariant
 
-Reordering by dragging exists in four independent surfaces, each with its own drag-state hook and commit, but they all agree on the same destination math:
+Reordering by dragging exists in four independent surfaces for flat lists, each with its own drag-state hook and commit, but they all agree on the same destination math (a fifth, the waveform viewer, is separate; see below):
 
 | Surface | Drag state | Commit |
 |---|---|---|
@@ -154,6 +154,8 @@ Reordering by dragging exists in four independent surfaces, each with its own dr
 | Register map visualizer (`RegisterMapVisualizer.tsx`) | Ctrl/handle drag of register cards | `onReorderRegisters` |
 
 `src/webview/utils/reorderPreview.ts` `computeReorderPreview(length, fromIdx, toIdx, after)` is the **single source of truth for where a dragged item lands** (insert-after, then decrement when moving downward). Its index math must stay identical to every commit path above. The **live-reorder preview** reflows the rendered list through this helper *during* the drag while keeping each row's real index; two conventions go with it — the dragged row gets `pointer-events: none` (so the reflowed list can't slide it under the cursor and flip the drop target) and an `inset 0 0 0 2px var(--vscode-focusBorder)` ring (theme-aware, defined for dark and light) marks the item being moved.
+
+The **waveform viewer** (`src/webview/waveform/`) moves rows in a tree of groups, so it does not use `computeReorderPreview`. There `logic/dropPlace.ts` is the single source of truth for where rows and dragged signals land; the line on screen, the drop, and `Alt+Up`/`Alt+Down` all go through it. See `docs/architecture/webview.md`.
 
 ### The Memory Map webview commit hub
 

@@ -1,0 +1,38 @@
+$comment vcd2fst fst-values.vcd fst-values.fst. A vector declared bit by bit, whose bits get their first values late, all states, texts, reals, events. $end
+$timescale 10 us $end
+$scope module top $end
+$var wire 1 ! split [1] $end
+$var wire 1 " split [0] $end
+$var wire 1 # clk $end
+$var wire 9 $ states [8:0] $end
+$var string 1 % text $end
+$var real 64 & number $end
+$var event 1 ' fired $end
+$var event 1 ( silent $end
+$var wire 4 ) unset [3:0] $end
+$upscope $end
+$enddefinitions $end
+#0
+0#
+b01xzhuwl- $
+r0.1 &
+sidle %
+#1
+0!
+0"
+1#
+sµs→ %
+#2
+1!
+1"
+0#
+r-1e300 &
+1'
+#3
+0!
+b0 $
+1#
+s %
+1'
+#4
+0#

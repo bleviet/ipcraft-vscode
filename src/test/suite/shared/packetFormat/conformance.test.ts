@@ -109,6 +109,56 @@ describe('packet format conformance vectors', () => {
     }
   });
 
+  describe('numbers that are not finite', () => {
+    const file = (detail: string, refine = '') => `
+pktVersion: 1
+packetFormats:
+  - name: base
+    dataWidth: 8
+    beats:
+      - name: all
+        signals:
+          data:
+            - { name: outer, bits: '[7:0]', fields: [{ name: inner, bits: '[3:0]'${detail} }] }
+${refine}`;
+    const errorOf = (text: string): unknown => {
+      try {
+        resolve('/a.pkt.yml', () => text);
+        return undefined;
+      } catch (e) {
+        const { code, path: where, detail } = e as PacketFormatError;
+        return { code, where, detail };
+      }
+    };
+
+    it.each([
+      ['scale', '.inf'],
+      ['scale', '-.inf'],
+      ['scale', '.nan'],
+      ['offsetValue', '.inf'],
+      ['offsetValue', '.nan'],
+    ])('%s: %s', (key, value) => {
+      expect(errorOf(file(`, ${key}: ${value}`))).toEqual({
+        code: 'SCHEMA',
+        where: 'packetFormats.base.beats.all.data.outer.inner',
+        detail: `${key} must be a finite number`,
+      });
+      const refined = `
+  - name: refined
+    extends: base
+    refine: { outer.inner: { ${key}: ${value} } }`;
+      expect(errorOf(file('', refined))).toEqual({
+        code: 'SCHEMA',
+        where: 'packetFormats.refined.refine.outer.inner',
+        detail: `${key} must be a finite number`,
+      });
+    });
+
+    it('leaves finite ones alone', () => {
+      expect(errorOf(file(', scale: -0.5, offsetValue: 1.0e+3'))).toBeUndefined();
+    });
+  });
+
   describe('invalid files', () => {
     const doc = loadVectors(path.join(SPEC, 'invalid', 'invalid.vectors.yml'));
     it.each(doc.errors ?? [])('$input -> $error', ({ input, error }) => {

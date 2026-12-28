@@ -80,6 +80,7 @@
   --vscode-keybindingTable-rowsEdge: #E5E5E5;  /* APPROXIMATED */
   --vscode-list-activeSelectionBackground: #E8E8E8;
   --vscode-list-activeSelectionForeground: #000000;
+  --vscode-list-highlightForeground: #0066BF;
   --vscode-list-hoverBackground: #F2F2F2;
   --vscode-list-inactiveSelectionBackground: #E4E6F1;
   --vscode-menu-background: #F8F8F8;

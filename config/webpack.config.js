@@ -72,6 +72,7 @@ const extensionConfig = {
   target: "node",
   entry: {
     extension: path.resolve(projectRoot, "src/extension.ts"),
+    waveformWorker: path.resolve(projectRoot, "src/services/waveform/waveformWorker.ts"),
   },
   output: {
     path: path.resolve(projectRoot, "dist"),
@@ -119,6 +120,12 @@ const extensionConfig = {
           from: path.resolve(projectRoot, "node_modules", "@resvg", "resvg-wasm", "index_bg.wasm"),
           to: "resources/resvg.wasm",
           // Copied as is.
+          info: { minimized: true },
+        },
+        // The waveform reader, built from wasm/waveform by `npm run build:waveform-wasm`.
+        {
+          from: path.resolve(projectRoot, "resources", "waveform.wasm"),
+          to: "resources/waveform.wasm",
           info: { minimized: true },
         },
         // One copy of the layout engine, loaded by the system viewer page (global ELK) and
@@ -208,6 +215,7 @@ const webviewConfig = {
     ipcore: path.resolve(projectRoot, "src/webview/ipcore/IpCoreApp.tsx"),
     dataInspector: path.resolve(projectRoot, "src/webview/dataInspector/index.tsx"),
     systemDiagram: path.resolve(projectRoot, "src/webview/systemDiagram/index.tsx"),
+    waveform: path.resolve(projectRoot, "src/webview/waveform/index.tsx"),
   },
   output: {
     path: path.resolve(projectRoot, "dist"),

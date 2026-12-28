@@ -1,0 +1,276 @@
+import React, { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import type { WaveTimescale } from '../../../shared/messages/waveform';
+import type { MenuPosition } from '../../shared/hooks/useClampedMenuPosition';
+import { useHeldScroll } from '../hooks/useHeldScroll';
+import type { StreamChoices } from '../hooks/usePacketStreams';
+import { useRowLabels } from '../hooks/useRowLabels';
+import { useWaveDrag, type PressSignals } from '../hooks/useWaveDrag';
+import { useWaveWheel } from '../hooks/useWaveWheel';
+import { MIN_COLUMN_WIDTH, type ColumnWidths } from '../logic/columnWidths';
+import type { Place } from '../logic/moveEntries';
+import { movedText } from '../logic/movedText';
+import {
+  HEADER_HEIGHT,
+  isRowInView,
+  nameIndent,
+  ROW_HEIGHT,
+  scrollToRow,
+  visibleRows,
+  type RowRange,
+} from '../logic/rowGeometry';
+import { collapsedState, type WaveEntry } from '../logic/rowEntries';
+import { activeEntry, type RowList, type RowListAction } from '../logic/rowList';
+import { isLabelsKey, isMenuKey, waveKeyAction, type WaveAction } from '../logic/waveKeys';
+import type { WaveRows } from '../logic/waveRows';
+import type { WaveView } from '../WaveView';
+import { ColumnResizer } from './ColumnResizer';
+import { DragLabel, DropLine, DropTarget } from './RowDragMarks';
+import { RowLabels } from './RowLabels';
+import { RowMenu } from './RowMenu';
+import { TimeSlider } from './TimeSlider';
+import { WavePane } from './WavePane';
+import { WaveTable } from './WaveTable';
+
+const MAX_COLUMN_WIDTH = 800;
+/** Distance of a menu opened by a key from the left end of its row. */
+const MENU_INDENT = 24;
+
+interface WaveAreaProps {
+  gridRef: React.RefObject<HTMLDivElement>;
+  view: WaveView;
+  list: RowList;
+  /** What to show of the rows of `list`. */
+  rows: WaveRows;
+  /** What the user can pick for the stream of a row, if it has one. */
+  choicesFor: (entry: WaveEntry | null) => StreamChoices | null;
+  timescale: WaveTimescale;
+  /** The widths the columns start with; resizing by the user takes over. */
+  initialWidths: ColumnWidths;
+  isPanelShown: boolean;
+  /** Tells the runs of the file apart. */
+  runId: number;
+  /** Gets what the panel calls when a button goes down on an entry, which can be dragged here. */
+  pressSignalsRef: React.Ref<PressSignals>;
+  /** Signals of the panel were dropped. */
+  onDropSignals: (varIndices: readonly number[], place: Place) => void;
+  dispatch: (action: RowListAction) => void;
+  onAction: (action: WaveAction) => void;
+  /** The rows in view changed. */
+  onView: (range: RowRange) => void;
+}
+
+/** The name, value and wave columns in one vertical scroll, the slider below, and their keys. */
+export function WaveArea({
+  gridRef,
+  view,
+  list,
+  rows,
+  choicesFor,
+  timescale,
+  initialWidths,
+  isPanelShown,
+  runId,
+  pressSignalsRef,
+  onDropSignals,
+  dispatch,
+  onAction,
+  onView,
+}: WaveAreaProps) {
+  const areaRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
+  const [nameWidth, setNameWidth] = useState(initialWidths.name);
+  const [valueWidth, setValueWidth] = useState(initialWidths.value);
+  const [menu, setMenu] = useState<MenuPosition | null>(null);
+  const [moved, setMoved] = useState('');
+  const { renaming, reveal } = list;
+  const latest = useRef({ list, rows });
+  latest.current = { list, rows };
+
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (scroller && reveal.first !== -1) {
+      const viewHeight = scroller.clientHeight - HEADER_HEIGHT;
+      const { first, last } = reveal;
+      const top = scrollToRow(first, scroller.scrollTop, viewHeight, ROW_HEIGHT, last);
+      // The headers above the active row may leave it no place.
+      scroller.scrollTop = scrollToRow(rows.active, top, viewHeight, ROW_HEIGHT);
+    }
+  }, [reveal]);
+
+  useHeldScroll(scrollerRef, list);
+  useWaveWheel({ areaRef, scrollerRef, paneRef, view });
+
+  const focusGrid = useCallback(() => gridRef.current?.focus({ preventScroll: true }), [gridRef]);
+  const openMenu = useCallback((x: number, y: number) => setMenu({ x, y }), []);
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  const labels = useRowLabels({
+    gridRef,
+    scrollerRef,
+    changedRows: list.changedRows,
+    onPick: (key) => dispatch({ type: 'select', key }),
+  });
+
+  const drag = useWaveDrag({ gridRef, scrollerRef, list, runId, dispatch, onDropSignals });
+  // The drag is here, so that the panel and the toolbar do not render with each move of it.
+  useImperativeHandle(pressSignalsRef, () => drag.onPressSignals, [drag.onPressSignals]);
+
+  const rowsInView = (): number[] => {
+    const { scrollTop, clientHeight } = scrollerRef.current!;
+    const viewHeight = clientHeight - HEADER_HEIGHT;
+    const { first, end } = visibleRows(scrollTop, viewHeight, ROW_HEIGHT, rows.count);
+    const inView: number[] = [];
+    for (let index = first; index < end; index++) {
+      if (isRowInView(index, scrollTop, viewHeight, ROW_HEIGHT)) {
+        inView.push(index);
+      }
+    }
+    return inView;
+  };
+
+  const showLabels = (): void =>
+    labels.show(
+      rowsInView().map((index) => {
+        const { entry, depth } = rows.rowAt(index);
+        // After an arrow a name stands above those of the rows below it.
+        const nameStart = nameIndent(collapsedState(entry) === undefined ? depth : depth + 1);
+        return { key: list.keys[index], index, nameStart };
+      })
+    );
+
+  /** Opens the menu below the active row, which it scrolls into view first. */
+  const openMenuAtActiveRow = (): void => {
+    flushSync(() => dispatch({ type: 'reveal' }));
+    const scroller = scrollerRef.current!;
+    const { left, top } = scroller.getBoundingClientRect();
+    const bottom = HEADER_HEIGHT + (rows.active + 1) * ROW_HEIGHT - scroller.scrollTop;
+    setMenu({ x: left + MENU_INDENT, y: top + bottom });
+  };
+
+  /** Moves the selected rows and tells assistive technology where they are now. */
+  const moveSelected = (action: WaveAction): void => {
+    flushSync(() => {
+      setMoved('');
+      onAction(action);
+    });
+    const { list: next, rows: nextRows } = latest.current;
+    if (next !== list) {
+      setMoved(movedText(next, nextRows.nameOf));
+    }
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>): void => {
+    // Keys typed into a name are no commands.
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+    if (labels.takeKey(event)) {
+      event.preventDefault();
+      return;
+    }
+    if (isLabelsKey(event)) {
+      event.preventDefault();
+      showLabels();
+      return;
+    }
+    if (isMenuKey(event)) {
+      event.preventDefault();
+      if (rows.active !== -1) {
+        openMenuAtActiveRow();
+      }
+      return;
+    }
+    const action = waveKeyAction(event, activeEntry(list)?.kind);
+    if (action?.type === 'moveRows') {
+      event.preventDefault();
+      moveSelected(action);
+    } else if (action) {
+      event.preventDefault();
+      // The user must see what goes, or would not know that there is something to undo.
+      const isUnseen = action.type === 'remove' && !rowsInView().some(rows.isSelected);
+      onAction(isUnseen ? { type: 'reveal' } : action);
+    }
+  };
+
+  const onPress = useCallback(
+    (row: number | null) => {
+      focusGrid();
+      if (row !== null) {
+        dispatch({ type: 'activate', key: list.keys[row] });
+      }
+    },
+    [focusGrid, dispatch, list.keys]
+  );
+
+  return (
+    <>
+      <div ref={areaRef} className="wave-area">
+        <div ref={scrollerRef} className="wave-scroller">
+          <div className="wave-columns" style={{ height: HEADER_HEIGHT + rows.count * ROW_HEIGHT }}>
+            <DropTarget place={drag.shown?.place ?? null} width={nameWidth + valueWidth} />
+            <WaveTable
+              gridRef={gridRef}
+              scrollerRef={scrollerRef}
+              view={view}
+              rows={rows}
+              renaming={renaming === null ? -1 : list.keys.indexOf(renaming)}
+              nameWidth={nameWidth}
+              valueWidth={valueWidth}
+              drag={drag.shown}
+              dispatch={dispatch}
+              onPress={drag.onPressRow}
+              onView={onView}
+              onMenu={openMenu}
+              onRenameEnd={focusGrid}
+              onKeyDown={onKeyDown}
+            />
+            <RowLabels shown={labels.shown} nameWidth={nameWidth} />
+            <WavePane
+              paneRef={paneRef}
+              scrollerRef={scrollerRef}
+              view={view}
+              rows={rows}
+              timescale={timescale}
+              isPanelShown={isPanelShown}
+              onPress={onPress}
+              onGrab={focusGrid}
+            />
+            <ColumnResizer
+              label="Resize the name column"
+              value={nameWidth}
+              min={MIN_COLUMN_WIDTH}
+              max={MAX_COLUMN_WIDTH}
+              onChange={setNameWidth}
+              style={{ left: nameWidth }}
+            />
+            <ColumnResizer
+              label="Resize the value column"
+              value={valueWidth}
+              min={MIN_COLUMN_WIDTH}
+              max={MAX_COLUMN_WIDTH}
+              onChange={setValueWidth}
+              style={{ left: `min(${nameWidth + valueWidth}px, 70%)` }}
+            />
+            <DropLine place={drag.shown?.place ?? null} count={rows.count} />
+          </div>
+        </div>
+        <TimeSlider view={view} paneRef={paneRef} />
+      </div>
+      <div role="status" className="sr-only">
+        {moved}
+      </div>
+      {drag.shown && <DragLabel drag={drag.shown} labelRef={drag.labelRef} nameOf={rows.nameOf} />}
+      {menu && (
+        <RowMenu
+          list={list}
+          choices={choicesFor(activeEntry(list))}
+          position={menu}
+          dispatch={dispatch}
+          onClose={closeMenu}
+        />
+      )}
+    </>
+  );
+}

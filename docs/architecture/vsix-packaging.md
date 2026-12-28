@@ -8,8 +8,8 @@ copy.
 The shipped content is limited to:
 
 - the extension manifest, VSIX metadata, README, changelog, MIT license, and
-  `THIRD_PARTY_NOTICES.md` (the elkjs notice and EPL-2.0 text, and the IBM Plex notice
-  and OFL-1.1 text);
+  `THIRD_PARTY_NOTICES.md` (the notices and license texts of elkjs, IBM Plex, resvg,
+  jpeg-js, and of the parts of the Rust standard library in `waveform.wasm`);
 - the production extension and webview JavaScript/CSS bundles, third-party
   bundle license notices, and the bundled UI font;
 - every generator template and built-in scaffold pack copied from
@@ -25,6 +25,9 @@ The shipped content is limited to:
 - `dist/resources/resvg.wasm`, the unmodified resvg WebAssembly module that
   `ipcraft render` uses for PNG and JPG output (its JavaScript glue and
   `jpeg-js` are bundled into `dist/cli.js`);
+- `dist/resources/waveform.wasm`, the reader of the waveform viewer for VCD, GHW
+  and FST files, built from `wasm/waveform` by `npm run build:waveform-wasm`, and
+  `dist/waveformWorker.js`, the worker that runs it;
 - the three runtime JSON schemas and every built-in bus definition copied from
   `ipcraft-spec/`;
 - the three HDL TextMate grammars and two language configurations under
@@ -37,16 +40,18 @@ The shipped content is limited to:
 configuration, and unreviewed new top-level content. It also requires every
 runtime source asset to be represented in the archive.
 
-The size budget is 3.5 MiB compressed and 25 MiB unpacked. The budget was
+The size budget is 10 MiB compressed and 25 MiB unpacked. The budget was
 raised from 2 MiB and 5 MiB for elkjs, the layout engine used by the
 system diagram webview (issue #239; now the shared `dist/elk.bundled.js`), which brought the unpacked size to about
 7 MB. The unpacked budget leaves headroom for further webview features. The
 compressed budget was raised again from 2.5 MiB to 3.5 MiB when the PNG and
 JPG rasterizer (resvg WebAssembly, about 2.4 MB, and jpeg-js) was shipped in the
 VSIX by decision, so `ipcraft render --out x.png` works everywhere (issue #268;
-VSIX 2168010 -> 3141774 bytes compressed, 7503857 -> 10033994 unpacked). The
-compressed budget still catches source maps or another development tree
-returning unnoticed. Any budget increase requires updating both this document
+VSIX 2168010 -> 3141774 bytes compressed, 7503857 -> 10033994 unpacked). It was
+raised from 3.5 MiB to 10 MiB when the waveform viewer brought the VSIX to 3847822
+bytes compressed and 12364960 unpacked, by decision with ample headroom for
+further features. Source maps or another development tree returning unnoticed are
+caught by the content allowlist, no longer by the compressed budget. Any budget increase requires updating both this document
 and the constants in `scripts/check-vsix.js` with a reviewed reason.
 
 ## Marketplace release boundary
