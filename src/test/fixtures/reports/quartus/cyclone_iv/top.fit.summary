@@ -1,0 +1,16 @@
+Fitter Status : Successful - Mon Dec 28 21:14:04 2026
+Quartus Prime Version : 21.1.1 Build 850 06/23/2022 SJ Lite Edition
+Revision Name : top
+Top-level Entity Name : top
+Family : Cyclone IV E
+Device : EP4CE6E22C8
+Timing Models : Final
+Total logic elements : 48 / 6,272 ( < 1 % )
+    Total combinational functions : 48 / 6,272 ( < 1 % )
+    Dedicated logic registers : 48 / 6,272 ( < 1 % )
+Total registers : 48
+Total pins : 26 / 92 ( 28 % )
+Total virtual pins : 0
+Total memory bits : 0 / 276,480 ( 0 % )
+Embedded Multiplier 9-bit elements : 0 / 30 ( 0 % )
+Total PLLs : 0 / 2 ( 0 % )

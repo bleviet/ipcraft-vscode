@@ -569,9 +569,9 @@ ipcraft resources bd/system.bd project.runs/*_synth_1/*_utilization_synth.rpt --
 ```
 
 The reports are one hierarchical Vivado report (`report_utilization -hierarchical`),
-one Quartus `.map.rpt` or `.fit.rpt`, or the flat reports of the out-of-context
-runs of the IPs of a `.bd` file. They are recognized from their content, so a file
-downloaded from a CI build can have any name. See [Resource usage](../how-to/view-a-system-design.md#resource-usage)
+one Quartus `.map.rpt`, `.syn.rpt` or `.fit.rpt`, or the flat reports of the
+out-of-context runs of the IPs of a `.bd` file. They are recognized from their
+content, so a file downloaded from a CI build can have any name. See [Resource usage](../how-to/view-a-system-design.md#resource-usage)
 for the stages and where Vivado and Quartus write these reports.
 
 | Option | Meaning |

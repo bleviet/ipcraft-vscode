@@ -121,8 +121,8 @@ async function quartusReports(
     searched.push(outputDir);
   }
   const files: string[] = [];
-  for (const name of [`${revision}.map.rpt`, `${revision}.fit.rpt`, `${revision}.fit.summary`]) {
-    const file = path.join(outputDir, name);
+  for (const suffix of ['map.rpt', 'syn.rpt', 'fit.rpt', 'fit.summary']) {
+    const file = path.join(outputDir, `${revision}.${suffix}`);
     if (await exists(file)) {
       files.push(file);
     }

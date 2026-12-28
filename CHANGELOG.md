@@ -27,6 +27,8 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 - **Projects with Windows line endings (CRLF).** `ipcraft verify` no longer reports files as stale only because Git checked them out with CRLF, and editing a CRLF YAML file keeps the indentation of its lists.
 - **Quartus and Vivado in Docker with files on different folders of a drive.** When the IP core and its sources have only the root of the drive in common, the right folder is mounted and the scripts are found in the container.
 - **Platform Designer `_hw.tcl` import from folders with a space in the name.** Files declared in a Tcl file that the `_hw.tcl` sources are no longer lost.
+- **Resource usage from more Vivado reports.** Hierarchical reports written after `opt_design` or `phys_opt_design`, with `-hierarchical_percentages`, with more reports appended, or without their `Command` line are now read correctly. Blocks that Vivado lists only as `(name)` are no longer missing, and DSPs are shown for older Vivado versions too.
+- **Resource usage from more Quartus reports.** Reports of Quartus Prime Pro (including `.syn.rpt`), of Quartus II and of incremental compilations now work, and devices with logic elements, such as Cyclone IV and MAX 10, show their logic, memory and DSP use.
 
 ## [1.8.0] - 2026-12-01
 

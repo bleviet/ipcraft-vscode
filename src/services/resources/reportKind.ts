@@ -7,6 +7,7 @@
  */
 
 import type { ResourceStage, ResourceVendor } from '../../domain/resourceUsage';
+import { findEntityTitle } from './quartusEntityTable';
 
 export type ReportKind = 'vivado-hierarchical' | 'vivado-flat' | 'quartus-entity';
 
@@ -38,6 +39,10 @@ const refuse = (reason: RefusalReason, message: string): RefusedReport => ({
   message,
 });
 
+/** The title of every utilization report, right below its header. */
+const VIVADO_TITLE = /^Utilization Design Information\s*$/m;
+const VIVADO_HIERARCHY_SECTION = /^\d+\. Utilization by Hierarchy\s*$/m;
+
 /** `| Key : value` lines of the header block, which ends at the first blank line. */
 function readVivadoHeader(lines: string[]): Map<string, string> | undefined {
   const header = new Map<string, string>();
@@ -53,35 +58,41 @@ function readVivadoHeader(lines: string[]): Map<string, string> | undefined {
       header.set(m[1], m[2]);
     }
   }
-  return header.has('Tool Version') && header.has('Command') ? header : undefined;
+  return header.has('Tool Version') ? header : undefined;
 }
 
-function recognizeVivado(header: Map<string, string>): RecognizedReport | RefusedReport {
-  const command = header.get('Command') ?? '';
-  const commandName = command.split(/\s+/)[0];
-  if (commandName !== 'report_utilization') {
+/** `command` is absent in a report whose Command line was removed, for example to hide its paths. */
+function recognizeVivado(
+  header: Map<string, string>,
+  command: string | undefined,
+  text: string
+): RecognizedReport | RefusedReport {
+  const commandName = command?.split(/\s+/)[0];
+  if (commandName !== undefined && commandName !== 'report_utilization') {
     return refuse(
       'not-utilization',
       `This is the output of ${commandName || 'another command'}, not a utilization report.`
     );
   }
   const state = header.get('Design State') ?? '';
-  const stage: ResourceStage | undefined = /Synthesized/.test(state)
+  const stage: ResourceStage | undefined = /\b(synthesized|optimized)\b/i.test(state)
     ? 'synth'
-    : /Placed/.test(state)
+    : /\b(placed|postplace)\b/i.test(state)
       ? 'placed'
-      : /Routed/.test(state)
+      : /\b(routed|postroute)\b/i.test(state)
         ? 'routed'
         : undefined;
   if (!stage) {
     return refuse(
       'unknown',
-      `The design state "${state}" of this utilization report is not one of Synthesized, Placed or Routed.`
+      `The design state "${state}" of this utilization report is not one of Synthesized, Optimized, Placed or Routed.`
     );
   }
+  const hierarchical =
+    command === undefined ? VIVADO_HIERARCHY_SECTION.test(text) : /\s-hierarchical\b/.test(command);
   return {
     recognized: true,
-    kind: /\s-hierarchical\b/.test(command) ? 'vivado-hierarchical' : 'vivado-flat',
+    kind: hierarchical ? 'vivado-hierarchical' : 'vivado-flat',
     vendor: 'vivado',
     stage,
     toolVersion: header.get('Tool Version'),
@@ -93,26 +104,25 @@ function recognizeVivado(header: Map<string, string>): RecognizedReport | Refuse
 
 function recognizeQuartus(lines: string[], firstLine: string): RecognizedReport | RefusedReport {
   const m = /^(Fitter|Analysis & Synthesis|Timing Analyzer) report for (.+?)\s*$/.exec(firstLine);
-  if (!m) {
+  // Quartus Prime Pro (`.syn.rpt`) names the revision only in a table.
+  const report = m?.[1] ?? /^(Synthesis) report\s*$/.exec(firstLine)?.[1];
+  if (!report) {
     return refuse('unknown', 'This file is not a Vivado or Quartus utilization report.');
   }
-  if (m[1] === 'Timing Analyzer') {
+  if (report === 'Timing Analyzer') {
     return refuse('not-utilization', 'This is a Timing Analyzer report, not a utilization report.');
   }
-  const fitter = m[1] === 'Fitter';
-  const tableTitle = fitter
-    ? 'Fitter Resource Utilization by Entity'
-    : 'Analysis & Synthesis Resource Utilization by Entity';
-  if (!lines.some((line) => line.startsWith(';') && line.includes(tableTitle))) {
+  const fitter = report === 'Fitter';
+  if (findEntityTitle(lines)?.name.startsWith('Fitter') !== fitter) {
     return refuse(
       'no-entity-table',
-      `This ${m[1]} report has no "${tableTitle}" table, so it has no per-block numbers.`
+      `This ${report} report has no "Resource Utilization by Entity" table, so it has no per-block numbers.`
     );
   }
   const nonEmpty = lines.filter((line) => line.trim() !== '');
   const version = nonEmpty
     .slice(0, 6)
-    .map((line) => /^Quartus Prime Version (.+?)\s*$/.exec(line)?.[1])
+    .map((line) => /^Quartus (?:Prime|II(?: (?:32|64)-[Bb]it)?) Version (.+?)\s*$/.exec(line)?.[1])
     .find((value) => value !== undefined);
   return {
     recognized: true,
@@ -121,7 +131,11 @@ function recognizeQuartus(lines: string[], firstLine: string): RecognizedReport 
     stage: fitter ? 'fit' : 'synth',
     toolVersion: version,
     date: nonEmpty[1]?.trim() || undefined,
-    revision: m[2],
+    revision:
+      m?.[2] ??
+      lines
+        .map((line) => /^;\s*Revision Name\s*;\s*(.+?)\s*;/.exec(line)?.[1])
+        .find((value) => value !== undefined),
   };
 }
 
@@ -135,8 +149,9 @@ export function recognizeReport(text: string): RecognizedReport | RefusedReport 
     );
   }
   const vivado = readVivadoHeader(lines.slice(0, 40));
-  if (vivado) {
-    return recognizeVivado(vivado);
+  const command = vivado?.get('Command');
+  if (vivado && (command !== undefined || VIVADO_TITLE.test(text))) {
+    return recognizeVivado(vivado, command, text);
   }
   return recognizeQuartus(lines, firstLine.trim());
 }

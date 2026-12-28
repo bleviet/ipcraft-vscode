@@ -8,6 +8,7 @@ import {
   discoverProjectReports,
   type ReportCandidate,
 } from '../../../../services/resources/reportDiscovery';
+import { classifyReportFiles } from '../../../../services/resources/reportCandidates';
 import { quartusFixture, vivadoFixture } from './fixtures';
 
 const FIXTURES = path.join(__dirname, '../../../fixtures/reports');
@@ -272,6 +273,47 @@ describe('discoverProjectReports: Quartus', () => {
     const { candidates } = await discoverProjectReports(design, qsys, path.join(root, 'q'));
     expect(candidates.map((c) => c.label)).toEqual(['Fitter (spike.fit.rpt)']);
     expect(candidates[0].capacityFile).toBeUndefined();
+  });
+
+  it('finds the .syn.rpt of Quartus Prime Pro and pairs it with the .fit.summary', async () => {
+    const design = put('', 'q', 'sys.qsys');
+    fs.writeFileSync(path.join(root, 'q', 'top.qpf'), 'PROJECT_REVISION = "top"\n');
+    const report = path.join(root, 'q', 'top.syn.rpt');
+    fs.writeFileSync(report, `${quartusFixture('top.syn.rpt', 'pro')}\n; Revision Name ; top ;\n`);
+    const summary = put(spike('spike.fit.summary'), 'q', 'top.fit.summary');
+    const { candidates } = await discoverProjectReports(design, qsys, path.join(root, 'q'));
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]).toMatchObject({
+      label: 'Synthesis (top.syn.rpt)',
+      stage: 'synth',
+      usable: true,
+      files: [report],
+      capacityFile: summary,
+    });
+  });
+});
+
+describe('classifyReportFiles', () => {
+  it('lists a Physopt postRoute report of a run folder', async () => {
+    const file = put('vivado/stages/postroute_physopt_hier.rpt', 'impl_1', 'top_hier.rpt');
+    const found = await classifyReportFiles([file], bd, { refusals: 'relevant' });
+    expect(found).toMatchObject([{ id: file, stage: 'routed', usable: true }]);
+  });
+
+  it('lists a Quartus Prime Pro report and the report next to it as usable', async () => {
+    const files = [
+      put('quartus/pro/top.fit.rpt', 'out', 'top.fit.rpt'),
+      put('quartus/platform_designer_system/spike.fit.rpt', 'out', 'spike.fit.rpt'),
+    ];
+    const found = await classifyReportFiles(files, qsys, { refusals: 'all' });
+    expect(found.map((c) => [c.id, c.usable])).toEqual(files.map((file) => [file, true]));
+  });
+
+  it('lists a refused .syn.rpt as a Quartus report', async () => {
+    const file = path.join(root, 'top.syn.rpt');
+    fs.writeFileSync(file, 'Synthesis report\n');
+    const found = await classifyReportFiles([file], qsys, { refusals: 'all' });
+    expect(found).toMatchObject([{ id: file, vendor: 'quartus', usable: false }]);
   });
 });
 
