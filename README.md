@@ -100,7 +100,7 @@ for the complete behavior.
 
 ## Quick Start
 
-Requires VS Code 1.80 or later.
+Requires VS Code 1.100 or later.
 
 1. `IPCraft: New IP Core` (or `New IP Core + Register Map`) from the Command Palette
 2. Design the core on the visual canvas

@@ -22,6 +22,7 @@ entry to the release notes.
 
 ### Changed
 
+- **VS Code 1.100 is the minimum (was 1.80).** `engines.vscode`, `@types/vscode` and the smoke tests in CI and in the release workflow use 1.100.0. The extension host then has Node 20 instead of Node 16. The own SHA-256 stays, because it has to be synchronous and also runs in the webview, and so does the cast for `TabInputTextMerge`, which the typings of 1.100 do not have either.
 - **cocotb Makefile for GHDL.** `cocotb_makefile.j2` sets `COCOTB_HDL_TIMEPRECISION ?= 1fs` for the engine that writes GHW. Root cause of times 1,000 times too small: cocotb passes `--time-resolution=ps` to GHDL (mcode), and GHW has no field for the resolution.
 
 ### Fixed

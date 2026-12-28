@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - **Node.js 20+** and **npm**
-- **VS Code 1.80 or later**
+- **VS Code 1.100 or later**
 - **Python 3** (optional — needed only for `docs_*` targets)
 - **CMake 3.20+** (optional — provides a unified build interface, see below)
 

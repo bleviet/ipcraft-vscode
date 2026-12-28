@@ -1,8 +1,8 @@
 /**
  * Synchronous SHA-256 in plain TypeScript (FIPS 180-4).
  *
- * Neither WebCrypto nor Node `crypto` is used: the extension must run on VS Code 1.80 (Node 16,
- * no global `crypto.subtle`) and the same code runs in the webview.
+ * Neither WebCrypto nor Node `crypto` is used: `crypto.subtle` is asynchronous, and the same code
+ * runs in the webview, which has no Node `crypto`.
  */
 
 const K = new Uint32Array([

@@ -7,7 +7,7 @@ the codebase and is binding for any change.
 
 ## Setup
 
-Requires Node.js 20+, npm, and VS Code 1.80+.
+Requires Node.js 20+, npm, and VS Code 1.100+.
 
 `ipcraft-spec` (bus definitions and JSON schemas) is a **git submodule**.
 Clone with `--recurse-submodules`, or if you already cloned without it:

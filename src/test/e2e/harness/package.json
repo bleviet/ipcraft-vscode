@@ -3,6 +3,6 @@
   "publisher": "bahonavi",
   "version": "0.0.0",
   "engines": {
-    "vscode": "^1.80.0"
+    "vscode": "^1.100.0"
   }
 }

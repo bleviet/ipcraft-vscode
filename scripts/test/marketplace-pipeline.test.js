@@ -197,7 +197,7 @@ describe('Marketplace release workflow', () => {
     const smoke = job('smoke');
     assert.deepEqual(
       smoke.strategy.matrix.include.map((entry) => entry['vscode-version']),
-      ['1.80.0', 'stable']
+      ['1.100.0', 'stable']
     );
 
     for (const steps of [smoke.steps]) {

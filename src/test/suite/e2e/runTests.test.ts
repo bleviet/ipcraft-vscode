@@ -18,10 +18,10 @@ describe('downloadVscodeWithRetry', () => {
       .mockRejectedValueOnce(new Error('aborted'))
       .mockResolvedValueOnce();
 
-    await expect(downloadVscodeWithRetry('1.80.0', runDownload)).resolves.toBeUndefined();
+    await expect(downloadVscodeWithRetry('1.100.0', runDownload)).resolves.toBeUndefined();
 
     expect(runDownload).toHaveBeenCalledTimes(3);
-    expect(runDownload).toHaveBeenCalledWith('1.80.0');
+    expect(runDownload).toHaveBeenCalledWith('1.100.0');
     expect(warnSpy).toHaveBeenCalledTimes(2);
   });
 

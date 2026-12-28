@@ -207,7 +207,7 @@ history) is split by layer. User guide:
 | Module | Layer | Responsibility |
 |--------|-------|----------------|
 | `src/shared/versioning/versionScheme.ts` | Pure | Scheme list, version validation and packing, `$version` token parsing and resolution |
-| `src/shared/versioning/sha256.ts`, `registerSetHash.ts` | Pure | Synchronous SHA-256 (VS Code 1.80 has no WebCrypto) and the `rs1-` hash of the driver-relevant layout |
+| `src/shared/versioning/sha256.ts`, `registerSetHash.ts` | Pure | Synchronous SHA-256 for the extension and the webview and the `rs1-` hash of the driver-relevant layout |
 | `src/shared/versioning/versionHistory.ts`, `versionHistoryTypes.ts` | Pure | Release state, append and overwrite transforms, version-register stability check |
 | `src/shared/versioning/planRelease.ts` | Pure | Plans the `versionHistory` writes for the adopt and overwrite decisions |
 | `src/shared/versioning/validateVersionRefs.ts` | Pure | Reference diagnostics shared by the editor and the generator |

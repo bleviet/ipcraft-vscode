@@ -15,7 +15,7 @@ function getMinimumVscodeVersion(extensionDevelopmentPath: string): string {
   const engineMatch = /^\^(\d+\.\d+\.\d+)$/.exec(manifest.engines?.vscode ?? '');
 
   if (!engineMatch) {
-    throw new Error('engines.vscode must be a caret range such as ^1.80.0.');
+    throw new Error('engines.vscode must be a caret range such as ^1.100.0.');
   }
 
   return engineMatch[1];
