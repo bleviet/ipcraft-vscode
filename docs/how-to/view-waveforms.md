@@ -186,6 +186,9 @@ number formats, cursors, zoom, and undo steps stay as they are.
 | A row says **Not in this run** | The file has no signal with this path. Remove the row, or load a file that has it |
 | Reading the file again fails | The simulation may still be running. Reload when it has ended; the old run stays until then |
 | Enumeration names are missing | GHDL does not write enumerations to VCD. Use GHW or FST |
+| The last part of a run is missing | The simulation was stopped while it wrote the file. The viewer shows what is there |
+| An `.fst` file does not open after a stopped simulation | The simulator writes the names of the signals last. End the simulation with `$finish` or a stop time, or write a VCD file |
+| A port is missing in a `.ghw` file | GHDL writes some ports of partly constrained array types wrongly, and the viewer leaves those out. Give the type of the port all its bounds |
 | A file is slow to open | Use FST: it is the smallest and opens fastest. VCD takes longest |
 | `.wlf` files do not open | The ModelSim format is not supported. Write a VCD file in the simulator instead |
 

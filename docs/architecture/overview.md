@@ -114,7 +114,7 @@ WaveformViewerProvider      custom editor, creates one WaveformPanel per editor
     WaveformSession         owns one worker thread per run of the file
       waveformWorker        dist/waveformWorker.js
         WaveformReader      binds waveform.wasm and reads the file in chunks
-          wasm/waveform     Rust crate around wellen (VCD, GHW, FST)
+          wasm/waveform     Rust crate with our readers for VCD, GHW, and FST
 webview                     React for the lists, a canvas for the waves
 ```
 
@@ -130,7 +130,7 @@ webview                     React for the lists, a canvas for the waves
 
 These decisions keep large files usable:
 
-- **Reading blocks nothing.** Opening a VCD file of a gigabyte takes half a minute. It
+- **Reading blocks nothing.** Opening a VCD file of a gigabyte takes several seconds. It
   runs in a worker thread, and the file never becomes a `TextDocument` or one string.
 - **Signals load on demand.** The page asks for a signal when its row first comes
   into view, and gets all its changes once, as typed arrays. Zooming, panning, and
@@ -145,10 +145,32 @@ These decisions keep large files usable:
   together, also when undo goes back over a load (`ShownLayout.ts`, `LayoutUnit.ts`).
   The page owns the rows, the host the file and the choices for the streams.
 
+### The readers
+
+`wasm/waveform` has no dependencies. Every format has its own module, and all of them
+use the same modules for what is not specific to a format:
+
+| Module in `wasm/waveform/src/` | Responsibility |
+|---|---|
+| `lib.rs` | The exports `open` and `load`, detection of the format |
+| `vcd/`, `ghw/`, `fst/` | One reader per format. `ghw/mod.rs` and `fst/mod.rs` describe their formats, which matters most for GHW: it has no specification |
+| `host.rs` | The imports: reading the file, unpacking zlib and gzip data with Node.js, handing over results |
+| `names.rs`, `hierarchy.rs`, `json.rs` | Names with ranges and indices; scopes, variables, and enumerations; vectors that a file declares bit by bit become one variable |
+| `store.rs`, `parts.rs` | The changes of a VCD or GHW file in memory, about a byte for each change of a bit; signals that consist of parts |
+| `changes.rs`, `bits.rs` | The changes of one signal as the contract wants them: one value per time, and only when it differs |
+
+- **VCD and GHW are read once**, and all changes stay in memory. An FST is read block by
+  block when signals are loaded, so its file must not change while it is open.
+- **GHW numbers every bit.** A vector is a run of bits with the leftmost first, and a port
+  connected to a part of a vector is a shorter run of the same bits.
+- **Incomplete files open as far as they go**, and an unusable file fails with a sentence
+  for the user. A panic is always an error of ours.
+
 `resources/waveform.wasm` is checked in, so building the extension needs no Rust
 toolchain. After a change in `wasm/waveform`, run `npm run build:waveform-wasm`, and
-update `THIRD_PARTY_NOTICES.md` when the crates in `Cargo.lock` or the version of Rust
-have changed.
+update `THIRD_PARTY_NOTICES.md` when the version of Rust has changed. The tests of
+`WaveformReader` use the checked-in file; `cargo test` runs those of single modules.
+Design: `docs/superpowers/specs/2026-12-28-waveform-readers-design.md`.
 
 ## Register-set versioning modules
 

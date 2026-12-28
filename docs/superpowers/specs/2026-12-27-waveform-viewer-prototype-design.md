@@ -1,6 +1,8 @@
 # Waveform viewer prototype
 
 Status: prototype, for trying speed and controls. Branch `feat/waveform-viewer-prototype`.
+The readers around `wellen` have been replaced since, see
+[Own readers for VCD, GHW and FST](2026-12-28-waveform-readers-design.md).
 
 ## Goal
 

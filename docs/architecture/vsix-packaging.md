@@ -9,7 +9,7 @@ The shipped content is limited to:
 
 - the extension manifest, VSIX metadata, README, changelog, MIT license, and
   `THIRD_PARTY_NOTICES.md` (the notices and license texts of elkjs, IBM Plex, resvg,
-  jpeg-js, and of the Rust crates and library parts in `waveform.wasm`);
+  jpeg-js, and of the parts of the Rust standard library in `waveform.wasm`);
 - the production extension and webview JavaScript/CSS bundles, third-party
   bundle license notices, and the bundled UI font;
 - every generator template and built-in scaffold pack copied from

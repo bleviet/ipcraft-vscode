@@ -3,60 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { WaveformReader } from '../../../../services/waveform/WaveformReader';
-import type { WaveSignalData } from '../../../../shared/messages/waveform';
-
-const root = path.resolve(__dirname, '../../../../..');
-const wasm = fs.readFileSync(path.join(root, 'resources', 'waveform.wasm'));
-const fixture = (name: string) => path.join(root, 'src/test/fixtures/waveform', name);
-
-/** Opens a file and loads every signal; `signal(path)` finds one by its dotted variable path. */
-function read(filePath: string) {
-  const reader = new WaveformReader(wasm, filePath);
-  const { timescale, endTime, hierarchy } = reader.open();
-  const scopePath = (index: number): string => {
-    if (index < 0) {
-      return '';
-    }
-    const { name, parent } = hierarchy.scopes[index];
-    return `${scopePath(parent)}${name}.`;
-  };
-  const vars = new Map(hierarchy.vars.map((v) => [`${scopePath(v.scope)}${v.name}`, v]));
-  const signals = new Map(
-    reader
-      .loadSignals([...new Set(hierarchy.vars.map((v) => v.signalId))])
-      .map((signal) => [signal.signalId, signal])
-  );
-  return {
-    timescale,
-    endTime,
-    hierarchy,
-    vars,
-    signal: (name: string) => signals.get(vars.get(name)!.signalId)!,
-  };
-}
-
-const times = (signal: WaveSignalData) => Array.from(signal.times);
-
-/** One hex string per change of a two-state vector. */
-function hexValues(signal: WaveSignalData): string[] {
-  if (signal.kind !== 'binary') {
-    throw new Error(`expected binary, got ${signal.kind}`);
-  }
-  const step = Math.ceil(signal.width / 8);
-  return times(signal).map((_, i) =>
-    Buffer.from(signal.values.subarray(i * step, (i + 1) * step)).toString('hex')
-  );
-}
-
-/** One string per change of a multi-state vector. */
-function logicValues(signal: WaveSignalData): string[] {
-  if (signal.kind !== 'logic') {
-    throw new Error(`expected logic, got ${signal.kind}`);
-  }
-  return times(signal).map((_, i) =>
-    Buffer.from(signal.values.subarray(i * signal.width, (i + 1) * signal.width)).toString()
-  );
-}
+import { fixture, hexValues, logicValues, read, times, wasm } from './readWaveform';
 
 describe('WaveformReader', () => {
   let folder: string;
@@ -280,31 +227,30 @@ describe('WaveformReader', () => {
     expect(() => reader.loadSignals([999])).toThrow('The file has no signal 999.');
   });
 
+  it('reports the message of a panic in the module', () => {
+    const reader = new WaveformReader(wasm, fixture('vhdl.vhd'));
+    expect(() => reader.open()).toThrow('unknown file format');
+    // Not allowed after an error, so the module has nothing to load from.
+    expect(() => reader.loadSignals([0])).toThrow(/^no waveform is open \(src.lib\.rs:\d+\)$/);
+  });
+
   it.each([
     ['another file type', () => fixture('vhdl.vhd'), 'unknown file format'],
     ['an empty file', () => write('empty.vcd', ''), 'unknown file format'],
     [
       'a truncated VCD file',
       () => write('cut.vcd', fs.readFileSync(fixture('verilog.vcd')).subarray(0, 330)),
-      'failed to load Vcd',
-    ],
-    [
-      'a VCD file cut inside a change',
-      () => {
-        const text = fs.readFileSync(fixture('verilog.vcd'), 'utf8');
-        return write('cut-change.vcd', text.slice(0, text.indexOf('b1zx0 #') + 'b1zx0 '.length));
-      },
-      'expected an id for a value change',
+      'The file ends inside its declarations.',
     ],
     [
       'a truncated FST file',
       () => write('cut.fst', fs.readFileSync(fixture('verilog.fst')).subarray(0, 600)),
-      'failed to load Fst',
+      'The file is incomplete: its end is missing.',
     ],
     [
       'a truncated GHW file',
       () => write('cut.ghw', fs.readFileSync(fixture('vhdl.ghw')).subarray(0, 400)),
-      'failed to load Ghw',
+      'ends before the first values of its signals',
     ],
     ['times above 2^53', () => write('late.vcd', vcdEndingAt('9007199254740993')), 'above 2^53'],
     ['a missing file', () => path.join(folder, 'gone.vcd'), 'ENOENT'],
@@ -314,12 +260,6 @@ describe('WaveformReader', () => {
 
   it('reads times up to 2^53', () => {
     expect(read(write('limit.vcd', vcdEndingAt('9007199254740992'))).endTime).toBe(2 ** 53);
-  });
-
-  it('reports the message of a panic inside the module', () => {
-    // wellen panics on a value change for an identifier without a declaration.
-    const broken = write('undeclared.vcd', vcdEndingAt('5').replace('#5\n1!', '#5\n1~~~~'));
-    expect(() => new WaveformReader(wasm, broken).open()).toThrow(/wellen/);
   });
 });
 

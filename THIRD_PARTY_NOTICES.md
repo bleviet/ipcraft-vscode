@@ -844,104 +844,25 @@ LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-# wellen 0.25.7
+# Rust standard library 1.101.0
 
-- Source: https://github.com/ekiwi/wellen (crate `wellen` 0.25.7,
-  https://crates.io/crates/wellen).
-- Use: reads VCD, GHW and FST files for the waveform viewer. It is compiled into
-  `dist/resources/waveform.wasm` together with IPCraft's own `wasm/waveform` and
-  the crates listed below.
-- License: BSD-3-Clause, reproduced below.
-- wellen is used unmodified.
+- Source: https://github.com/rust-lang/rust (tag `1.101.0`).
+- Use: the parts of it that `dist/resources/waveform.wasm` needs are compiled
+  into that file, with two crates that the library is built with:
+  dlmalloc 0.2.14 and hashbrown 0.17.1, both from https://crates.io.
+- Copyright: The Rust Project Developers (see https://thanks.rust-lang.org);
+  dlmalloc, Copyright (c) 2014 Alex Crichton; hashbrown, Copyright (c) 2016
+  Amanieu d'Antras.
+- License: MIT OR Apache-2.0, used under the MIT License reproduced below, except
+  for the Unicode tables of the library (`library/core/src/unicode`), which are
+  under the Unicode License V3 reproduced below.
+- Parts of the library derive from LLVM (Copyright (c) 2003-2019 University of
+  Illinois at Urbana-Champaign) and are under Apache-2.0 WITH LLVM-exception. The
+  exception allows parts embedded by a compiler to be distributed without the
+  license text.
+- The library is used unmodified. The rest of `waveform.wasm` is IPCraft's own code.
 
-BSD 3-Clause License
-
-Copyright (c) 2023-2024, The Regents of the University of California
-Copyright (c) 2024-2025, Cornell University
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-* Redistributions of source code must retain the above copyright notice, this
-  list of conditions and the following disclaimer.
-
-* Redistributions in binary form must reproduce the above copyright notice,
-  this list of conditions and the following disclaimer in the documentation
-  and/or other materials provided with the distribution.
-
-* Neither the name of the copyright holder nor the names of its
-  contributors may be used to endorse or promote products derived from
-  this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-The other Rust crates compiled into `dist/resources/waveform.wasm`, all from
-https://crates.io and used unmodified. fst-reader is Copyright (c) 2023, The
-Regents of the University of California, under the BSD-3-Clause text above.
-
-| Crate | Version | License |
-|---|---|---|
-| adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
-| crossbeam-deque | 0.8.8 | MIT OR Apache-2.0 |
-| crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 |
-| crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 |
-| either | 1.19.0 | MIT OR Apache-2.0 |
-| equivalent | 1.0.3 | Apache-2.0 OR MIT |
-| fst-reader | 0.17.1 | BSD-3-Clause |
-| hashbrown | 0.17.2 | MIT OR Apache-2.0 |
-| indexmap | 2.15.0 | Apache-2.0 OR MIT |
-| itoa | 1.0.19 | MIT OR Apache-2.0 |
-| leb128 | 0.2.7 | MIT OR Apache-2.0 |
-| lz4_flex | 0.13.2 | MIT |
-| memchr | 2.8.4 | Unlicense OR MIT |
-| memmap2 | 0.9.12 | MIT OR Apache-2.0 |
-| miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
-| num_enum | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 |
-| rayon | 1.12.0 | MIT OR Apache-2.0 |
-| rayon-core | 1.13.0 | MIT OR Apache-2.0 |
-| rustc-hash | 2.1.5 | Apache-2.0 OR MIT |
-| serde_core | 1.0.230 | MIT OR Apache-2.0 |
-| serde_json | 1.0.157 | MIT OR Apache-2.0 |
-| smallvec | 1.16.7 | MIT OR Apache-2.0 |
-| thiserror | 2.0.24 | MIT OR Apache-2.0 |
-| twox-hash | 2.1.5 | MIT |
-| zmij | 1.0.23 | MIT |
-
-Where a crate offers a choice of licenses, IPCraft uses it under the MIT License.
-The license files of these crates carry the following copyright notices:
-
-| Crate | Copyright notice |
-|---|---|
-| crossbeam-deque | Copyright (c) 2019 The Crossbeam Project Developers |
-| crossbeam-epoch | Copyright (c) 2019 The Crossbeam Project Developers |
-| crossbeam-utils | Copyright (c) 2019 The Crossbeam Project Developers |
-| either | Copyright (c) 2015 |
-| equivalent | Copyright (c) 2016--2023 |
-| hashbrown | Copyright (c) 2016 Amanieu d'Antras |
-| indexmap | Copyright (c) 2016--2017 |
-| leb128 | Copyright (c) 2015 The Rust Project Developers |
-| lz4_flex | Copyright (c) 2020 Pascal Seitz |
-| memchr | Copyright (c) 2015 Andrew Gallant |
-| memmap2 | Copyright (c) 2020 Yevhenii Reizner<br>Copyright (c) 2015 Dan Burkert |
-| miniz_oxide | Copyright 2013-2014 RAD Game Tools and Valve Software<br>Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC<br>Copyright (c) 2017 Frommi<br>Copyright (c) 2017-2024 oyvindln |
-| rayon | Copyright (c) 2010 The Rust Project Developers |
-| rayon-core | Copyright (c) 2010 The Rust Project Developers |
-| smallvec | Copyright (c) 2018 The Servo Project Developers |
-| twox-hash | Copyright (c) 2015 Jake Goulding |
-
-The license files of adler2, itoa, num_enum, rustc-hash, serde_core, serde_json,
-thiserror and zmij name no copyright holder.
-
-The MIT License, the same text for all of these crates:
+MIT License
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -959,24 +880,6 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-# Rust standard library 1.101.0
-
-- Source: https://github.com/rust-lang/rust (tag `1.101.0`).
-- Use: the parts of it that `dist/resources/waveform.wasm` needs are compiled
-  into that file, with two crates that the library is built with:
-  dlmalloc 0.2.14 and hashbrown 0.17.1, both from https://crates.io.
-- Copyright: The Rust Project Developers (see https://thanks.rust-lang.org);
-  dlmalloc, Copyright (c) 2014 Alex Crichton; hashbrown, Copyright (c) 2016
-  Amanieu d'Antras.
-- License: MIT OR Apache-2.0, used under the MIT License reproduced above, except
-  for the Unicode tables of the library (`library/core/src/unicode`), which are
-  under the Unicode License V3 reproduced below.
-- Parts of the library derive from LLVM (Copyright (c) 2003-2019 University of
-  Illinois at Urbana-Champaign) and are under Apache-2.0 WITH LLVM-exception. The
-  exception allows parts embedded by a compiler to be distributed without the
-  license text.
-- The library is used unmodified.
 
 UNICODE LICENSE V3
 

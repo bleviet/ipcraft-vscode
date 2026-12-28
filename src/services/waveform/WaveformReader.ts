@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as zlib from 'zlib';
 import type { WaveHierarchy, WaveSignalData, WaveTimescale } from '../../shared/messages/waveform';
 
 export interface OpenedWaveform {
@@ -14,8 +15,11 @@ interface WaveformExports {
   load(count: number): void;
 }
 
-/** In the order of `Kind` in lib.rs. */
+/** In the order of `Kind` in host.rs. */
 const SIGNAL_KINDS = ['binary', 'logic', 'real', 'string', 'event'] as const;
+
+/** In the order of `Compression` in host.rs. */
+const COMPRESSIONS = [zlib.inflateSync, zlib.gunzipSync] as const;
 
 /**
  * Reads one waveform file with the WASM module. All calls block, so this runs in a worker thread.
@@ -46,6 +50,18 @@ export class WaveformReader {
       host: {
         read: (offset: number, pointer: number, length: number) =>
           this.read(offset, pointer, length),
+        decompress: (
+          compression: number,
+          input: number,
+          inputLength: number,
+          output: number,
+          outputLength: number
+        ) =>
+          this.decompress(
+            COMPRESSIONS[compression],
+            this.bytes(input, inputLength),
+            this.bytes(output, outputLength)
+          ),
         failed: (pointer: number, length: number) => {
           this.failure = this.text(pointer, length);
         },
@@ -137,6 +153,24 @@ export class WaveformReader {
     this.bytesRead = Math.min(this.bytesRead + count, this.fileSize);
     this.onRead?.(this.bytesRead, this.fileSize);
     return count;
+  }
+
+  /** Returns the bytes written, or -1 for damaged data and for data that does not fit. */
+  private decompress(
+    unpack: (typeof COMPRESSIONS)[number],
+    input: Uint8Array,
+    output: Uint8Array
+  ): number {
+    try {
+      // One chunk for all: large data is not copied again, which takes its size in memory, and
+      // small data does not reserve 16 KB. 64 is the least that zlib takes.
+      const chunkSize = Math.max(output.length, 64);
+      const data = unpack(input, { maxOutputLength: output.length, chunkSize });
+      output.set(data);
+      return data.length;
+    } catch {
+      return -1;
+    }
   }
 
   private signalData(
