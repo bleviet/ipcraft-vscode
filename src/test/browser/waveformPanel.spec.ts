@@ -81,8 +81,9 @@ test.describe('the signal panel', () => {
         const shown = track.firstElementChild!.getBoundingClientRect();
         return [shown.left - all.left, shown.width].map((x) => Math.round((x / all.width) * 1000));
       });
+    // The zoom shows with the next frame.
+    await expect.poll(async () => (await range())[1]).toBeLessThan(900);
     const time = await range();
-    expect(time[1]).toBeLessThan(900);
     const width = await paneWidth(page);
 
     await hideButton(page).click();
