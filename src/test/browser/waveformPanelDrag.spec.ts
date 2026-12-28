@@ -85,10 +85,10 @@ test('drags one signal, shows where it lands, and drops it there', async ({ page
   await expect(entry(page, 'b').locator('.wave-tree-mark')).toBeVisible();
   await expect(entry(page, 'a').locator('.wave-tree-mark')).toHaveCount(0);
 
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expectRows(page, SHOWN);
   await expect(undoButton(page)).toBeDisabled();
-  await page.keyboard.press('Control+y');
+  await page.keyboard.press('ControlOrMeta+y');
   await expectRows(page, ['1 d', '1 G1', '2 b', '2 e', '1 f']);
 });
 
@@ -96,8 +96,8 @@ test('drags the whole selection in the order of the tree', async ({ page }) => {
   await open(page, ROWS);
   await arrow(page, 'x').click();
   await entry(page, 'f').click();
-  await entry(page, 'b').click({ modifiers: ['Control'] });
-  await entry(page, 'a').click({ modifiers: ['Control'] });
+  await entry(page, 'b').click({ modifiers: ['ControlOrMeta'] });
+  await entry(page, 'a').click({ modifiers: ['ControlOrMeta'] });
   await drag(page, entry(page, 'b'), await pointIn(named(page, 'd'), TOP));
   await expect(label(page)).toHaveText('3 signals');
   await page.mouse.up();
@@ -105,7 +105,7 @@ test('drags the whole selection in the order of the tree', async ({ page }) => {
   await expectRows(page, ['1 u', '2 a', '2 b', '1 f', '1 d', '1 G1', '2 e']);
   expect(await selected(page)).toEqual(['u', 'a', 'b', 'f']);
   expect(await selectedEntries(page)).toEqual(['a', 'b', 'f']);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expectRows(page, SHOWN);
 });
 
@@ -123,13 +123,13 @@ test('selects another entry when it is dragged, with Ctrl also the others', asyn
   await page.keyboard.press('Escape');
   await page.mouse.up();
 
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await drag(page, entry(page, 'a'), to);
   await expect(label(page)).toHaveText('2 signals');
   await page.mouse.up();
   // Dragging one of them again takes it along, unlike a click.
   await drag(page, entry(page, 'a'), await pointIn(named(page, 'd'), TOP));
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
   await expect(label(page)).toHaveText('2 signals');
   await page.mouse.up();
   await expectRows(page, ['1 u', '2 a', '2 c', ...SHOWN]);
@@ -160,14 +160,14 @@ test('drags a module as a group, also when it is in the waves already', async ({
   await page.mouse.up();
   const moved = ['1 Mine', '2 a', '2 b', '2 c', ...SHOWN];
   await expectRows(page, moved);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expectRows(
     page,
     inside.map((each) => each.replace('u', 'Mine'))
   );
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expectRows(page, inside);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expectRows(page, SHOWN);
   await expect(undoButton(page)).toBeDisabled();
 });
@@ -179,7 +179,7 @@ test('takes signals of other modules along in the group of a module', async ({ p
   await page.mouse.up();
   await expectRows(page, ['1 f', '1 u', '2 a', '2 d', '2 b', '2 c']);
   expect(await selected(page)).toEqual(['u', 'a', 'd', 'b', 'c']);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expectRows(page, ['1 u', '2 a', '2 d', '2 b', '2 c', '1 f']);
 });
 
@@ -219,7 +219,7 @@ test('takes a drop all over the empty waves', async ({ page }) => {
       await page.mouse.up();
       await expectRows(page, ['1 u', '2 a', '2 b', '2 c']);
       await expect(waves(page)).toBeFocused();
-      await page.keyboard.press('Control+z');
+      await page.keyboard.press('ControlOrMeta+z');
       await expectRows(page, []);
     });
   }
@@ -235,7 +235,7 @@ test('takes a drop over values, waves and below the rows', async ({ page }) => {
     await drag(page, entry(page, 'b'), [left, top]);
     await page.mouse.up();
     await expectRows(page, ['1 b', ...SHOWN]);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expectRows(page, SHOWN);
   }
   await drag(page, entry(page, 'b'), [x + width / 2, y + height - 40]);
@@ -248,7 +248,7 @@ test('changes nothing outside the waves', async ({ page }) => {
   const { x, y, height } = await boxOf(scroller(page));
   const panel = await boxOf(tree(page));
   await entry(page, 'a').click();
-  await entry(page, 'b').click({ modifiers: ['Control'] });
+  await entry(page, 'b').click({ modifiers: ['ControlOrMeta'] });
   await drag(page, entry(page, 'b'), await pointIn(named(page, 'd'), TOP));
   const outside: [number, number][] = [
     [panel.x + 40, panel.y + panel.height - 30],
@@ -278,7 +278,7 @@ test('changes nothing outside the waves', async ({ page }) => {
 test('cancels with Escape, also over the panel', async ({ page }) => {
   await open(page, ROWS);
   await entry(page, 'a').click();
-  await entry(page, 'b').click({ modifiers: ['Control'] });
+  await entry(page, 'b').click({ modifiers: ['ControlOrMeta'] });
   await drag(page, entry(page, 'b'), await pointIn(named(page, 'd'), TOP));
   await page.keyboard.press('Delete');
   await page.keyboard.press('b');

@@ -144,7 +144,7 @@ test.describe('the signal panel', () => {
     await page.keyboard.press('b');
     await expect(tree(page)).toBeVisible();
     await expect(waves(page)).toBeFocused();
-    await page.keyboard.press('Control+b');
+    await page.keyboard.press('ControlOrMeta+b');
     await expect(tree(page)).toBeVisible();
   });
 
@@ -196,7 +196,7 @@ test.describe('the signal panel', () => {
   test('comes back for the search with its text selected', async ({ page }) => {
     await open(page);
     await searchBox(page).fill('clk');
-    for (const key of ['Control+f', '/']) {
+    for (const key of ['ControlOrMeta+f', '/']) {
       await waves(page).focus();
       await page.keyboard.press('b');
       await expect(tree(page)).toBeHidden();
@@ -273,13 +273,13 @@ test.describe('the marks in the signal panel', () => {
     };
     expect(await marks(page)).toEqual(all);
     await waves(page).focus();
-    await page.keyboard.press('Control+z');
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.keyboard.press('ControlOrMeta+z');
     expect(await marks(page)).toEqual(some);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     expect(await marks(page)).toEqual({});
     for (let i = 0; i < 3; i++) {
-      await page.keyboard.press('Control+y');
+      await page.keyboard.press('ControlOrMeta+y');
     }
     expect(await marks(page)).toEqual(all);
     await row(page, 'clk').click();
@@ -400,13 +400,17 @@ test.describe('the marks in the signal panel', () => {
       // One entry of each kind, selected without and with the focus.
       await treeItem(page, 'u_a').click();
       for (const name of ['clk', 'u_b', 's_tdata']) {
-        await treeItem(page, name).click({ modifiers: ['Control'] });
+        await treeItem(page, name).click({ modifiers: ['ControlOrMeta'] });
       }
       await expectNone();
       await waves(page).focus();
       await expectNone();
       await treeItem(page, 'rst').click();
       await expectNone();
+      await treeItem(page, 'rst').click({ button: 'right' });
+      await expect(page.getByRole('menuitem').first()).toBeVisible();
+      await expectNone();
+      await page.keyboard.press('Escape');
       await searchBox(page).fill('clk');
       await expectNone();
     });

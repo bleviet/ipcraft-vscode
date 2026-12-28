@@ -112,31 +112,31 @@ test('opens with the rows of the layout, without a frame that has none', async (
 test('saves with the keys in every focus, once while they are held', async ({ page }) => {
   await open(page);
   await listen(page);
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   expect(await saved(page)).toEqual([{ type: 'saveLayout', load: 0, rows: [], asNewFile: false }]);
 
   await addSignals(page, 'state');
   const rows = [signal('u_dut.state')];
-  await page.keyboard.press('Control+Shift+S');
+  await page.keyboard.press('ControlOrMeta+Shift+S');
   expect(await saved(page)).toContainEqual({ type: 'saveLayout', load: 0, rows, asNewFile: true });
 
   await searchBox(page).fill('cl');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(searchBox(page)).toBeFocused();
   await expect(searchBox(page)).toHaveValue('cl');
   await searchBox(page).fill('');
   await page.getByRole('treeitem', { name: 'u_dut' }).click();
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await page.keyboard.down('s');
   await page.keyboard.down('s');
   await page.keyboard.up('s');
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
   expect(await saved(page)).toHaveLength(4);
 
   // A menu stays open, and the letter alone still shows the labels of the rows.
   await row(page, 'state').click({ button: 'right' });
   await expect(page.getByRole('menu')).toBeVisible();
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(page.getByRole('menu')).toBeVisible();
   expect(await saved(page)).toHaveLength(5);
   expect(await heard(page)).toEqual([]);
@@ -148,7 +148,7 @@ test('saves a name that is being edited', async ({ page }) => {
   await addSignals(page, 'state');
   await page.keyboard.press('g');
   await page.keyboard.type('First');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   const group = (name: string) => [{ group: name, rows: [signal('u_dut.state')] }];
   expect(await saved(page)).toEqual([
     { type: 'saveLayout', load: 0, rows: group('First'), asNewFile: false },
@@ -183,33 +183,33 @@ test('loads a layout as one step', async ({ page }) => {
   // The streams are sent once for each run: the host starts anew with them.
   expect(await sentOf(page, 'streams')).toHaveLength(1);
 
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => shownRows(page)).toEqual(before);
-  await page.keyboard.press('Control+y');
+  await page.keyboard.press('ControlOrMeta+y');
   await expect.poll(() => shownRows(page)).toEqual(ROWS);
 });
 
 test('says with the rows to save which load they are from', async ({ page }) => {
   await open(page, { layout: [signal('u_dut.clk')] });
   const last = async () => (await saved(page)).pop();
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   const before = [signal('u_dut.clk')];
   expect(await last()).toMatchObject({ load: 0, rows: before });
   await post(page, { type: 'layout', load: 1, rows: LAYOUT });
   await expect.poll(() => shownRows(page)).toEqual(ROWS);
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   expect(await last()).toMatchObject({ load: 1, rows: LAYOUT });
   await openRun(page, 2, DESIGN);
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   expect(await last()).toMatchObject({ load: 1, rows: LAYOUT });
   // The number goes with the rows: those from before the load do not belong into its file.
-  await page.keyboard.press('Control+z');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+s');
   expect(await last()).toMatchObject({ load: 0, rows: before });
-  await page.keyboard.press('Control+y');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+y');
+  await page.keyboard.press('ControlOrMeta+s');
   expect(await last()).toMatchObject({ load: 1, rows: LAYOUT });
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
 
   // A key right after the message, in the same task, before the page can show the rows.
   await page.evaluate((rows) => {
@@ -219,7 +219,7 @@ test('says with the rows to save which load they are from', async ({ page }) => 
   }, LAYOUT);
   expect(await last()).toMatchObject({ load: 0, rows: before });
   await expect.poll(() => shownRows(page)).toEqual(ROWS);
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   expect(await last()).toMatchObject({ load: 2, rows: LAYOUT });
 });
 
@@ -251,15 +251,15 @@ test('goes back over a load with the formats of the layout before', async ({ pag
   expect((await saved(page))[0]).toMatchObject({ rows: LAYOUT });
   await sendFormat(page, 1);
   await expect.poll(() => shownRows(page)).toEqual(before);
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   expect((await saved(page))[1]).toEqual({
     ...{ type: 'saveLayout', load: 0, rows: LAYOUT, asNewFile: false },
   });
 
-  await page.keyboard.press('Control+y');
+  await page.keyboard.press('ControlOrMeta+y');
   await post(page, { type: 'packetFormats', formats: [{ stream: 0 }] });
   await expect.poll(() => shownRows(page)).toEqual([`1 s_tdata${BYTE}`]);
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   expect((await saved(page))[2]).toMatchObject({ load: 1, rows: other });
   expect((await sentLoads()).slice(4)).toEqual(['showLayout 1', 'saveLayout 1']);
 });
@@ -269,14 +269,14 @@ test('gives up arranged rows when the user takes their format away', async ({ pa
   await sendFormat(page, 1);
   await post(page, { type: 'layout', load: 1, rows: [] });
   await expect.poll(() => shownRows(page)).toEqual([]);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(row(page, 'high')).toBeVisible();
   await row(page, 's_tdata').click();
   await page.keyboard.press('p');
   await expect.poll(() => sentOf(page, 'pickPacketFormat')).toHaveLength(1);
   await post(page, { type: 'packetFormats', formats: [{ stream: 0 }] });
   await expect(row(page, 'high')).toHaveCount(0);
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   const rows = [LAYOUT[0], signal(`u_a.s_tdata${BYTE}`), LAYOUT[2]];
   expect((await saved(page))[0]).toMatchObject({ rows });
 });
@@ -301,10 +301,10 @@ test('tells the host which layout is on show when that changes', async ({ page }
     ['y', [1, 0, 1]],
     ['y', [1, 0, 1, 2]],
   ] as const) {
-    await page.keyboard.press(`Control+${key}`);
+    await page.keyboard.press(`ControlOrMeta+${key}`);
     expect((await shown()).slice(2)).toEqual(loads);
   }
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   // The host was at load 3 when it got the message about load 1, so it must hear of 3 again.
   await post(page, { type: 'layout', load: 3, rows: [] });
   await expect.poll(() => shownRows(page)).toEqual([]);
@@ -399,7 +399,7 @@ test('shows a signal of the layout as soon as a run has it', async ({ page }) =>
   await placeCursor(page);
   await expect(value(page, 'data_9')).toHaveText('5b');
   expect(await shownRows(page)).toEqual(ROWS);
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   expect((await saved(page))[0]).toMatchObject({ rows: LAYOUT });
 });
 
@@ -407,7 +407,7 @@ test('saves and asks for a layout after the run has ended', async ({ page }) => 
   await open(page, { layout: [signal('u_dut.clk')] });
   await post(page, { type: 'error', message: 'stopped' });
   await expect(page.getByText('stopped')).toBeVisible();
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await loadButton(page).click();
   expect(await saved(page)).toHaveLength(1);
   expect(await sentOf(page, 'loadLayout')).toHaveLength(1);

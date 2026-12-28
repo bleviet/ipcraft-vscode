@@ -672,6 +672,11 @@ body {
   opacity: 0.8;
 }
 
+/* Enough contrast on the selection colors of all themes. */
+.wave-menu-item-active .wave-menu-shortcut {
+  opacity: 1;
+}
+
 .wave-value {
   font-family: var(--wave-font);
   font-size: 12px;

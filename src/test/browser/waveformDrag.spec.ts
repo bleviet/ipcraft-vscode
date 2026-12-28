@@ -112,18 +112,18 @@ test('is a click up to three pixels, and shows no line where nothing changes', a
 test('drags all selected rows as one block, in one undo step', async ({ page }) => {
   await open(page);
   await named(page, 'f').click();
-  await named(page, 'b').click({ modifiers: ['Control'] });
-  await row(page, 'Divider Rest').click({ modifiers: ['Control'] });
+  await named(page, 'b').click({ modifiers: ['ControlOrMeta'] });
+  await row(page, 'Divider Rest').click({ modifiers: ['ControlOrMeta'] });
   await drag(page, named(page, 'b'), await pointIn(named(page, 'a'), TOP));
   await expect(label(page)).toHaveText('3 rows');
   await page.mouse.up();
   const moved = ['1 b', '1 Divider Rest', '1 f', '1 a', '1 G1', '2 G2', '3 c', '1 d', '1 G3'];
   await expectRows(page, moved);
   expect(await selected(page)).toEqual(['b', '|', 'f']);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expectRows(page, SHOWN);
   expect(await selected(page)).toEqual(['b', '|', 'f']);
-  await page.keyboard.press('Control+y');
+  await page.keyboard.press('ControlOrMeta+y');
   await expectRows(page, moved);
 });
 
@@ -164,7 +164,7 @@ test('drags a row alone out of the only selected group', async ({ page }) => {
 test('drags all of several selected groups by a row in one of them', async ({ page }) => {
   await open(page);
   await named(page, 'G1').click();
-  await named(page, 'f').click({ modifiers: ['Control'] });
+  await named(page, 'f').click({ modifiers: ['ControlOrMeta'] });
   await drag(page, named(page, 'b'), await pointIn(named(page, 'a'), TOP));
   await expect(label(page)).toHaveText('2 rows');
   await page.mouse.up();
@@ -249,7 +249,7 @@ test('takes no key but Escape', async ({ page }) => {
   const slider = page.locator('.wave-slider-thumb');
   const width = (await boxOf(slider)).width;
   await drag(page, named(page, 'f'), await pointIn(named(page, 'a'), TOP));
-  for (const key of ['Delete', 'g', 'i', 'b', 'ArrowDown', 'Alt+ArrowUp', 'Control+z', '/']) {
+  for (const key of ['Delete', 'g', 'i', 'b', 'ArrowDown', 'Alt+ArrowUp', 'ControlOrMeta+z', '/']) {
     await page.keyboard.press(key);
   }
   await expect(label(page)).toHaveText('f');
@@ -314,10 +314,10 @@ test('leaves clicks as they are', async ({ page }) => {
   await expect.poll(() => selected(page)).toEqual(['b']);
 
   // Ctrl takes a row out, which then does not drag the others.
-  await named(page, 'd').click({ modifiers: ['Control'] });
-  await page.keyboard.down('Control');
+  await named(page, 'd').click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.down('ControlOrMeta');
   await drag(page, named(page, 'b'), await pointIn(named(page, 'f'), BOTTOM));
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
   await expect(label(page)).toHaveCount(0);
   await page.mouse.up();
   expect(await selected(page)).toEqual(['d']);
@@ -325,7 +325,7 @@ test('leaves clicks as they are', async ({ page }) => {
 
   // A double click renames, also with other rows selected before it.
   await named(page, 'd').click();
-  await named(page, 'G3').click({ modifiers: ['Control'] });
+  await named(page, 'G3').click({ modifiers: ['ControlOrMeta'] });
   await page.locator('.wave-group-name').getByText('G3').dblclick();
   const input = page.getByRole('textbox', { name: 'Name of the group' });
   await expect(input).toBeFocused();
@@ -348,7 +348,7 @@ test('leaves clicks as they are', async ({ page }) => {
 test('starts at no arrow, by no other button and by no touch', async ({ page }) => {
   await open(page);
   await named(page, 'a').click();
-  await named(page, 'G3').click({ modifiers: ['Control'] });
+  await named(page, 'G3').click({ modifiers: ['ControlOrMeta'] });
   const arrow = named(page, 'G3').locator('.codicon');
   const to = await pointIn(named(page, 'a'), TOP);
   await arrow.hover();
@@ -540,7 +540,7 @@ test('goes on with the rows that are left when a message changes them', async ({
   await expect.poll(() => sentOf(page, 'streams')).toHaveLength(1);
   // The rows of a format push the others down below the pointer.
   await named(page, 'a').click();
-  await named(page, 'G1').click({ modifiers: ['Control'] });
+  await named(page, 'G1').click({ modifiers: ['ControlOrMeta'] });
   await drag(page, named(page, 'a'), await pointIn(named(page, 'b'), BOTTOM));
   await expect(label(page)).toHaveText('2 rows');
   await sendFormat(page, 1);
@@ -612,11 +612,11 @@ test('moves rows with Alt+Up and Alt+Down, a held key in one step', async ({ pag
   await named(page, 'f').click();
   await page.keyboard.press('Alt+ArrowDown');
   await expect(status).toHaveText('');
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expectRows(page, [...below.slice(0, 4), '1 a', ...below.slice(4)]);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expectRows(page, inside);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expectRows(page, SHOWN);
   expect(await selected(page)).toEqual(['a']);
 });

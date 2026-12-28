@@ -57,7 +57,7 @@ test('keeps all that is set up when the file is read again', async ({ page }) =>
   await page.keyboard.press('Delete');
   await row(page, 'data_7').click();
   await page.getByLabel('Radix of the selected signals').selectOption('unsigned');
-  await row(page, 'state').click({ modifiers: ['Control'] });
+  await row(page, 'state').click({ modifiers: ['ControlOrMeta'] });
   await waves(page).focus();
   await page.keyboard.press('g');
   await page.keyboard.type('Mine');
@@ -84,8 +84,8 @@ test('keeps all that is set up when the file is read again', async ({ page }) =>
   await post(page, { type: 'fileChanged', canLoad: true });
   await expect(bar(page).getByRole('status')).toHaveText('The file has changed.');
   await expect(waves(page)).toBeFocused();
-  await page.keyboard.press('Control+Shift+R');
-  await page.keyboard.press('Control+Shift+R');
+  await page.keyboard.press('ControlOrMeta+Shift+R');
+  await page.keyboard.press('ControlOrMeta+Shift+R');
   await expect(bar(page).getByRole('status')).toHaveText('Reading the file again');
   await expect(reloadButton(page)).toHaveCount(0);
   await post(page, { type: 'progress', fileName: 'tb.vcd', bytesRead: 5e6, totalBytes: 1e7 });
@@ -134,10 +134,10 @@ test('keeps all that is set up when the file is read again', async ({ page }) =>
   // Undo goes back through the steps of both runs.
   await addSignals(page, 'fresh');
   expect(await shownRows(page)).toEqual([...rows, '1 fresh']);
-  await page.keyboard.press('Control+z');
-  await page.keyboard.press('Control+z');
-  await page.keyboard.press('Control+z');
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+z');
   expect(await shownRows(page)).toEqual([
     ...[`1 s_tdata${BYTE}`, '2 block', '2 low', '2 high', `1 data_7${BYTE}`, '1 state', '1 old'],
     `1 data_9${BYTE}`,
@@ -191,7 +191,7 @@ test('keeps the search and the selection of the signals that are left', async ({
   await searchBox(page).fill('u_dut');
   const result = (name: string): Locator => page.getByRole('treeitem', { name }).first();
   await result('old').click();
-  await result('state').click({ modifiers: ['Control'] });
+  await result('state').click({ modifiers: ['ControlOrMeta'] });
   await openRun(page, 2, SECOND);
   await expect(result('fresh')).toBeVisible();
   await expect(searchBox(page)).toHaveValue('u_dut');
@@ -305,7 +305,7 @@ test('keeps the focus on the button of the error page', async ({ page }) => {
   }
   // Not when the focus was elsewhere.
   await button.blur();
-  await page.keyboard.press('Control+Shift+R');
+  await page.keyboard.press('ControlOrMeta+Shift+R');
   await expect(page.getByRole('progressbar')).toBeVisible();
   await post(page, { type: 'error', message: 'And again' });
   await expect(button).toBeVisible();
@@ -321,11 +321,11 @@ test('reads the file again after a failed first opening', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText('The file has changed.');
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(page.getByRole('progressbar')).toBeVisible();
-  await page.keyboard.press('Control+Shift+R');
+  await page.keyboard.press('ControlOrMeta+Shift+R');
   expect(await sentOf(page, 'reload')).toHaveLength(1);
   await post(page, { type: 'error', message: 'Still empty' });
   await expect(page.getByRole('status')).toHaveText('');
-  await page.keyboard.press('Control+Shift+R');
+  await page.keyboard.press('ControlOrMeta+Shift+R');
   expect(await sentOf(page, 'reload')).toHaveLength(2);
   await openRun(page, 1, FIRST);
   await expect(page.getByRole('tree', { name: 'Signals' })).toBeVisible();
@@ -337,18 +337,18 @@ test('reads again from a text input, once while the keys are held', async ({ pag
   await page.keyboard.press('d');
   await page.keyboard.type('Half a');
   const input = page.getByRole('textbox', { name: 'Name of the divider' });
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await page.keyboard.down('Shift');
   for (let i = 0; i < 3; i++) {
     await page.keyboard.down('R');
   }
   await page.keyboard.up('R');
   await page.keyboard.up('Shift');
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
   expect(await sentOf(page, 'reload')).toHaveLength(1);
   await post(page, { type: 'reloadFailed', message: 'Gone.' });
   await expect(reloadButton(page)).toBeVisible();
-  await page.keyboard.press('Control+Shift+R');
+  await page.keyboard.press('ControlOrMeta+Shift+R');
   await openRun(page, 2, SECOND);
   await expect(bar(page)).toHaveText('');
   // The name is still being edited, and belongs to the same row.

@@ -149,7 +149,7 @@ test('adds signals by search and by the tree, and asks for each signal once', as
   await openFile(page);
   await expect(page.getByText('No signals shown')).toBeVisible();
 
-  await page.keyboard.press('Control+f');
+  await page.keyboard.press('ControlOrMeta+f');
   await expect(searchBox(page)).toBeFocused();
   await page.keyboard.type('TB clk');
   await expect(page.getByRole('treeitem')).toHaveCount(1);
@@ -689,7 +689,7 @@ const rowTexts = (page: Page): Promise<string[]> =>
 const expectRows = (page: Page, names: string[]): Promise<void> =>
   expect.poll(() => rowTexts(page)).toEqual(names);
 const selectedRows = (page: Page): Locator => page.locator('.wave-row[aria-selected="true"]');
-const CLICK_CTRL = { modifiers: ['Control'] as 'Control'[] };
+const CLICK_CTRL = { modifiers: ['ControlOrMeta'] as 'ControlOrMeta'[] };
 const CLICK_SHIFT = { modifiers: ['Shift'] as 'Shift'[] };
 
 /** Rows clk (tb), state, high, data_0 and data_1, with their data. */
@@ -751,11 +751,11 @@ test('selects single results with Ctrl, and clears them with the search text', a
 test('selects all entries with Ctrl+A, not the text of the page', async ({ page }) => {
   await openFile(page);
   await page.getByRole('tree').focus();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await expect(selectedItems(page)).toHaveCount(3);
   await page.keyboard.press('Enter');
   await waves(page).focus();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await expect(selectedRows(page)).toHaveCount(await page.locator('.wave-row').count());
   // VS Code runs this command after Ctrl+A in a webview.
   const selectAllText = () =>
@@ -765,7 +765,7 @@ test('selects all entries with Ctrl+A, not the text of the page', async ({ page 
     });
   expect(await selectAllText()).toBe('');
   await searchBox(page).fill('clk');
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('x');
   await expect(searchBox(page)).toHaveValue('x');
 });
@@ -920,7 +920,7 @@ test('adds an instance with a double-click, which does not expand it', async ({ 
 test('adds the instance of a double-click with Ctrl too', async ({ page }) => {
   await openInstances(page);
   await treeItem(page, 'g_channel(1)').click();
-  await treeItem(page, 'g_channel(3)').dblclick({ modifiers: ['Control'] });
+  await treeItem(page, 'g_channel(3)').dblclick({ modifiers: ['ControlOrMeta'] });
   await expect(selectedItems(page)).toHaveText(['g_channel(1)', 'g_channel(3)']);
   await expectRows(page, [1, 3].flatMap(channelRows));
 });
@@ -1196,7 +1196,7 @@ test('ends the labels without a change', async ({ page }) => {
 
   await page.keyboard.press('s');
   await expect(labels(page)).toHaveCount(5);
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await expectUnchanged();
   await page.keyboard.press('s');
   await expect(labels(page)).toHaveCount(5);
@@ -1361,7 +1361,7 @@ test('groups, collapses, ungroups and deletes by keyboard alone', async ({ page 
   await expectRows(page, [CLK, STATE, DATA_1]);
   await expect(waves(page)).toBeFocused();
   await expect(row(page, 'data_1')).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Delete');
   await expect(page.getByText('No signals shown')).toBeVisible();
 });
@@ -1428,7 +1428,7 @@ test('stays in place when Ctrl+click takes rows out of a selection', async ({ pa
   await openFile(page);
   await page.getByRole('button', { name: 'Add all signals' }).click();
   await waves(page).focus();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await scrollRowsTo(page, 'bottom');
   await expect(row(page, `data_${FILLERS - 1}`)).toBeVisible();
   for (const offset of [2, 4]) {
@@ -1471,7 +1471,7 @@ test('accepts the name of a group before a button acts', async ({ page }) => {
   await page.getByRole('button', { name: 'Group the selected signals (G)' }).click();
   await expect(page.getByRole('textbox', { name: 'Name of the group' })).toHaveValue('Again');
   await type('Second');
-  await page.keyboard.press('Control+f');
+  await page.keyboard.press('ControlOrMeta+f');
   await expect(searchBox(page)).toBeFocused();
   await expect(row(page, 'Second')).toBeVisible();
 });
@@ -1480,7 +1480,7 @@ test('scrolls to the group that F2 renames', async ({ page }) => {
   await openFile(page);
   await page.getByRole('button', { name: 'Add all signals' }).click();
   await waves(page).focus();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('g');
   await page.keyboard.press('Enter');
   await scrollRowsTo(page, 'bottom');
@@ -1500,7 +1500,7 @@ test('scrolls back to a row that is added again', async ({ page }) => {
   await expect(row(page, 'state')).toHaveCount(0);
   // Selecting all rows is no reason to scroll.
   await waves(page).focus();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await expect(value(page, 'data_59')).toBeInViewport();
   await expect(row(page, 'state')).toHaveCount(0);
   await searchBox(page).fill('state');
@@ -1516,7 +1516,7 @@ test('keeps editing the name of a group that scrolls out of view', async ({ page
   await openFile(page);
   await page.getByRole('button', { name: 'Add all signals' }).click();
   await waves(page).focus();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('g');
   await page.keyboard.type('Long');
   const { x, y } = await paneBox(page);
@@ -1568,7 +1568,7 @@ test('groups added signals by their module, under a name that is unique', async 
   // One signal of each scope: no groups.
   await expectRows(page, ['tvalidtb.u_video.u_axis', 'tvalidtb.u_audio.u_axis', 'tvalidtb.u_regs']);
   await waves(page).focus();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Delete');
 
   await searchBox(page).fill('');
@@ -1843,18 +1843,18 @@ test('takes back the removal of rows and does it again', async ({ page }) => {
   await expectRows(page, rest);
   expect(await waveImage()).not.toBe(before);
 
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expectRows(page, FIVE);
   await expect(selectedRows(page)).toHaveCount(2);
   await expect(row(page, 'state')).toHaveAttribute('aria-selected', 'true');
   await expect(row(page, 'data_0')).toHaveAttribute('data-active', 'true');
   expect(await waveImage()).toBe(before);
 
-  await page.keyboard.press('Control+y');
+  await page.keyboard.press('ControlOrMeta+y');
   await expectRows(page, rest);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expectRows(page, FIVE);
-  await page.keyboard.press('Control+Shift+Z');
+  await page.keyboard.press('ControlOrMeta+Shift+Z');
   await expectRows(page, rest);
   await expect(waves(page)).toBeFocused();
 });
@@ -1868,7 +1868,7 @@ test('scrolls to a row that comes back out of view', async ({ page }) => {
   await page.keyboard.press('Delete');
   await scroller.evaluate((element) => element.scrollTo(0, 0));
   await expect(row(page, 'data_1')).toBeInViewport();
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(row(page, 'data_55')).toBeInViewport();
   await expect(row(page, 'data_55')).toHaveAttribute('aria-selected', 'true');
 });
@@ -1879,25 +1879,28 @@ test('undoes with the focus anywhere, which stays there, and again while the key
   await openFiveRows(page);
   const tree = page.getByRole('tree');
   await tree.focus();
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await page.keyboard.down('z');
   await expectRows(page, FIVE.slice(0, 4));
   await page.keyboard.down('z');
   await page.keyboard.up('z');
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
   await expectRows(page, FIVE.slice(0, 3));
   await expect(tree).toBeFocused();
 
   const button = page.getByRole('button', { name: 'Zoom in (I)' });
   await button.focus();
-  await page.keyboard.press('Control+y');
+  await page.keyboard.press('ControlOrMeta+y');
   await expectRows(page, FIVE.slice(0, 4));
   await expect(button).toBeFocused();
   // Without a focus.
   await button.evaluate((element) => element.blur());
-  await page.keyboard.press('Control+y');
+  await page.keyboard.press('ControlOrMeta+y');
   await expectRows(page, FIVE);
 });
+
+/** The key of the system for text inputs. */
+const REDO_TYPING = process.platform === 'darwin' ? 'Meta+Shift+Z' : 'Control+y';
 
 test('undoes typing in a text input only there', async ({ page }) => {
   // The page that VS Code puts around a webview does this, before any script of the webview.
@@ -1918,12 +1921,12 @@ test('undoes typing in a text input only there', async ({ page }) => {
   };
   await search.focus();
   await page.keyboard.type('dut');
-  await pressOften('Control+z');
+  await pressOften('ControlOrMeta+z');
   await expect(search).toHaveValue('');
-  await pressOften('Control+y');
+  await pressOften(REDO_TYPING);
   await expect(search).toHaveValue('dut');
-  await pressOften('Control+z');
-  await pressOften('Control+Shift+Z');
+  await pressOften('ControlOrMeta+z');
+  await pressOften('ControlOrMeta+Shift+Z');
   await expect(search).toHaveValue('dut');
   await expectRows(page, FIVE);
 
@@ -1935,12 +1938,12 @@ test('undoes typing in a text input only there', async ({ page }) => {
     await expect(name).toBeFocused();
     await expect(search).toHaveValue('dut');
   };
-  await pressOften('Control+z');
+  await pressOften('ControlOrMeta+z');
   await expectNaming('Group 1');
   await page.keyboard.type('Bus');
-  await pressOften('Control+z');
+  await pressOften('ControlOrMeta+z');
   await expectNaming('Group 1');
-  await pressOften('Control+y');
+  await pressOften(REDO_TYPING);
   await expectNaming('Bus');
   await page.keyboard.press('Enter');
   const named = [CLK, STATE, 'Bus: 1 signal', HIGH, DATA_0, DATA_1];
@@ -1948,18 +1951,18 @@ test('undoes typing in a text input only there', async ({ page }) => {
 
   // The other way round: the name is gone, and the search has its own typing.
   await search.focus();
-  await pressOften('Control+z');
+  await pressOften('ControlOrMeta+z');
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
   await waves(page).focus();
   await page.keyboard.press('F2');
-  await pressOften('Control+y');
+  await pressOften(REDO_TYPING);
   await expect(name).toHaveValue('Bus');
   await expect(name).toBeFocused();
   await expect(search).toHaveValue('');
   await page.keyboard.press('Escape');
   await search.focus();
-  await pressOften('Control+y');
+  await pressOften(REDO_TYPING);
   await expect(search).toHaveValue('dut');
   await expectRows(page, named);
 });
@@ -1971,12 +1974,12 @@ test('never changes the search text with an undo of the rows', async ({ page }) 
   await waves(page).focus();
   // More often than there are steps.
   for (let i = 0; i < 7; i++) {
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
   }
   await expectRows(page, []);
   await expect(searchBox(page)).toHaveValue('dut');
   for (let i = 0; i < 7; i++) {
-    await page.keyboard.press('Control+y');
+    await page.keyboard.press('ControlOrMeta+y');
   }
   await expectRows(page, FIVE);
   await expect(searchBox(page)).toHaveValue('dut');
@@ -2024,9 +2027,9 @@ test('undoes nothing while a menu is open', async ({ page }) => {
   for (const target of [row(page, 'high'), page.getByRole('treeitem').first()]) {
     await target.click({ button: 'right' });
     await expect(menu).toBeFocused();
-    await page.keyboard.press('Control+z');
-    await page.keyboard.press('Control+y');
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.keyboard.press('ControlOrMeta+y');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect(menu).toBeFocused();
     await expectRows(page, FIVE);
     await expect(searchBox(page)).toHaveValue('dut');
@@ -2038,7 +2041,7 @@ test('ends the labels of the rows with an undo', async ({ page }) => {
   await openFiveRows(page);
   await page.keyboard.press('s');
   await expect(labels(page)).toHaveCount(5);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(labels(page)).toHaveCount(0);
   await expectRows(page, FIVE.slice(0, 4));
   await page.keyboard.press('s');
