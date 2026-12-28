@@ -117,6 +117,11 @@ interfaces are recognized by their port names: an AXI4 or AXI4-Lite interface is
 split into write address, write data, write response, read address, and read data,
 and an Avalon-MM interface into address and control, write, and read.
 
+A group has a bold name on a shaded row. The names of its signals start further to the
+right, below a thin line that runs down from the arrow of the group.
+While you scroll through a long group, its row stays in view below the time ruler, with
+those of the groups around it. Click it to go back to the start of the group.
+
 | Goal | Do this |
 |---|---|
 | Group the selected rows, or rename a group | `G`, then type the name |

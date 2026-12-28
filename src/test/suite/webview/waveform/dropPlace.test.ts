@@ -141,7 +141,7 @@ describe('the end of nested groups', () => {
 
   it('gives the pointer the nearest one', () => {
     const levelAt = (x: number) => movesOf(list, [4]).placeAt(x, 5.9 * ROW_HEIGHT)?.depth;
-    expect([-50, 15, 17, 31, 33, 49, 900].map(levelAt)).toEqual([0, 0, 1, 1, 2, 3, 3]);
+    expect([-50, 31, 33, 47, 49, 65, 900].map(levelAt)).toEqual([0, 0, 1, 1, 2, 3, 3]);
   });
 
   it('is left by its last row to the left only', () => {

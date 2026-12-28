@@ -9,9 +9,26 @@ export const HEADER_HEIGHT = 30;
 /** Height of a row of the signal tree. */
 export const TREE_ROW_HEIGHT = 22;
 
-/** Left padding of the name of a row inside `depth` groups. It stands below the name of its group. */
+/** Width of one level of groups in the name column. */
+export const LEVEL_WIDTH = 16;
+
+/** The arrow of a row and the gap after it. Rows without an arrow keep this room free. */
+const TWISTIE_ROOM = 20;
+
+/** The line of the outermost group, in the middle of its arrow. Those of inner ones follow by level. */
+export const GUIDE_LEFT = 12;
+
+/** Left padding of a row that starts with an arrow, inside `depth` groups. */
+export function twistieIndent(depth: number): number {
+  return 4 + LEVEL_WIDTH * depth;
+}
+
+/**
+ * Where the name of a row inside `depth` groups starts, with an arrow before it or not: one level
+ * to the right of the name of its group.
+ */
 export function nameIndent(depth: number): number {
-  return 8 + 16 * depth;
+  return twistieIndent(depth) + TWISTIE_ROOM;
 }
 
 export interface RowRange {
@@ -39,30 +56,35 @@ export function rowAt(y: number, scrollTop: number, count: number): number | nul
   return y >= HEADER_HEIGHT && index >= 0 && index < count ? index : null;
 }
 
-/** Whether at least half of a row shows. */
+/** Whether at least half of a row shows below the first `cover` pixels, which others hide. */
 export function isRowInView(
   index: number,
   scrollTop: number,
   viewHeight: number,
-  rowHeight: number
+  rowHeight: number,
+  cover = 0
 ): boolean {
   const middle = (index + 0.5) * rowHeight - scrollTop;
-  return middle >= 0 && middle <= viewHeight;
+  return middle >= cover && middle <= viewHeight;
 }
 
 /**
  * The scroll position nearest to `scrollTop` that shows the whole row, and as many rows after it
- * up to `last` as fit.
+ * up to `last` as fit. The first `cover` pixels of the view stay above it.
  */
 export function scrollToRow(
   index: number,
   scrollTop: number,
   viewHeight: number,
   rowHeight: number,
-  last = index
+  last = index,
+  cover = 0
 ): number {
-  const top = index * rowHeight;
-  const bottom = Math.max(top + rowHeight, Math.min((last + 1) * rowHeight, top + viewHeight));
+  const top = index * rowHeight - cover;
+  const bottom = Math.max(
+    (index + 1) * rowHeight,
+    Math.min((last + 1) * rowHeight, top + viewHeight)
+  );
   return Math.max(Math.min(scrollTop, top), bottom - viewHeight);
 }
 
@@ -83,15 +105,18 @@ export function edgeScrollSpeed(y: number, viewHeight: number): number {
 
 /**
  * The scroll position that keeps the first row in view in its place, when the rows with the keys
- * `before` have become those of `after`. When that row is gone, the next one takes its place.
+ * `before` have become those of `after`. When that row is gone, the next one takes its place. The
+ * first `cover` pixels of the view hide the rows behind them.
  */
 export function heldScrollTop(
   scrollTop: number,
   before: readonly number[],
-  after: readonly number[]
+  after: readonly number[],
+  cover = 0
 ): number {
   const indices = new Map(after.map((key, index) => [key, index]));
-  const first = Math.floor(scrollTop / ROW_HEIGHT);
+  // Not a row of which less than one pixel shows, as the browser rounds the scroll position.
+  const first = Math.floor((scrollTop + cover + 1) / ROW_HEIGHT);
   for (let row = first; row < before.length; row++) {
     const index = indices.get(before[row]);
     if (index !== undefined) {

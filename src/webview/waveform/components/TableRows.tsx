@@ -1,7 +1,13 @@
 import React, { memo, useLayoutEffect, useRef } from 'react';
 import type { LayoutColor } from '../../../shared/waveLayout';
 import { forEachEntry, signalsOf, type WaveGroup } from '../logic/rowEntries';
-import { HEADER_HEIGHT, nameIndent, ROW_HEIGHT } from '../logic/rowGeometry';
+import {
+  HEADER_HEIGHT,
+  LEVEL_WIDTH,
+  nameIndent,
+  ROW_HEIGHT,
+  twistieIndent,
+} from '../logic/rowGeometry';
 import type { RowListAction } from '../logic/rowList';
 import { ScopePath } from './ScopePath';
 
@@ -15,6 +21,8 @@ interface RowProps {
   /** The number of rows that it is below, as a member. */
   depth: number;
   nameWidth: number;
+  /** A copy below the header of the table, in an element that has its place. */
+  isPinned?: boolean;
   /** The row is being dragged to another place. */
   isDragged: boolean;
   dispatch: (action: RowListAction) => void;
@@ -26,17 +34,21 @@ interface RowProps {
 
 /** What all rows share: their place, state and pointer actions. */
 function rowAttributes(props: RowProps) {
-  const { index, rowKey, isSelected, isActive, isDragged, depth } = props;
-  const { dispatch, onPress, onMenu } = props;
+  const { index, rowKey, isPinned, isSelected, isActive, isDragged, depth } = props;
+  const { nameWidth, dispatch, onPress, onMenu } = props;
   return {
-    id: tableRowId(rowKey),
+    id: isPinned ? undefined : tableRowId(rowKey),
     role: 'row',
     'aria-level': depth + 1,
     'aria-rowindex': index + 2,
     'aria-selected': isSelected,
     'data-active': isActive,
     'data-dragged': isDragged,
-    style: { top: HEADER_HEIGHT + index * ROW_HEIGHT, height: ROW_HEIGHT },
+    style: {
+      top: isPinned ? 0 : HEADER_HEIGHT + index * ROW_HEIGHT,
+      height: ROW_HEIGHT,
+      '--wave-levels': `${Math.min(depth * LEVEL_WIDTH, nameWidth)}px`,
+    } as React.CSSProperties,
     onPointerDown: (event: React.PointerEvent) => onPress(event, rowKey),
     onContextMenu: (event: React.MouseEvent) => {
       dispatch({ type: 'activate', key: rowKey });
@@ -61,9 +73,6 @@ function Twistie({ isCollapsed, rowKey, dispatch }: TwistieProps) {
     />
   );
 }
-
-/** Left padding of a name with an arrow, which stands out to the left a little. */
-const twistieIndent = (depth: number): number => nameIndent(depth) - 4;
 
 interface SourceRowProps extends RowProps {
   name: string;
@@ -261,7 +270,7 @@ export const DividerRow = memo(function DividerRow(props: DividerRowProps) {
       <span role="gridcell" className="wave-cell">
         <span
           className="wave-divider-line"
-          // Without a name the line starts where the names of its neighbors do.
+          // Without a name the line starts where the names of its neighbors do, or at the edge outside groups.
           style={{ left: name || isRenaming ? nameWidth : depth && nameIndent(depth) }}
         />
       </span>

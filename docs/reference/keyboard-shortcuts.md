@@ -37,6 +37,7 @@ On macOS, `Cmd` takes the place of `Ctrl`, except with the wheel. Except where n
 | `Shift` + Wheel or Middle drag | Move through time |
 | Wheel | Move through time, on the ruler or slider |
 | Wheel | Scroll the rows |
+| Click | Go to the start of a group by its pinned header |
 | Drag | Move rows by their name or value |
 | Double-click | Rename a group or divider |
 | Right-click | Open the menu of a row or signal |

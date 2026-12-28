@@ -13,7 +13,9 @@ body,
 #waveform-root {
   --wave-background: var(--vscode-editor-background);
   --wave-selection: var(--vscode-list-inactiveSelectionBackground, transparent);
+  --wave-group: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
   --wave-grid: color-mix(in srgb, var(--vscode-foreground) 9%, transparent);
+  --wave-guide: color-mix(in srgb, var(--vscode-foreground) 22%, transparent);
   --wave-tick: color-mix(in srgb, var(--vscode-foreground) 35%, transparent);
   --wave-ruler-text: var(--vscode-descriptionForeground, var(--vscode-foreground));
   --wave-text: var(--vscode-editor-foreground, var(--vscode-foreground));
@@ -669,6 +671,38 @@ body {
   user-select: none;
 }
 
+/* The headers of groups that are scrolled out, below the header of the table. */
+.wave-pinned-rows {
+  position: sticky;
+  z-index: 1;
+  height: 0;
+}
+
+/* Hides the rows behind it, as the colors of a row let them through. */
+.wave-pinned-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  background: var(--wave-background);
+}
+
+/* Below the lowest header. The canvas goes on with it. */
+.wave-pinned-row:first-child::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  pointer-events: none;
+  content: '';
+  background: var(--wave-tick);
+}
+
+/* The canvas goes on with it. */
+.wave-group-row {
+  background: var(--wave-group);
+}
+
 .wave-row:hover {
   background: var(--vscode-list-hoverBackground, transparent);
 }
@@ -681,6 +715,23 @@ body {
 
 .wave-table:focus .wave-row[data-active='true'] {
   outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder));
+}
+
+/* A line below the arrow of each group that the row is in. The sizes are from rowGeometry.ts. */
+.wave-row::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--wave-levels);
+  pointer-events: none;
+  content: '';
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 var(--wave-guide-left),
+    var(--wave-guide) var(--wave-guide-left) calc(var(--wave-guide-left) + 1px),
+    transparent calc(var(--wave-guide-left) + 1px) var(--wave-level)
+  );
 }
 
 /* The color of its wave, wherever the columns end. */
@@ -748,8 +799,9 @@ body {
   border-radius: 10px;
 }
 
-/* With no selected row to carry it, the focus shows on the header. */
-.wave-table:focus-visible:not([aria-activedescendant]) .wave-table-header {
+/* With no selected row or pinned copy of one to carry it, the focus shows on the header. */
+.wave-table:focus-visible:not([aria-activedescendant], :has(.wave-pinned-row [data-active='true']))
+  .wave-table-header {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: -1px;
 }
@@ -864,10 +916,6 @@ body {
   border-radius: 2px;
   /* Hides what is left of the arrow of a group. */
   box-shadow: -4px 0 0 var(--wave-background);
-}
-
-.wave-label[data-tight='true'] {
-  padding: 0;
 }
 
 /* --- Context menu --- */

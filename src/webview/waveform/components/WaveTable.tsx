@@ -1,8 +1,15 @@
 import React, { useLayoutEffect, useSyncExternalStore } from 'react';
 import type { ShownDrag } from '../hooks/useWaveDrag';
 import { useVisibleRows } from '../hooks/useVisibleRows';
+import type { PinnedGroups } from '../logic/pinnedGroups';
 import { collapsedState, entryKey, type WaveEntry } from '../logic/rowEntries';
-import { HEADER_HEIGHT, ROW_HEIGHT, type RowRange } from '../logic/rowGeometry';
+import {
+  GUIDE_LEFT,
+  LEVEL_WIDTH,
+  HEADER_HEIGHT,
+  ROW_HEIGHT,
+  type RowRange,
+} from '../logic/rowGeometry';
 import type { RowListAction } from '../logic/rowList';
 import { valueAt } from '../logic/rowView';
 import { EMPTY, HIGH_Z, KNOWN, UNKNOWN, type ValueState } from '../logic/valueState';
@@ -10,6 +17,7 @@ import type { WaveAction } from '../logic/waveKeys';
 import type { WaveRows } from '../logic/waveRows';
 import { activeTime, type WaveView } from '../WaveView';
 import { NameHeader } from './NameHeader';
+import { PinnedRows } from './PinnedRows';
 import { DividerRow, GroupRow, SourceRow, tableRowId } from './TableRows';
 
 const STATE_NAMES: Record<ValueState, string> = {
@@ -26,6 +34,8 @@ interface WaveTableProps {
   entries: readonly WaveEntry[];
   /** What to show of the rows of `entries`. */
   rows: WaveRows;
+  /** The headers to keep in view. */
+  pinnedGroups: PinnedGroups;
   /** Index of the group or divider whose name is being edited; -1 without one. */
   renaming: number;
   nameWidth: number;
@@ -50,6 +60,7 @@ export function WaveTable({
   view,
   entries,
   rows,
+  pinnedGroups,
   renaming,
   nameWidth,
   valueWidth,
@@ -145,9 +156,23 @@ export function WaveTable({
       tabIndex={0}
       className="wave-table"
       data-drag={drag ? (drag.place ? 'place' : 'none') : undefined}
-      style={{ width: nameWidth + valueWidth }}
+      style={
+        {
+          width: nameWidth + valueWidth,
+          '--wave-level': `${LEVEL_WIDTH}px`,
+          '--wave-guide-left': `${GUIDE_LEFT}px`,
+        } as React.CSSProperties
+      }
       onKeyDown={onKeyDown}
     >
+      <PinnedRows
+        scrollerRef={scrollerRef}
+        groups={pinnedGroups}
+        rows={rows}
+        nameWidth={nameWidth}
+        dispatch={dispatch}
+        onMenu={onMenu}
+      />
       <div
         role="row"
         aria-rowindex={1}

@@ -369,6 +369,20 @@ it would spread the rules for the selection over several files.
 signals keep their index. Rows, selection, and undo history hold these indices
 and stay valid after a reload.
 
+`logic/rowGeometry.ts` also has the left positions in the name column. Every name leaves room
+for an arrow, with or without one, so `nameIndent` gives the place of a name from its level
+alone. The rows, the drop line, the choice of a level during a drag, and the jump labels use it. The
+shaded band of a group is `--wave-group`, which the table and the canvas paint each for their part.
+
+`logic/pinnedGroups.ts` says which headers of groups are pinned below the ruler at a scroll position.
+The table (`components/PinnedRows.tsx`), the canvas, and the pointer in the waves use the one instance that
+`WaveArea` makes for the rows, and all of them get `NO_PINNED_GROUPS` during a drag. The pinned
+headers of the table are copies without ids, hidden from assistive technology: the rows themselves stay in
+their place. The scrolling to a row in `WaveArea` passes `coverAbove` of that row to
+`scrollToRow`, so that no pinned header hides it. When a message adds or removes rows, `hooks/useHeldScroll.ts`
+keeps the first row below the pinned headers in its place, not one that they hide. The signal
+tree scrolls with the same function, and has no pinned headers.
+
 ### Clock domains
 
 The host finds the clocks and the domain of each signal ([overview](overview.md#clock-domains)). The

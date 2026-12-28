@@ -1,6 +1,6 @@
-import { useCallback, useLayoutEffect, useState, type RefObject } from 'react';
-import { flushSync } from 'react-dom';
+import { useCallback, useState, type RefObject } from 'react';
 import { visibleRows, type RowRange } from '../logic/rowGeometry';
+import { useScrollMeasure } from './useScrollMeasure';
 
 /** Rows kept above and below the visible ones. */
 const OVERSCAN = 4;
@@ -12,7 +12,6 @@ export function useVisibleRows(
   count: number
 ): RowRange {
   const [range, setRange] = useState<RowRange>({ first: 0, end: 0 });
-  const [isMounted, setIsMounted] = useState(false);
 
   const measure = useCallback(() => {
     const scroller = scrollerRef.current;
@@ -25,24 +24,6 @@ export function useVisibleRows(
     }
   }, [scrollerRef, rowHeight, count]);
 
-  useLayoutEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) {
-      // A list inside the scroller has its effects first. React renders again before the frame.
-      setIsMounted(true);
-      return;
-    }
-    measure();
-    // Rendered at once: the scrolled rows show in the same frame as the scroll position.
-    const onScroll = (): void => flushSync(measure);
-    const observer = new ResizeObserver(measure);
-    observer.observe(scroller);
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      observer.disconnect();
-      scroller.removeEventListener('scroll', onScroll);
-    };
-  }, [scrollerRef, measure, isMounted]);
-
+  useScrollMeasure(scrollerRef, measure);
   return range;
 }

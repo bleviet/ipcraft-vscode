@@ -4,6 +4,8 @@ import { LAYOUT_COLORS, type LayoutColor } from '../../../shared/waveLayout';
 export interface Palette {
   background: string;
   selection: string;
+  /** Behind the header of a group. */
+  group: string;
   grid: string;
   rulerText: string;
   tick: string;
@@ -24,6 +26,7 @@ export function readPalette(element: HTMLElement): Palette {
   return {
     background: read('background'),
     selection: read('selection'),
+    group: read('group'),
     grid: read('grid'),
     rulerText: read('ruler-text'),
     tick: read('tick'),

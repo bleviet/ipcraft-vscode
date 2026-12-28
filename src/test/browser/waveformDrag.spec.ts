@@ -177,7 +177,7 @@ test('goes into and out of groups by the place of the pointer', async ({ page })
   await drag(page, named(page, 'd'), await pointIn(named(page, 'c'), BOTTOM, 200));
   const lineAt = async (): Promise<number> =>
     (await boxOf(line(page))).x - (await boxOf(waves(page))).x;
-  expect(await lineAt()).toBe(40);
+  expect(await lineAt()).toBe(56);
   await page.mouse.move(...(await pointIn(named(page, 'c'), BOTTOM, INSIDE)));
   await expect.poll(lineAt).toBe(INSIDE);
   expect((await boxOf(target(page))).y).toBe((await boxOf(named(page, 'G1'))).y);
