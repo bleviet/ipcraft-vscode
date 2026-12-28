@@ -9,6 +9,7 @@ import { DocumentManager } from '../services/DocumentManager';
 import { legacyVendorToTargets } from '../utils/migrateIpCore';
 import { readGenerationIndentation, readRegisterArrayStyle } from '../generator/generationSettings';
 import { CONFIG_KEY_IPCRAFT_GENERATE } from '../utils/configKeys';
+import { relativePosixPath } from '../utils/fsHelpers';
 
 import { ResourceRoots } from '../services/ResourceRoots';
 import { requireWorkspaceTrust } from '../utils/workspaceTrust';
@@ -150,7 +151,7 @@ export async function handleGenerateRequest({
 
     const yamlRelativeFiles = writtenFiles.map((f) => {
       const absolutePath = path.join(outputBaseDir, f);
-      return path.relative(baseDir, absolutePath);
+      return relativePosixPath(baseDir, absolutePath);
     });
 
     const currentData = doc.toJSON() as Record<string, unknown>;

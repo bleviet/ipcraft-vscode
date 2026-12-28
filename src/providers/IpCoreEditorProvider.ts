@@ -32,6 +32,7 @@ import { listAll } from '../services/toolchains/registry';
 import { ScaffoldPackLoader } from '../generator/ScaffoldPackLoader';
 import { ResourceRoots } from '../services/ResourceRoots';
 import { CONFIG_KEY_IPCRAFT_GENERATE, CONFIG_KEY_IPCRAFT_TOOLBAR } from '../utils/configKeys';
+import { relativePosixPath } from '../utils/fsHelpers';
 import { schemaIssuesFromValidation } from '../shared/schemaIssues';
 import { parseStagingActions } from '../shared/staging';
 import type { RenderAssets } from '../services/render/renderResources';
@@ -815,13 +816,13 @@ export class IpCoreEditorProvider implements vscode.CustomTextEditorProvider {
       return;
     }
 
-    const relativePaths = fileUris.map((uri) => path.relative(baseDir, uri.fsPath));
+    const relativePaths = fileUris.map((uri) => relativePosixPath(baseDir, uri.fsPath));
 
     // For .mm.yml files, also extract the first map's `name` field from the
     // file content so the webview can use the canonical name instead of the filename.
     const memoryMapNames: Record<string, string> = {};
     for (const uri of fileUris) {
-      const relPath = path.relative(baseDir, uri.fsPath);
+      const relPath = relativePosixPath(baseDir, uri.fsPath);
       if (relPath.endsWith('.mm.yml') || relPath.endsWith('.mm.yaml')) {
         try {
           const content = await fs.readFile(uri.fsPath, 'utf8');

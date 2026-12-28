@@ -60,6 +60,9 @@ jest.mock('fs/promises', () => {
 const repoRoot = path.resolve(__dirname, '../../../..');
 const resourceRoots = devResourceRoots(repoRoot);
 
+/** Path of a written file with "/", as the assertions spell it on every system. */
+const posix = (file: unknown): string => String(file).split(path.sep).join('/');
+
 describe('runCliGenerate', () => {
   beforeEach(() => {
     installBusLibraryMock();
@@ -82,7 +85,7 @@ describe('runCliGenerate', () => {
     );
 
     expect(result.success).toBe(true);
-    expect(result.outputDir).toBe('/tmp/cli-test-output');
+    expect(result.outputDir).toBe(path.resolve('/tmp/cli-test-output'));
     expect(result.files?.some((f) => f.includes('rtl/sample_core.vhd'))).toBe(true);
     expect(result.files?.some((f) => f.includes('tb/Makefile'))).toBe(true);
     // No vendor project requested -- no altera/xilinx packaging output.
@@ -129,7 +132,7 @@ describe('runCliGenerate', () => {
 
     expect(result.success).toBe(true);
     const entityVhd = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-      String(call[0]).includes('rtl/sample_core.vhd')
+      posix(call[0]).includes('rtl/sample_core.vhd')
     )?.[1] as string | undefined;
     expect(entityVhd).toBeDefined();
     expect(entityVhd).not.toMatch(/^ +/m);
@@ -151,7 +154,7 @@ describe('runCliGenerate', () => {
       );
       expect(result.success).toBe(true);
       return (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-        String(call[0]).includes('rtl/array_regs_pkg.vhd')
+        posix(call[0]).includes('rtl/array_regs_pkg.vhd')
       )?.[1] as string;
     };
 
@@ -196,7 +199,7 @@ describe('runCliGenerate', () => {
 
       expect(result.success).toBe(true);
       const exampleVhd = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-        String(call[0]).includes('rtl/example.vhd')
+        posix(call[0]).includes('rtl/example.vhd')
       )?.[1] as string | undefined;
       expect(exampleVhd).toBeDefined();
       expect(exampleVhd).toContain('\t\t-- Your architecture code goes here');
@@ -239,7 +242,7 @@ describe('runCliGenerate', () => {
 
       expect(result.success).toBe(true);
       const exampleVhd = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-        String(call[0]).includes('rtl/example.vhd')
+        posix(call[0]).includes('rtl/example.vhd')
       )?.[1] as string | undefined;
       expect(exampleVhd).toBeDefined();
       expect(exampleVhd).not.toMatch(/^\t/m);

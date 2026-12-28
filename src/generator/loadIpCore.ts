@@ -63,5 +63,12 @@ export async function loadIpCoreData(
       schemaIssuesFromValidation(schemaResult)
     );
   }
-  return normalizeIpCoreData(parsed as Record<string, unknown>);
+  const data = normalizeIpCoreData(parsed as Record<string, unknown>);
+  // Files saved on Windows by earlier versions have "\" in fileSets paths. Generated paths use
+  // "/", and a managed: false entry protects the user's file only when both are equal.
+  const { fileSets } = data as { fileSets?: { files?: { path?: string }[] }[] };
+  for (const file of (fileSets ?? []).flatMap((fileSet) => fileSet.files ?? [])) {
+    file.path = file.path?.replace(/\\/g, '/');
+  }
+  return data;
 }

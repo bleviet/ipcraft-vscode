@@ -505,7 +505,7 @@ describe('HwTclParser', () => {
       };
       expect(doc.fileSets[0].name).toBe('RTL_Sources');
       const files = doc.fileSets[0].files as Array<{ path: string; type: string }>;
-      expect(files[0].path).toBe(path.join('..', 'rtl', 'core.vhd'));
+      expect(files[0].path).toBe('../rtl/core.vhd');
       expect(files[0].type).toBe('vhdl');
     });
 
@@ -535,7 +535,7 @@ describe('HwTclParser', () => {
         fileSets: Array<Record<string, unknown>>;
       };
       const files = doc.fileSets[0].files as Array<{ path: string }>;
-      expect(files[0].path).toBe(path.join('rtl', 'core.vhd'));
+      expect(files[0].path).toBe('rtl/core.vhd');
     });
   });
 
@@ -723,14 +723,8 @@ describe('HwTclParser', () => {
         fileSets: Array<{ files: Array<{ path: string }> }>;
       };
       expect(doc.fileSets[0].files.map((f) => f.path)).toEqual([
-        path.relative(
-          path.dirname(FAKE_PATH),
-          path.resolve(path.dirname(FAKE_PATH), '../../rtl/a.vhd')
-        ),
-        path.relative(
-          path.dirname(FAKE_PATH),
-          path.resolve(path.dirname(FAKE_PATH), '../../rtl/b.vhd')
-        ),
+        '../../rtl/a.vhd',
+        '../../rtl/b.vhd',
       ]);
       expect(result.warnings).toEqual([
         'File "[get_path c]" in file set "QUARTUS_SYNTH" was not imported: its path uses Tcl that could not be resolved.',
@@ -906,7 +900,7 @@ describe('extractSourcePath', () => {
 // ── parseHwTclFile – source directive handling ────────────────────────────────
 
 describe('parseHwTclFile (source directive)', () => {
-  const MAIN_PATH = '/project/intel/my_core_hw.tcl';
+  const MAIN_PATH = path.resolve('/project/intel/my_core_hw.tcl');
 
   beforeEach(() => {
     mockReadFile.mockReset();
@@ -926,7 +920,7 @@ describe('parseHwTclFile (source directive)', () => {
       if (p === MAIN_PATH) {
         return mainTcl;
       }
-      if (p === '/project/intel/sub.tcl') {
+      if (p === path.resolve('/project/intel/sub.tcl')) {
         return subTcl;
       }
       throw Object.assign(new Error(`ENOENT: ${p}`), { code: 'ENOENT' });
@@ -940,12 +934,12 @@ describe('parseHwTclFile (source directive)', () => {
     expect(fileSets).toHaveLength(1);
     expect(fileSets[0].name).toBe('RTL_Sources');
     const files = fileSets[0].files as Array<{ path: string }>;
-    expect(files[0].path).toBe(path.join('..', 'rtl', 'core.vhd'));
+    expect(files[0].path).toBe('../rtl/core.vhd');
   });
 
   it('normalizes paths from a sourced file in a subdirectory', async () => {
     // Sub file lives in /project/intel/sub/ — its ../rtl/ refers to /project/intel/rtl/
-    const subPath = '/project/intel/sub/interfaces.tcl';
+    const subPath = path.resolve('/project/intel/sub/interfaces.tcl');
     const mainTcl = `
       set_module_property NAME my_core
       source "sub/interfaces.tcl"
@@ -973,12 +967,29 @@ describe('parseHwTclFile (source directive)', () => {
 
     // ../rtl/core.vhd from /project/intel/sub/ → /project/intel/rtl/core.vhd
     // relative to /project/intel/ (tclDir of main) → rtl/core.vhd
-    expect(files[0].path).toBe(path.join('rtl', 'core.vhd'));
+    expect(files[0].path).toBe('rtl/core.vhd');
+  });
+
+  it('resolves a sourced fileset file below a folder with a space in its name', async () => {
+    const mainPath = path.resolve('/Users/First Last/intel/my_core_hw.tcl');
+    mockReadFile.mockImplementation(async (p: string) =>
+      p === mainPath
+        ? 'source "sub.tcl"'
+        : `
+      add_fileset QUARTUS_SYNTH QUARTUS_SYNTH "" ""
+      add_fileset_file core.vhd VHDL PATH ../rtl/core.vhd TOP_LEVEL_FILE
+    `
+    );
+
+    const { yamlText } = await parseHwTclFile(mainPath);
+    const doc = yaml.load(yamlText) as { fileSets: Array<{ files: Array<{ path: string }> }> };
+
+    expect(doc.fileSets[0].files.map((f) => f.path)).toEqual(['../rtl/core.vhd']);
   });
 
   it('handles nested sourced files (A sources B which sources C)', async () => {
-    const subPath = '/project/intel/sub.tcl';
-    const subSubPath = '/project/intel/subsub.tcl';
+    const subPath = path.resolve('/project/intel/sub.tcl');
+    const subSubPath = path.resolve('/project/intel/subsub.tcl');
 
     mockReadFile.mockImplementation(async (p: string) => {
       if (p === MAIN_PATH) {
@@ -1046,7 +1057,7 @@ describe('parseHwTclFile (source directive)', () => {
     const files = (doc.fileSets as Array<Record<string, unknown>>)[0].files as Array<{
       path: string;
     }>;
-    expect(files[0].path).toBe(path.join('rtl', 'core.vhd'));
+    expect(files[0].path).toBe('rtl/core.vhd');
   });
 
   it('merges module properties from main and sourced files', async () => {
@@ -1063,7 +1074,7 @@ describe('parseHwTclFile (source directive)', () => {
       if (p === MAIN_PATH) {
         return mainTcl;
       }
-      if (p === '/project/intel/ifaces.tcl') {
+      if (p === path.resolve('/project/intel/ifaces.tcl')) {
         return ifacesTcl;
       }
       throw Object.assign(new Error(`ENOENT: ${p}`), { code: 'ENOENT' });

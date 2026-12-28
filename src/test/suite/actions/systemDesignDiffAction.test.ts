@@ -1,4 +1,4 @@
-import { spawnSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -24,6 +24,18 @@ const actionPath = path.resolve(__dirname, '../../../../actions/system-design-di
 const actionText = fs.readFileSync(actionPath, 'utf8');
 const action = yaml.load(actionText) as Action;
 const runSteps = action.runs.steps.filter((step) => step.run !== undefined);
+
+/**
+ * The bash GitHub runs the script with. On Windows that is the one of Git for Windows, while
+ * "bash" on the PATH is usually the launcher of WSL.
+ */
+function bashPath(): string {
+  if (process.platform !== 'win32') {
+    return 'bash';
+  }
+  const execPath = execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim();
+  return path.resolve(execPath, '../../../bin/bash.exe');
+}
 
 describe('system-design-diff action.yml', () => {
   it('is a composite action with the specified inputs', () => {
@@ -104,6 +116,7 @@ describe('system-design-diff run step under the GitHub bash options', () => {
   const diffRun = action.runs.steps.find((step) => step.id === 'diff')?.run ?? '';
   let dir: string;
   let stub: string;
+  const bash = bashPath();
 
   beforeAll(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ipcraft-action-'));
@@ -135,7 +148,7 @@ process.exit(2);
     const summary = path.join(dir, 'summary');
     fs.writeFileSync(out, '');
     fs.writeFileSync(summary, '');
-    const result = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', diffRun], {
+    const result = spawnSync(bash, ['--noprofile', '--norc', '-eo', 'pipefail', '-c', diffRun], {
       encoding: 'utf8',
       env: {
         PATH: process.env.PATH,

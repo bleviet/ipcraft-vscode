@@ -57,4 +57,10 @@ describe('FileSetUpdater', () => {
       { path: 'rtl/new.vhd', type: 'vhdl' },
     ]);
   });
+
+  it('recognizes a file that an earlier version saved with backslashes on Windows', () => {
+    const files = [{ path: 'rtl\\core.vhd', type: 'vhdl' }];
+    const result = updateFileSets([{ name: 'RTL_Sources', files }], ['rtl/core.vhd']);
+    expect(result[0].files).toEqual([{ path: 'rtl\\core.vhd', type: 'vhdl' }]);
+  });
 });

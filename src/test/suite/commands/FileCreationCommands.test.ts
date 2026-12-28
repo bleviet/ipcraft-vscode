@@ -1,3 +1,4 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import {
   createIpCoreCommand,
@@ -116,7 +117,7 @@ describe('file creation command filenames', () => {
     );
     expect(vscode.workspace.fs.writeFile).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ fsPath: '/workspace/new_ip_core.mm.yml' }),
+      expect.objectContaining({ fsPath: path.join('/workspace', 'new_ip_core.mm.yml') }),
       expect.any(Uint8Array)
     );
     expect(vscode.workspace.fs.writeFile).toHaveBeenNthCalledWith(

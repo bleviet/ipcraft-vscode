@@ -76,6 +76,7 @@ describe('CliInstaller', () => {
     expect(await uninstallCliShim(tmp, platform)).toBe(false);
 
     const shimPath = path.join(tmp, platform === 'win32' ? 'ipcraft.cmd' : 'ipcraft');
+    fs.mkdirSync(tmp, { recursive: true }); // Windows: the uninstall removed the empty folder
     fs.writeFileSync(shimPath, 'foreign');
     expect(await uninstallCliShim(tmp, platform)).toBe(false);
     expect(fs.existsSync(shimPath)).toBe(true);

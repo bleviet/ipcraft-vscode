@@ -1,3 +1,4 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { startRegisterSetVersioning } from '../../../commands/StartRegisterSetVersioningCommand';
 import { migrateSpecText } from '../../../services/migrateSpecText';
@@ -27,8 +28,8 @@ jest.mock('../../../utils/ErrorHandler', () => ({
   handleErrorWithUserNotification: jest.fn().mockResolvedValue(undefined),
 }));
 
-const IP = '/proj/core.ip.yml';
-const MM = '/proj/regs.mm.yml';
+const IP = path.resolve('/proj/core.ip.yml');
+const MM = path.resolve('/proj/regs.mm.yml');
 
 const core = (
   memoryMaps = 'memoryMaps:\n  import: regs.mm.yml\n',
@@ -59,7 +60,7 @@ function install(texts: Record<string, string>, dirty: string[] = []): Store {
       .map((fsPath) => ({ fsPath }))
   );
   (vscode.workspace.asRelativePath as jest.Mock).mockImplementation((uri: { fsPath: string }) =>
-    uri.fsPath.split('/').pop()
+    path.basename(uri.fsPath)
   );
   (vscode.workspace as unknown as { openTextDocument: jest.Mock }).openTextDocument = jest
     .fn()

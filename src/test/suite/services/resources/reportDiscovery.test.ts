@@ -155,7 +155,7 @@ describe('discoverProjectReports: Vivado', () => {
   it('turns a report that cannot be read into an unusable candidate with the reason', async () => {
     const { design, stop, runs } = vivadoProject();
     const broken = path.join(runs, 'impl_1', 'broken.rpt');
-    fs.symlinkSync(path.join(root, 'missing.rpt'), broken);
+    fs.symlinkSync(path.join(root, 'missing.rpt'), broken, 'junction');
 
     const { candidates } = await discoverProjectReports(design, bd, stop);
 
@@ -348,7 +348,11 @@ describe('discoverFolderReports', () => {
 
   it('lists an unreadable file with the reason and still finds the others', async () => {
     const root2 = unpack();
-    fs.symlinkSync(path.join(root, 'missing.rpt'), path.join(root2, 'vivado', 'broken.rpt'));
+    fs.symlinkSync(
+      path.join(root, 'missing.rpt'),
+      path.join(root2, 'vivado', 'broken.rpt'),
+      'junction'
+    );
     const candidates = await discoverFolderReports(root2, bd);
     expect(candidates.find((c) => c.files[0].endsWith('broken.rpt'))?.reason).toContain(
       'broken.rpt could not be read'

@@ -9,8 +9,9 @@ const consumerDir = path.join(tempRoot, 'consumer');
 const npmCacheDir = path.join(tempRoot, 'npm-cache');
 fs.mkdirSync(consumerDir);
 
-function run(command, args, cwd) {
+function run(command, args, cwd, options = {}) {
   const result = spawnSync(command, args, {
+    ...options,
     cwd,
     encoding: 'utf8',
     env: { ...process.env, npm_config_cache: npmCacheDir },
@@ -23,9 +24,22 @@ function run(command, args, cwd) {
   return result.stdout;
 }
 
+// npm is a .cmd file on Windows, which does not start without a shell. npm hands the path of
+// its own script to the scripts it runs.
+function runNpm(args, cwd) {
+  const npmScript = process.env.npm_execpath;
+  return npmScript ? run(process.execPath, [npmScript, ...args], cwd) : run('npm', args, cwd);
+}
+
+function runCli(args) {
+  const executable = path.join(consumerDir, 'node_modules', '.bin', 'ipcraft');
+  return process.platform === 'win32'
+    ? run([`"${executable}.cmd"`, ...args].join(' '), [], consumerDir, { shell: true })
+    : run(executable, args, consumerDir);
+}
+
 try {
-  run(
-    'npm',
+  runNpm(
     ['pack', path.join(repoRoot, 'packages', 'ipcraft'), '--pack-destination', tempRoot],
     repoRoot
   );
@@ -38,17 +52,12 @@ try {
     path.join(consumerDir, 'package.json'),
     JSON.stringify({ name: 'ipcraft-clean-install-smoke', private: true }, null, 2)
   );
-  run(
-    'npm',
+  runNpm(
     ['install', '--ignore-scripts', '--no-audit', '--no-fund', path.join(tempRoot, archives[0])],
     consumerDir
   );
 
-  const executable =
-    process.platform === 'win32'
-      ? path.join(consumerDir, 'node_modules', '.bin', 'ipcraft.cmd')
-      : path.join(consumerDir, 'node_modules', '.bin', 'ipcraft');
-  const help = run(executable, ['--help'], consumerDir);
+  const help = runCli(['--help']);
   if (!help.includes('ipcraft generate') || !help.includes('ipcraft verify')) {
     throw new Error('Installed CLI help does not describe generate and verify');
   }
@@ -79,11 +88,7 @@ memoryMaps:
 `
   );
 
-  run(
-    executable,
-    ['generate', 'smoke.ip.yml', '--lang', 'vhdl', '--out', 'generated'],
-    consumerDir
-  );
+  runCli(['generate', 'smoke.ip.yml', '--lang', 'vhdl', '--out', 'generated']);
   const generatedFiles = fs.readdirSync(path.join(consumerDir, 'generated'), {
     recursive: true,
   });

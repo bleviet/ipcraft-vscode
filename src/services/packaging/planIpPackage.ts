@@ -78,8 +78,7 @@ async function readDirFiles(
   return out;
 }
 
-const normalizeValue = (v: string): string =>
-  v.split(path.sep).join('/').replace(/^\.\//, '').replace(/\/+$/, '') || '.';
+const normalizeValue = (v: string): string => v.replace(/^\.\//, '').replace(/\/+$/, '') || '.';
 
 /** Refs whose value differs from their packaged location. */
 function rewriteEdits(refs: PathRef[], map: (abs: string) => string): PathEdit[] {

@@ -431,7 +431,8 @@ describe('PanelResources: files that cannot be read', () => {
     vivadoRuns({ routed: true });
     fs.symlinkSync(
       path.join(root, 'missing.rpt'),
-      path.join(workspace, 'proj.runs', 'impl_1', 'broken.rpt')
+      path.join(workspace, 'proj.runs', 'impl_1', 'broken.rpt'),
+      'junction'
     );
     const panel = newPanel();
     panel.onGraph(bd);
@@ -448,7 +449,7 @@ describe('PanelResources: files that cannot be read', () => {
   it('attaches the good file when another one chosen with it is unreadable', async () => {
     const good = download('good.rpt', 'vivado/spike/routed_hier.rpt');
     const broken = path.join(downloads, 'broken.rpt');
-    fs.symlinkSync(path.join(root, 'missing.rpt'), broken);
+    fs.symlinkSync(path.join(root, 'missing.rpt'), broken, 'junction');
     (vscode.window.showOpenDialog as jest.Mock).mockResolvedValue([
       { fsPath: broken },
       { fsPath: good },

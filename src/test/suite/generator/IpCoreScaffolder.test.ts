@@ -148,6 +148,9 @@ jest.mock('../../../services/WorkspaceBusDefinitionScanner', () => ({
   getWorkspaceBusDefinitionScanner: () => ({ scan: mockWorkspaceScan }),
 }));
 
+/** Path of a written file with "/", as the assertions spell it on every system. */
+const posix = (file: unknown): string => String(file).split(path.sep).join('/');
+
 describe('IpCoreScaffolder', () => {
   let scaffolder: any;
   const logger = new Logger('test');
@@ -376,7 +379,9 @@ describe('IpCoreScaffolder', () => {
     expect(result.count).toBeGreaterThan(5);
 
     // Verify specific files were "written"
-    const writtenFiles = (fs.writeFile as unknown as jest.Mock).mock.calls.map((call) => call[0]);
+    const writtenFiles = (fs.writeFile as unknown as jest.Mock).mock.calls.map((call) =>
+      posix(call[0])
+    );
     expect(writtenFiles.some((f) => f.includes('rtl/sample_core.vhd'))).toBe(true);
     expect(writtenFiles.some((f) => f.includes('rtl/sample_core_regs.vhd'))).toBe(true);
     expect(writtenFiles.some((f) => f.includes('tb/Makefile'))).toBe(true);
@@ -385,13 +390,13 @@ describe('IpCoreScaffolder', () => {
 
     // Verify content of one file
     const vhdlContent = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-      call[0].includes('rtl/sample_core.vhd')
+      posix(call[0]).includes('rtl/sample_core.vhd')
     )?.[1];
     expect(vhdlContent).toContain('entity sample_core is');
 
     // Verify altera hw.tcl maps bus interface types correctly (not 'unknown')
     const tclContent = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-      call[0].includes('altera/sample_core_hw.tcl')
+      posix(call[0]).includes('altera/sample_core_hw.tcl')
     )?.[1];
     expect(tclContent).toContain('add_interface S_AXI axi4lite');
     expect(tclContent).not.toContain('add_interface S_AXI unknown');
@@ -407,7 +412,7 @@ describe('IpCoreScaffolder', () => {
 
     // Verify Vivado component.xml contains parameter description and choices
     const xmlContent = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-      call[0].includes('xilinx/component.xml')
+      posix(call[0]).includes('xilinx/component.xml')
     )?.[1];
     expect(xmlContent).toContain('<spirit:description>Width of the data bus</spirit:description>');
     expect(xmlContent).toContain('spirit:choiceRef="choice_DATA_WIDTH"');
@@ -416,7 +421,7 @@ describe('IpCoreScaffolder', () => {
 
     // Vivado xGUI: parameter descriptions surface as customize-dialog tooltips
     const xguiContent = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-      call[0].includes('xilinx/xgui/sample_core_v1_0_0.tcl')
+      posix(call[0]).includes('xilinx/xgui/sample_core_v1_0_0.tcl')
     )?.[1];
     expect(xguiContent).toContain(
       'set DATA_WIDTH [ipgui::add_param $IPINST -name "DATA_WIDTH" -parent ${Page_Page_0}]'
@@ -461,7 +466,9 @@ describe('IpCoreScaffolder', () => {
 
     expect(result.success).toBe(true);
 
-    const writtenFiles = (fs.writeFile as unknown as jest.Mock).mock.calls.map((call) => call[0]);
+    const writtenFiles = (fs.writeFile as unknown as jest.Mock).mock.calls.map((call) =>
+      posix(call[0])
+    );
 
     // Only the single top-level stub should be present — no sub-module files
     expect(writtenFiles.some((f: string) => f.includes('rtl/sample_core.vhd'))).toBe(true);
@@ -479,7 +486,7 @@ describe('IpCoreScaffolder', () => {
 
     // The stub has an empty architecture (no submodule instantiations)
     const vhdlContent = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call: string[]) =>
-      call[0].includes('rtl/sample_core.vhd')
+      posix(call[0]).includes('rtl/sample_core.vhd')
     )?.[1] as string;
     expect(vhdlContent).toContain('entity sample_core is');
     expect(vhdlContent).not.toContain('u_core');
@@ -490,7 +497,7 @@ describe('IpCoreScaffolder', () => {
     const inputPath = path.resolve(__dirname, '../../fixtures/multiclock-ipcore.yml');
     const writeMock = fs.writeFile as unknown as jest.Mock;
     const findContent = (needle: string): string =>
-      writeMock.mock.calls.find((call) => call[0].includes(needle))?.[1] as string;
+      writeMock.mock.calls.find((call) => posix(call[0]).includes(needle))?.[1] as string;
 
     // VHDL + Quartus hw.tcl
     const vhdlResult = await scaffolder.generateAll(inputPath, '/tmp/test-mc-vhdl', {
@@ -524,7 +531,7 @@ describe('IpCoreScaffolder', () => {
     const inputPath = path.resolve(__dirname, '../../fixtures/clockcollision-ipcore.yml');
     const writeMock = fs.writeFile as unknown as jest.Mock;
     const findContent = (needle: string): string =>
-      writeMock.mock.calls.find((call) => call[0].includes(needle))?.[1] as string;
+      writeMock.mock.calls.find((call) => posix(call[0]).includes(needle))?.[1] as string;
 
     const result = await scaffolder.generateAll(inputPath, '/tmp/test-col', {
       includeTestbench: false,
@@ -549,7 +556,7 @@ describe('IpCoreScaffolder', () => {
     const inputPath = path.resolve(__dirname, '../../fixtures/interrupt-ipcore.yml');
     const writeMock = fs.writeFile as unknown as jest.Mock;
     const findContent = (needle: string): string =>
-      writeMock.mock.calls.find((call) => call[0].includes(needle))?.[1] as string;
+      writeMock.mock.calls.find((call) => posix(call[0]).includes(needle))?.[1] as string;
 
     const vhdlResult = await scaffolder.generateAll(inputPath, '/tmp/test-irq-vhdl', {
       includeTestbench: false,
@@ -597,7 +604,7 @@ describe('IpCoreScaffolder', () => {
     const inputPath = path.resolve(__dirname, '../../fixtures/clog2-ipcore.yml');
     const writeMock = fs.writeFile as unknown as jest.Mock;
     const findContent = (needle: string): string =>
-      writeMock.mock.calls.find((call) => call[0].includes(needle))?.[1] as string;
+      writeMock.mock.calls.find((call) => posix(call[0]).includes(needle))?.[1] as string;
 
     // VHDL run — also emits the vendor Tcl and IP-XACT packaging.
     const vhdlResult = await scaffolder.generateAll(inputPath, '/tmp/test-clog2-vhdl', {
@@ -654,7 +661,7 @@ describe('IpCoreScaffolder', () => {
     expect(result.success).toBe(true);
 
     const makefile = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call: string[]) =>
-      call[0].includes('tb/Makefile')
+      posix(call[0]).includes('tb/Makefile')
     )?.[1] as string;
     expect(makefile).toContain('SIM ?= questa');
     expect(makefile).not.toContain('SIM ?= ghdl');
@@ -1019,7 +1026,10 @@ describe('IpCoreScaffolder', () => {
       expect(result.success).toBe(true);
       const scriptPath = path.join(outputDir, 'scripts', 'sample_core_gen.sh');
       const mode = fs2.statSync(scriptPath).mode;
-      expect(mode & 0o111).toBe(0o111);
+      // Windows has no executable bit.
+      if (process.platform !== 'win32') {
+        expect(mode & 0o111).toBe(0o111);
+      }
     } finally {
       fs2.rmSync(tmp, { recursive: true, force: true });
     }
@@ -1209,7 +1219,7 @@ describe('IpCoreScaffolder', () => {
       expect(result.success).toBe(true);
 
       const componentXml = (fs.writeFile as unknown as jest.Mock).mock.calls.find(
-        (call: string[]) => call[0].includes('xilinx/component.xml')
+        (call: string[]) => posix(call[0]).includes('xilinx/component.xml')
       )?.[1] as string;
       expect(componentXml).toContain('CUSTOM COMPONENT XML OVERRIDE');
       expect(componentXml).not.toContain('spirit:busInterfaces');
@@ -1239,7 +1249,7 @@ describe('IpCoreScaffolder', () => {
     const writtenFiles = (fs.writeFile as unknown as jest.Mock).mock.calls;
 
     const vivadoProjectCall = writtenFiles.find((call) =>
-      String(call[0]).includes('xilinx/import_core_project.tcl')
+      posix(call[0]).includes('xilinx/import_core_project.tcl')
     );
     expect(vivadoProjectCall).toBeDefined();
     const vivadoContent: string = vivadoProjectCall![1];
@@ -1253,7 +1263,7 @@ describe('IpCoreScaffolder', () => {
     expect(vivadoContent).toContain('rtl/import_core.sv');
 
     const quartusProjectCall = writtenFiles.find((call) =>
-      String(call[0]).includes('altera/import_core_project.tcl')
+      posix(call[0]).includes('altera/import_core_project.tcl')
     );
     expect(quartusProjectCall).toBeDefined();
     const quartusContent: string = quartusProjectCall![1];
@@ -1268,7 +1278,7 @@ describe('IpCoreScaffolder', () => {
 
     // hw.tcl file-set section must also read from ip.yml RTL_Sources (not hardcode entity_name pattern)
     const hwTclCall = writtenFiles.find((call) =>
-      String(call[0]).includes('altera/import_core_hw.tcl')
+      posix(call[0]).includes('altera/import_core_hw.tcl')
     );
     expect(hwTclCall).toBeDefined();
     const hwTclContent: string = hwTclCall![1];
@@ -1346,7 +1356,7 @@ describe('IpCoreScaffolder', () => {
       expect(result.success).toBe(true);
 
       const componentXml = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-        String(call[0]).includes('xilinx/component.xml')
+        posix(call[0]).includes('xilinx/component.xml')
       )?.[1] as string;
       expect(componentXml).toBeDefined();
       expect(componentXml).toContain('rtl/my_custom_logic.vhd');
@@ -1496,7 +1506,7 @@ describe('IpCoreScaffolder', () => {
 
       expect(result.success).toBe(true);
       const componentXml = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-        String(call[0]).includes('xilinx/component.xml')
+        posix(call[0]).includes('xilinx/component.xml')
       )?.[1] as string;
       expect(componentXml).toBeDefined();
       expect(componentXml).toContain('../src/rsa_core_pkg.vhd');
@@ -1679,6 +1689,39 @@ describe('IpCoreScaffolder', () => {
           String(call[0]).endsWith(path.join('rtl', 'blinker.sv'))
         )
       ).toBe(false);
+    } finally {
+      fs2.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('protects a managed:false file whose fileSets path was saved with backslashes', async () => {
+    const tmp = fs2.mkdtempSync(path.join(os.tmpdir(), 'ipcraft-scaffolder-backslash-'));
+    try {
+      fs2.mkdirSync(path.join(tmp, 'rtl'));
+      fs2.writeFileSync(path.join(tmp, 'rtl', 'blinker.sv'), '// hand-authored\n');
+      const inputPath = path.join(tmp, 'blinker.ip.yml');
+      fs2.writeFileSync(
+        inputPath,
+        [
+          'vlnv: { vendor: test, library: lib, name: blinker, version: 1.0.0 }',
+          'apiVersion: "1.0"',
+          'fileSets:',
+          '  - name: RTL_Sources',
+          '    files:',
+          "      - { path: 'rtl\\blinker.sv', type: systemverilog, managed: false }",
+        ].join('\n')
+      );
+
+      const result = await scaffolder.generateAll(inputPath, tmp, {
+        includeTestbench: false,
+        targets: [],
+        scaffoldPack: 'builtin-minimal',
+        hdlLanguage: 'systemverilog',
+      });
+
+      expect(result.success).toBe(true);
+      const written = (fs.writeFile as unknown as jest.Mock).mock.calls.map((c) => posix(c[0]));
+      expect(written.filter((file) => file.endsWith('/rtl/blinker.sv'))).toEqual([]);
     } finally {
       fs2.rmSync(tmp, { recursive: true, force: true });
     }
@@ -1910,7 +1953,7 @@ describe('IpCoreScaffolder', () => {
 
       expect(result.success).toBe(true);
       const componentXml = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-        String(call[0]).includes('xilinx/component.xml')
+        posix(call[0]).includes('xilinx/component.xml')
       )?.[1] as string;
       expect(componentXml).toBeDefined();
       expect(componentXml).toContain('rtl/blinker.sv');
@@ -2048,7 +2091,7 @@ describe('IpCoreScaffolder', () => {
       expect(result.success).toBe(true);
 
       const makefile = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-        String(call[0]).includes('tb/Makefile')
+        posix(call[0]).includes('tb/Makefile')
       )?.[1] as string;
       expect(makefile).toBeDefined();
       expect(makefile).toContain('VHDL_SOURCES += $(BASE_DIR)/rtl/my_custom_logic.vhd');
@@ -2079,9 +2122,9 @@ describe('IpCoreScaffolder', () => {
       outputDir
     );
 
-    expect(paths).toContain('/workspace/example/rtl/core.vhd');
-    expect(paths).toContain('/workspace/example/rtl/user_logic.vhd');
-    expect(paths).not.toContain('/workspace/example/altera/hdl/board_top.vhd');
+    expect(paths).toContain(path.resolve('/workspace/example/rtl/core.vhd'));
+    expect(paths).toContain(path.resolve('/workspace/example/rtl/user_logic.vhd'));
+    expect(paths).not.toContain(path.resolve('/workspace/example/altera/hdl/board_top.vhd'));
   });
 
   it('handles generation failure gracefully', async () => {
@@ -2528,7 +2571,7 @@ describe('IpCoreScaffolder', () => {
       expect(result.success).toBe(true);
 
       const vhdlContent = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-        String(call[0]).includes('rtl/positive_core.vhd')
+        posix(call[0]).includes('rtl/positive_core.vhd')
       )?.[1] as string;
       expect(vhdlContent).toContain('PDA_DATA_WIDTH : natural := 64');
     } finally {
@@ -2539,7 +2582,7 @@ describe('IpCoreScaffolder', () => {
   it('emits an Author header line and Platform Designer AUTHOR property when author is set, and falls back to vendor when unset (issue #86)', async () => {
     const writeMock = fs.writeFile as unknown as jest.Mock;
     const findContent = (needle: string): string =>
-      writeMock.mock.calls.find((call) => String(call[0]).includes(needle))?.[1] as string;
+      writeMock.mock.calls.find((call) => posix(call[0]).includes(needle))?.[1] as string;
 
     const realFs = jest.requireActual('fs/promises') as typeof import('fs/promises');
     const tmpWithAuthor = path.join(os.tmpdir(), `ipcraft_author_${Date.now()}.ip.yml`);
@@ -2909,7 +2952,7 @@ describe('IpCoreScaffolder', () => {
       expect(result.success).toBe(true);
 
       const componentXml = (fs.writeFile as unknown as jest.Mock).mock.calls.find((call) =>
-        String(call[0]).includes('xilinx/component.xml')
+        posix(call[0]).includes('xilinx/component.xml')
       )?.[1] as string;
       expect(componentXml).toBeDefined();
       // The bus interface must appear with port maps from the workspace bus definition
@@ -2929,7 +2972,7 @@ describe('IpCoreScaffolder', () => {
     const inputPath = path.resolve(__dirname, '../../fixtures/sample-ipcore.yml');
     const writeMock = fs.writeFile as unknown as jest.Mock;
     const findContent = (needle: string): string =>
-      writeMock.mock.calls.find((call) => call[0].includes(needle))?.[1] as string;
+      writeMock.mock.calls.find((call) => posix(call[0]).includes(needle))?.[1] as string;
 
     // rd_valid is asserted by the register bank for every rd_en, mapped or
     // not, so the read-response process must check rd_invalid_d ahead of

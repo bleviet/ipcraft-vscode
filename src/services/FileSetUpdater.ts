@@ -37,7 +37,8 @@ function updateFileSet(
   const existingFiles = fileSets[targetSetIndex].files as FileEntry[];
 
   for (const filePath of newFiles) {
-    const exists = existingFiles.some((f) => f.path === filePath);
+    // Files saved on Windows by earlier versions may have `\` in the path.
+    const exists = existingFiles.some((f) => f.path?.replace(/\\/g, '/') === filePath);
     if (!exists) {
       existingFiles.push({
         path: filePath,

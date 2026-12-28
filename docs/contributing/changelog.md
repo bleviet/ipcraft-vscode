@@ -27,6 +27,11 @@ entry to the release notes.
 ### Fixed
 
 - **Unescaped free text in `_hw.tcl`.** Root cause: `altera_hw_tcl.j2` wrote `description`, `author` (or `vendor`) and `display_name` as they are between double quotes, so a `"` ended the Tcl word (`banked_channels` failed the Quartus stub validation), and Tcl would have substituted `$name` and run `[command]`. The new template filter `tcl_quoted` (`TemplateLoader.ts`, beside `tcl_word`) always quotes and escapes with `toTclQuotedString`; text without `\`, `"`, `$` or `[` renders as before. Tests: `TemplateLoader.test.ts`.
+- **Windows: `\` in saved paths.** Root cause: the unit tests never ran on Windows, and `path.relative` results went into `fileSets` and `memoryMaps.import` as they were (`GenerationEngine.ts`, `IpCoreGenerateHandler.ts`, `IpCoreEditorProvider.ts`, `HwTclParser.ts`, `VerilogParser.ts`). They now use `relativePosixPath` (`utils/fsHelpers.ts`). For files saved before, `loadIpCoreData` reads `\` in `fileSets` as `/`, so that `managed: false` matches the generated path, `FileSetUpdater` recognises such entries, and `planIpPackage` rewrites them in a package made on Windows (on Linux, such a path is still not found). Vendor paths in `vhdl_ls.toml` have `/` too.
+- **CRLF files.** `ipcraft verify` compares without regard to CRLF or LF (`normalizeEol`), and `detectIndentSeq` accepts CRLF; without it, one edit re-indented all lists of such a file.
+- **Docker mounts at the root of a drive.** `QuartusToolchain` computed `C:` (not a folder) or `\` as the mount; it now uses `commonAncestor` of `packaging/pathMapping.ts`. `BuildRunner` did not translate paths below `/` or `C:\`.
+- **`_hw.tcl` import below a folder with a space.** `normalizeFilesetFilePath` wrote the absolute path of a file from a sourced Tcl file without quotes, so it ended at the space.
+- **Tests on Windows.** The unit, CLI package and VS Code tests pass on Windows, and the CI job `windows` runs them. `.gitattributes` gives all text files LF, which also keeps CRLF out of the templates of a VSIX packaged on Windows. Two browser tests of the waveform viewer no longer depend on the width of the font.
 
 ## [1.8.0] - 2026-12-01
 

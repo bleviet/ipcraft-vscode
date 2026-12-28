@@ -582,6 +582,20 @@ endmodule
   });
 
   describe('VLNV and fileSets', () => {
+    it('saves the source path relative to outputDir with forward slashes', async () => {
+      await fs.mkdir(path.join(tempDir, 'rtl'));
+      const result = await writeAndParse(
+        path.join('rtl', 'core.v'),
+        'module core (input wire clk);\nendmodule\n',
+        { outputDir: path.join(tempDir, 'ip') }
+      );
+      const parsed = yaml.load(result.yamlText) as {
+        fileSets: Array<{ files: Array<{ path: string }> }>;
+      };
+
+      expect(parsed.fileSets[0].files[0].path).toBe('../rtl/core.v');
+    });
+
     it('uses default VLNV values when options not provided', async () => {
       const result = await writeAndParse(
         'defaults.v',

@@ -27,6 +27,10 @@ clocks:
       expect(detectIndentSeq(text)).toBe(false);
     });
 
+    it('detects compact sequence format in a CRLF file', () => {
+      expect(detectIndentSeq('clocks:\r\n# main clock\r\n\r\n- name: clk\r\n')).toBe(false);
+    });
+
     it('defaults to true when no sequences are present', () => {
       const text = `
 name: foo

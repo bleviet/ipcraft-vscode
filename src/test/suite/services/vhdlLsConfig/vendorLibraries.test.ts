@@ -7,6 +7,8 @@ import {
   vendorFilesFor,
 } from '../../../../services/vhdlLsConfig/vendorLibraries';
 
+const VIVADO = process.platform === 'win32' ? 'vivado.bat' : 'vivado';
+
 let tmp: string;
 
 beforeEach(() => {
@@ -28,8 +30,8 @@ const noSettings = {
 
 describe('resolveVendorInstalls', () => {
   it('picks the highest Vivado version, or the pinned one', () => {
-    touch('v', '2023.2', 'bin', 'vivado');
-    touch('v', '2024.2', 'bin', 'vivado');
+    touch('v', '2023.2', 'bin', VIVADO);
+    touch('v', '2024.2', 'bin', VIVADO);
     const dirs = [path.join(tmp, 'v', '2023.2'), path.join(tmp, 'v', '2024.2')];
     const latest = resolveVendorInstalls({ ...noSettings, vivadoInstallDirs: dirs });
     expect(latest.vivado).toMatchObject({
@@ -45,7 +47,7 @@ describe('resolveVendorInstalls', () => {
   });
 
   it('falls back to the deprecated installDir setting', () => {
-    touch('v', '2024.2', 'bin', 'vivado');
+    touch('v', '2024.2', 'bin', VIVADO);
     const result = resolveVendorInstalls({
       ...noSettings,
       vivadoInstallDir: path.join(tmp, 'v'),

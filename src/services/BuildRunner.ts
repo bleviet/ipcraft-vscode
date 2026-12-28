@@ -53,7 +53,7 @@ function applyDocker(
 
   const translatedArgs = args.map((arg) => {
     const norm = path.normalize(arg);
-    if (path.isAbsolute(norm) && norm.startsWith(base + path.sep)) {
+    if (path.isAbsolute(norm) && norm.startsWith(path.join(base, path.sep))) {
       return CONTAINER_MOUNT + '/' + path.relative(base, norm).replace(/\\/g, '/');
     }
     return arg;
@@ -241,7 +241,9 @@ export function spawnGui(
 
     const translatedArgs = args.map((a) => {
       const norm = path.normalize(a);
-      return path.isAbsolute(norm) && norm.startsWith(base + path.sep) ? toContainer(norm) : a;
+      return path.isAbsolute(norm) && norm.startsWith(path.join(base, path.sep))
+        ? toContainer(norm)
+        : a;
     });
 
     spawnExe = 'docker';

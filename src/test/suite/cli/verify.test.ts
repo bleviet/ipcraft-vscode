@@ -312,7 +312,10 @@ describe('runCliVerify', () => {
       expect(genResult.success).toBe(true);
 
       const scriptPath = path.join(tmp, 'scripts', 'led_blink_gen.sh');
-      expect(fs2.statSync(scriptPath).mode & 0o111).toBe(0o111);
+      // Windows has no executable bit.
+      if (process.platform !== 'win32') {
+        expect(fs2.statSync(scriptPath).mode & 0o111).toBe(0o111);
+      }
 
       // Stripping the executable bit outside IPCraft must not be reported as drift: `verify`
       // diffs content only (documented policy, see src/cli/verify.ts).
@@ -329,6 +332,29 @@ describe('runCliVerify', () => {
         resourceRoots
       );
       expect(verifyResult.success).toBe(true);
+      expect(verifyResult.staleFiles).toEqual([]);
+    } finally {
+      fs2.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('does not report files checked out with CRLF line endings as stale', async () => {
+    const tmp = fs2.mkdtempSync(path.join(os.tmpdir(), 'ipcraft-verify-crlf-'));
+    try {
+      const inputPath = writeBlinkerIpYaml(tmp, '50MHz');
+      const genResult = await runCliGenerate(
+        { ipYamlPath: inputPath, outDir: tmp, targets: [], hdlLanguage: 'vhdl' },
+        resourceRoots
+      );
+      expect(genResult.success).toBe(true);
+
+      const rtlPath = path.join(tmp, 'rtl', 'led_blink.vhd');
+      fs2.writeFileSync(rtlPath, fs2.readFileSync(rtlPath, 'utf8').replace(/\n/g, '\r\n'));
+
+      const verifyResult = await runCliVerify(
+        { ipYamlPath: inputPath, generatedDir: tmp, targets: [], hdlLanguage: 'vhdl' },
+        resourceRoots
+      );
       expect(verifyResult.staleFiles).toEqual([]);
     } finally {
       fs2.rmSync(tmp, { recursive: true, force: true });
@@ -352,7 +378,7 @@ describe('runCliVerify', () => {
         resourceRoots
       );
       expect(verifyResult.success).toBe(false);
-      expect(verifyResult.staleFiles).toContain(path.join('rtl', 'led_blink.vhd'));
+      expect(verifyResult.staleFiles).toContain('rtl/led_blink.vhd');
     } finally {
       fs2.rmSync(tmp, { recursive: true, force: true });
     }
@@ -378,7 +404,7 @@ describe('runCliVerify', () => {
         resourceRoots
       );
       expect(verifyResult.success).toBe(false);
-      expect(verifyResult.staleFiles).toContain(path.join('rtl', 'orphan.vhd'));
+      expect(verifyResult.staleFiles).toContain('rtl/orphan.vhd');
     } finally {
       fs2.rmSync(tmp, { recursive: true, force: true });
     }
@@ -403,7 +429,7 @@ describe('runCliVerify', () => {
         resourceRoots
       );
       expect(verifyResult.success).toBe(false);
-      expect(verifyResult.staleFiles?.some((f) => f.startsWith('altera' + path.sep))).toBe(true);
+      expect(verifyResult.staleFiles?.some((f) => f.startsWith('altera/'))).toBe(true);
     } finally {
       fs2.rmSync(tmp, { recursive: true, force: true });
     }

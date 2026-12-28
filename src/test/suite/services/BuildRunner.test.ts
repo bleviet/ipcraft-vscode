@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { runProcess } from '../../../services/BuildRunner';
 
 const channel = () => {
@@ -75,4 +76,27 @@ describe('runProcess', () => {
     expect(result).toEqual({ success: false, exitCode: 3 });
     expect(out.lines).not.toContain('\n[TIMEOUT] Process killed after 15000ms');
   }, 20000);
+
+  it('translates the paths of a container run whose mount base is a drive root', async () => {
+    const childProcess = jest.requireActual<typeof import('child_process')>('child_process');
+    const spawn = jest.spyOn(childProcess, 'spawn').mockImplementation(() => {
+      throw new Error('not started in this test');
+    });
+    const root = path.resolve('/');
+    await runProcess('quartus_sh', ['-t', path.join(root, 'ip', 'a.tcl')], {
+      cwd: path.join(root, 'ip', 'build'),
+      outputChannel: channel(),
+      docker: { image: 'quartus:23.1', mountBase: root },
+    });
+    expect(spawn.mock.calls[0].slice(0, 2)).toEqual([
+      'docker',
+      ['run', '--rm', '-v', `${root}:/work`, '-w', '/work/ip/build'].concat([
+        'quartus:23.1',
+        'quartus_sh',
+        '-t',
+        '/work/ip/a.tcl',
+      ]),
+    ]);
+    spawn.mockRestore();
+  });
 });

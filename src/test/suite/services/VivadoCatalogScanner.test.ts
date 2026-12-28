@@ -54,7 +54,7 @@ describe('VivadoCatalogScanner', () => {
       path.join('/ipcraft-config', 'vivado', '2024.2', 'catalog.json')
     );
     expect(mockWriteFile).toHaveBeenCalledWith(
-      expect.stringMatching(/\/2024\.2\/\.catalog\.json\.tmp-/),
+      expect.stringMatching(/[\\/]2024\.2[\\/]\.catalog\.json\.tmp-/),
       expect.any(String),
       'utf8'
     );

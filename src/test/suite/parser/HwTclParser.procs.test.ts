@@ -1,4 +1,5 @@
 import * as fsPromises from 'fs/promises';
+import * as path from 'path';
 import * as yaml from 'js-yaml';
 import { parseHwTclContent, parseHwTclFile } from '../../../parser/HwTclParser';
 import { builtinBusLibrary } from '../../helpers/busLibrary';
@@ -162,7 +163,7 @@ describe('HwTclParser log2ceil widths (altera_eth_loopback)', () => {
 });
 
 describe('HwTclParser legacy add_port_to_interface', () => {
-  const TCL_PATH = '/project/spi/spiphyslave_hw.tcl';
+  const TCL_PATH = path.resolve('/project/spi/spiphyslave_hw.tcl');
   const TCL = `
     set_source_file "spiphyslave.v"
     set_module "SPIPhy"
@@ -204,7 +205,7 @@ endmodule
   beforeEach(() => mockReadFile.mockReset());
 
   it('resolves directions, widths and modes from the HDL top module', async () => {
-    mockFiles({ [TCL_PATH]: TCL, '/project/spi/spiphyslave.v': VERILOG });
+    mockFiles({ [TCL_PATH]: TCL, [path.resolve('/project/spi/spiphyslave.v')]: VERILOG });
     const r = await parseHwTclFile(TCL_PATH, { busLibrary: builtinBusLibrary() });
     const doc = yaml.load(r.yamlText) as Doc;
 

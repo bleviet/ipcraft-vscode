@@ -1,3 +1,4 @@
+import * as path from 'path';
 import type { SystemGraph } from '../../../../../domain/systemGraph';
 import { readBdTcl } from '../../../../../parser/system/BdTclReader';
 import type { CmakeEntry } from '../../../../../services/systemDiagram/enrichment/cmakeProjects';
@@ -11,8 +12,8 @@ import {
   type FileLocation,
 } from '../../../../../services/systemDiagram/enrichment/fileEntries';
 
-const DESIGN = '/ws/fpga/b/src/tcl/top.tcl';
-const COMMON = '/ws/fpga/common/src/tcl/part.tcl';
+const DESIGN = path.resolve('/ws/fpga/b/src/tcl/top.tcl');
+const COMMON = path.resolve('/ws/fpga/common/src/tcl/part.tcl');
 
 const top = (reference = 'part') =>
   [
@@ -30,7 +31,7 @@ const partScript = (name: string, body = '') =>
 
 const location = (file: string): FileLocation<string> => ({
   file,
-  displayName: file.replace('/ws/', ''),
+  displayName: path.relative(path.resolve('/ws'), file).split(path.sep).join('/'),
   uri: `file://${file}`,
   ref: file,
 });
@@ -97,10 +98,10 @@ describe('expandContainers', () => {
   });
 
   it('prefers the script listed in the CMake project', async () => {
-    const other = '/ws/fpga/other/src/tcl/part.tcl';
+    const other = path.resolve('/ws/fpga/other/src/tcl/part.tcl');
     const { io } = fakeIo(
       { [COMMON]: partScript('part'), [other]: partScript('part'), [DESIGN]: top() },
-      { cmake: [{ file: '/ws/fpga/b/CMakeLists.txt', projects: [[DESIGN, COMMON]] }] }
+      { cmake: [{ file: path.resolve('/ws/fpga/b/CMakeLists.txt'), projects: [[DESIGN, COMMON]] }] }
     );
     const graph = await expandContainers(read(top()), DESIGN, io);
     expect(graph.instances['/part'].container?.source).toMatchObject({
@@ -111,7 +112,7 @@ describe('expandContainers', () => {
   });
 
   it('does not read the workspace Tcl index when the link or the CMake project decides', async () => {
-    const mine = '/ws/mine/anything.tcl';
+    const mine = path.resolve('/ws/mine/anything.tcl');
     const byProject = fakeIo(
       { [COMMON]: partScript('part') },
       { cmake: [{ file: '/c/CMakeLists.txt', projects: [[DESIGN, COMMON]] }] }
@@ -125,7 +126,7 @@ describe('expandContainers', () => {
   });
 
   it('never reads a non-Tcl file listed in a project', async () => {
-    const bd = '/ws/fpga/common/src/tcl/part.bd';
+    const bd = path.resolve('/ws/fpga/common/src/tcl/part.bd');
     const { io } = fakeIo(
       { [COMMON]: partScript('part'), [bd]: 'not tcl' },
       {
@@ -161,7 +162,7 @@ describe('expandContainers', () => {
   });
 
   it('uses the link first', async () => {
-    const mine = '/ws/mine/anything.tcl';
+    const mine = path.resolve('/ws/mine/anything.tcl');
     const { io } = fakeIo(
       {
         [COMMON]: partScript('part'),
@@ -175,16 +176,19 @@ describe('expandContainers', () => {
   });
 
   it('falls back to automatic resolution when the link cannot be read', async () => {
-    const { io } = fakeIo({ [COMMON]: partScript('part') }, { links: { part: '/ws/gone.tcl' } });
+    const { io } = fakeIo(
+      { [COMMON]: partScript('part') },
+      { links: { part: path.resolve('/ws/gone.tcl') } }
+    );
     const graph = await expandContainers(read(top()), DESIGN, io);
     expect(graph.instances['/part'].container?.source?.evidence).toBe('design_name');
     expect(warnings(graph).map((d) => d.message)).toEqual([
-      'part: .ipcraft/bd-links.json links part to /ws/gone.tcl, which cannot be read; using automatic resolution.',
+      `part: .ipcraft/bd-links.json links part to ${path.resolve('/ws/gone.tcl')}, which cannot be read; using automatic resolution.`,
     ]);
   });
 
   it('expands nested containers with the script as the design', async () => {
-    const nested = '/ws/fpga/common/src/tcl/inner.tcl';
+    const nested = path.resolve('/ws/fpga/common/src/tcl/inner.tcl');
     const { io } = fakeIo({
       [COMMON]: partScript('part', 'create_bd_cell -type container -reference deep deep'),
       [nested]: 'set design_name deep\ncreate_bd_cell -type ip -vlnv a:b:c:1 leaf',
@@ -196,7 +200,7 @@ describe('expandContainers', () => {
   });
 
   it('leaves a script that contains an ancestor as a black box with a warning', async () => {
-    const deep = '/ws/fpga/common/src/tcl/deep.tcl';
+    const deep = path.resolve('/ws/fpga/common/src/tcl/deep.tcl');
     const { io } = fakeIo({
       [COMMON]: partScript('part', 'create_bd_cell -type container -reference deep deep'),
       [deep]: partScript('deep', 'create_bd_cell -type container -reference part again'),
@@ -230,8 +234,8 @@ describe('expandContainers', () => {
 
   it('warns about several equally near scripts', async () => {
     const { io } = fakeIo({
-      '/ws/fpga/x/part.tcl': partScript('part'),
-      '/ws/fpga/y/part.tcl': partScript('part'),
+      [path.resolve('/ws/fpga/x/part.tcl')]: partScript('part'),
+      [path.resolve('/ws/fpga/y/part.tcl')]: partScript('part'),
     });
     const graph = await expandContainers(read(top()), DESIGN, io);
     expect(graph.instances['/part'].kind).toBe('blackbox');
@@ -268,12 +272,12 @@ describe('expandContainers', () => {
 
 describe('bdTclCandidates', () => {
   it('lists every candidate with its evidence, using the project and the link', async () => {
-    const other = '/ws/fpga/other/src/tcl/part.tcl';
-    const mine = '/ws/mine/anything.tcl';
+    const other = path.resolve('/ws/fpga/other/src/tcl/part.tcl');
+    const mine = path.resolve('/ws/mine/anything.tcl');
     const { io } = fakeIo(
       { [COMMON]: partScript('part'), [other]: partScript('part'), [mine]: 'puts hi' },
       {
-        cmake: [{ file: '/ws/fpga/b/CMakeLists.txt', projects: [[DESIGN, COMMON]] }],
+        cmake: [{ file: path.resolve('/ws/fpga/b/CMakeLists.txt'), projects: [[DESIGN, COMMON]] }],
         links: { part: mine },
       }
     );

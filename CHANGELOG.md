@@ -19,6 +19,10 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 ### Fixed
 
 - **Platform Designer `_hw.tcl` with special characters in the description or author.** Double quotes, `$`, `[` and backslashes in the description, the author, the vendor or the display name of an IP core now produce valid Tcl, so Platform Designer can load the component. Before, a description with double quotes stopped it with "extra characters after close-quote".
+- **File paths in `.ip.yml` files saved on Windows.** Generating, picking a file in the IP Core editor and importing a `_hw.tcl` wrote paths with `\` on Windows, so the project did not work on Linux, and generating listed the sources of a project from Linux a second time. Paths now always have `/`. Generating also understands files saved with `\` before: it lists their sources only once and no longer overwrites those marked `managed: false`.
+- **Projects with Windows line endings (CRLF).** `ipcraft verify` no longer reports files as stale only because Git checked them out with CRLF, and editing a CRLF YAML file keeps the indentation of its lists.
+- **Quartus and Vivado in Docker with files on different folders of a drive.** When the IP core and its sources have only the root of the drive in common, the right folder is mounted and the scripts are found in the container.
+- **Platform Designer `_hw.tcl` import from folders with a space in the name.** Files declared in a Tcl file that the `_hw.tcl` sources are no longer lost.
 
 ## [1.8.0] - 2026-12-01
 
