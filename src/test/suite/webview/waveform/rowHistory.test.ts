@@ -98,7 +98,7 @@ describe('steps', () => {
     ['changing the radix', run(five, click(5), ctrlClick(7)), [setBinary]],
     ['a color', run(five, click(5), ctrlClick(7)), [setColor('cyan')]],
     ['a color through a group', run(grouped, click(-1)), [setColor('cyan')]],
-    ['another color', run(five, click(5), setColor('cyan'), ctrlClick(7)), [setColor('orange')]],
+    ['another color', run(five, click(5), setColor('cyan'), ctrlClick(7)), [setColor('pink')]],
     ['clearing a color', run(five, click(5), setColor('cyan')), [setColor()]],
     ['a clock', run(five, click(5), ctrlClick(7)), [setClock('tb.clk')]],
     ['a clock through a group', run(grouped, click(-1)), [setClock('tb.clk')]],

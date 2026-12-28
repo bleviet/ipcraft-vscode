@@ -29,7 +29,7 @@ const full: WaveLayout = {
                 {
                   field: 'header.id',
                   radix: 'unsigned',
-                  color: 'orange',
+                  color: 'pink',
                   expanded: true,
                   rows: [{ field: 'header.id.low' }],
                 },
@@ -263,7 +263,7 @@ streams: [{ scope: tb, prefix: p, later: { a: 1 } }]`
       ],
       [
         withRows('  - { signal: a, rows: [{ packet: f, color: "url(//x)" }] }'),
-        'rows[0].rows[0].color: must be one of orange, green, cyan, blue, magenta, gray',
+        'rows[0].rows[0].color: must be one of pink, green, cyan, blue, magenta, gray',
       ],
       [withRows('  - { signal: a, collapsed: 1 }'), 'rows[0].collapsed: must be true or false'],
       [withRows('  - { signal: a, format: 1 }'), 'rows[0].format: must be text'],

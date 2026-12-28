@@ -145,7 +145,16 @@ const activeInMenu = (page: Page): Promise<string | null | undefined> =>
     );
 const canvasImage = (page: Page): Promise<string> =>
   page.locator('.wave-pane canvas').evaluate((each) => (each as HTMLCanvasElement).toDataURL());
-const INKS = ['scalar', 'lane', 'color-blue', 'color-orange', 'color-gray', 'unknown', 'high-z'];
+const INKS = [
+  'scalar',
+  'lane',
+  'color-blue',
+  'color-green',
+  'color-pink',
+  'color-gray',
+  'unknown',
+  'high-z',
+];
 const expectInk = (page: Page, name: string, ...inks: string[]): Promise<void> =>
   expect
     .poll(() => inkOf(page, name, ...INKS).then((found) => found.sort()))
@@ -169,11 +178,11 @@ test('switches on by the button and off by Shift+C, back to the same picture', a
   await expectInk(page, 'aclk', 'color-blue');
   await expectInk(page, 'data_x[7:0]', 'color-blue');
   await expectInk(page, 'en', 'color-blue');
-  await expectInk(page, 'data_y[7:0]', 'color-orange');
+  await expectInk(page, 'data_y[7:0]', 'color-green');
   for (const name of ['odd', 'still', 'maybe']) {
     await expectInk(page, name, 'color-gray');
   }
-  expect(await legend(page)).toEqual(['aclk blue', 'bclk orange']);
+  expect(await legend(page)).toEqual(['aclk blue', 'bclk green']);
   await expect(title).toHaveAttribute(
     'title',
     'tb.a.en\nClock: aclk, 125 MHz, 98% of changes on its rising edges'
@@ -201,7 +210,7 @@ test('switches on by the button and off by Shift+C, back to the same picture', a
 test('is on from the start when the host says so', async ({ page }) => {
   await open(page, { isOn: true });
   await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
-  await expectInk(page, 'rdy', 'color-orange');
+  await expectInk(page, 'rdy', 'color-green');
 });
 
 test('asks for the waves in view before their clocks', async ({ page }) => {
@@ -233,10 +242,10 @@ test('is off again after two presses before the host answers', async ({ page }) 
 });
 
 test('leaves the colors that the user has given', async ({ page }) => {
-  await open(page, { layout: [{ signal: 'tb.a.en', color: 'orange' }, ...ROWS.slice(0, 7)] });
+  await open(page, { layout: [{ signal: 'tb.a.en', color: 'pink' }, ...ROWS.slice(0, 7)] });
   await toggle(page).click();
   await expectInk(page, 'aclk', 'color-blue');
-  await expectInk(page, 'en', 'color-orange');
+  await expectInk(page, 'en', 'color-pink');
   // Without its own color it has that of its clock.
   await named(page, 'en').click({ button: 'right' });
   await item(page, 'Clear color').click();
@@ -281,15 +290,12 @@ test('takes another clock from the user by mouse, saves it and undoes it', async
   await expect(menu).toBeVisible();
   await expect(automatic(page)).toHaveAttribute('aria-checked', 'true');
   await expect(choice(page, 'bclk')).toHaveAttribute('aria-checked', 'false');
-  await expect(choice(page, 'bclk').locator('.wave-swatch')).toHaveAttribute(
-    'data-color',
-    'orange'
-  );
+  await expect(choice(page, 'bclk').locator('.wave-swatch')).toHaveAttribute('data-color', 'green');
   await choice(page, 'bclk').click();
   await expect(menu).toHaveCount(0);
   await expect(waves(page)).toBeFocused();
-  await expectInk(page, 'odd', 'color-orange');
-  await expectInk(page, 'maybe', 'color-orange');
+  await expectInk(page, 'odd', 'color-green');
+  await expectInk(page, 'maybe', 'color-green');
   await expect(named(page, 'odd').locator('.wave-name-cell')).toHaveAttribute(
     'title',
     'tb.c.odd\nClock: bclk, 125 MHz, chosen by you'
@@ -323,7 +329,7 @@ test('takes another clock by keyboard, found by its first letters', async ({ pag
   expect(await activeInMenu(page)).toBe('bclk');
   await page.keyboard.press('Space');
   await expect(waves(page)).toBeFocused();
-  await expectInk(page, 'en', 'color-orange');
+  await expectInk(page, 'en', 'color-green');
 
   await page.keyboard.press('Shift+F10');
   await item(page, 'Clock domain...').click();
@@ -392,24 +398,24 @@ test('colors the rows of a packet format as the data of the stream', async ({ pa
     'title',
     /Clock: bclk, 125 MHz, chosen by you$/
   );
-  expect(await legend(page)).toEqual(['bclk orange']);
+  expect(await legend(page)).toEqual(['bclk green']);
 });
 
 test('asks again after a reload, and keeps the colors', async ({ page }) => {
   await open(page, { isOn: true });
-  await expect.poll(() => legend(page)).toEqual(['aclk blue', 'bclk orange']);
+  await expect.poll(() => legend(page)).toEqual(['aclk blue', 'bclk green']);
   // The rows of the first clock go, so only the second one needs a color in the next run.
   for (const name of ['aclk', 'data_x[7:0]', 'en']) {
     await named(page, name).click();
     await page.keyboard.press('Delete');
   }
-  await expect.poll(() => legend(page)).toEqual(['bclk orange']);
+  await expect.poll(() => legend(page)).toEqual(['bclk green']);
   const next = design(['new', ['n']], ['b', ['bclk', 'data_y', 'rdy']]);
   await serve(page, { clocks: [1], domains: { 2: sure(0), 3: sure(0) } });
   await openRun(page, 2, next, { clockDomainsShown: true });
-  await expect.poll(() => legend(page)).toEqual(['bclk orange']);
+  await expect.poll(() => legend(page)).toEqual(['bclk green']);
   expect(await sentOf(page, 'loadClockDomains')).toMatchObject([{ run: 1 }, { run: 2 }]);
-  await expect(named(page, 'rdy')).toHaveAttribute('data-color', 'orange');
+  await expect(named(page, 'rdy')).toHaveAttribute('data-color', 'green');
 });
 
 test('gives the focus back to the waves when the bar goes', async ({ page }) => {
@@ -470,7 +476,7 @@ test.describe('with 300 clocks', () => {
   };
   const signal = (at: number): LayoutRow => ({ signal: `tb.m${at}.sig${at}` });
   const layout = Array.from({ length: COUNT }, (_, at) => signal(at));
-  const FIRST = ['clk0 blue', 'clk1 orange', 'clk2 green', 'clk3 magenta', 'clk4 cyan'];
+  const FIRST = ['clk0 blue', 'clk1 green', 'clk2 magenta', 'clk3 cyan', 'clk4 pink'];
 
   /** The parts of the bar that show, in order, do not overlap and are inside it. */
   async function expectInOneLine(page: Page): Promise<void> {
@@ -568,7 +574,7 @@ test.describe('with 300 clocks', () => {
     await expect.poll(() => legend(page)).toEqual(FIRST);
     await named(page, 'sig1').click();
     await page.keyboard.press('Delete');
-    const next = ['clk0 blue', 'clk5 orange', ...FIRST.slice(2)];
+    const next = ['clk0 blue', 'clk5 green', ...FIRST.slice(2)];
     await expect.poll(() => legend(page)).toEqual(next);
     await page.keyboard.press('ControlOrMeta+z');
     await expect(named(page, 'sig1')).toHaveAttribute('data-color', 'gray');
@@ -585,7 +591,7 @@ test.describe('with 300 clocks', () => {
 
   test('lists those of the rows first when one is chosen for a signal', async ({ page }) => {
     await open(page, { hierarchy, host, layout: [signal(200), signal(7)], isOn: true });
-    await expect.poll(() => legend(page)).toEqual(['clk200 blue', 'clk7 orange']);
+    await expect.poll(() => legend(page)).toEqual(['clk200 blue', 'clk7 green']);
     await named(page, 'sig7').click({ button: 'right' });
     await item(page, 'Clock domain...').click();
     const labels = page.getByRole('menu').locator('.wave-menu-label');
@@ -654,7 +660,7 @@ test.describe('with long names', () => {
 for (const theme of Object.keys(WAVE_THEMES)) {
   test(`has no serious accessibility violations: ${theme}`, async ({ page }) => {
     await open(page, { theme, isOn: true });
-    await expectInk(page, 'data_y[7:0]', 'color-orange');
+    await expectInk(page, 'data_y[7:0]', 'color-green');
     expect(await seriousViolations(page)).toEqual([]);
     await named(page, 'odd').click({ button: 'right' });
     await item(page, 'Clock domain...').click();

@@ -9,7 +9,7 @@ export const LAYOUT_TIME_UNITS = ['fs', 'ps', 'ns', 'us', 'ms'] as const;
 export type LayoutTimeUnit = (typeof LAYOUT_TIME_UNITS)[number];
 
 /** The colors that a wave can have instead of that of its kind; a theme gives their values. */
-export const LAYOUT_COLORS = ['orange', 'green', 'cyan', 'blue', 'magenta', 'gray'] as const;
+export const LAYOUT_COLORS = ['pink', 'green', 'cyan', 'blue', 'magenta', 'gray'] as const;
 export type LayoutColor = (typeof LAYOUT_COLORS)[number];
 
 export interface LayoutSignal {

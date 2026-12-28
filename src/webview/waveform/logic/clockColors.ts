@@ -6,7 +6,7 @@ import type { LayoutColor } from '../../../shared/waveLayout';
  * Gray stands for all without a color of their own. The first two can be told apart also with
  * red-green color blindness.
  */
-export const CLOCK_COLORS: readonly LayoutColor[] = ['blue', 'orange', 'green', 'magenta', 'cyan'];
+export const CLOCK_COLORS: readonly LayoutColor[] = ['blue', 'green', 'magenta', 'cyan', 'pink'];
 
 /**
  * By the variable of the clock, the one that has had its color the longest first. A clock without

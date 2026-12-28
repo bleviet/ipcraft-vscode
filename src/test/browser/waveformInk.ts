@@ -22,10 +22,6 @@ const TERMINAL: Record<string, Record<string, string>> = {
 export async function openTheme(page: Page, theme: string): Promise<void> {
   const prefixed = (prefix: string, colors: Record<string, string>) =>
     Object.fromEntries(Object.entries(colors).map(([name, color]) => [prefix + name, color]));
-  await page.evaluate(
-    (name) => document.body.classList.toggle('vscode-high-contrast-light', name),
-    theme === 'high contrast light'
-  );
   await setTheme(page, {
     'list-inactiveSelectionBackground': theme === 'dark' ? '#37373d' : 'transparent',
     ...WAVE_THEMES[theme],

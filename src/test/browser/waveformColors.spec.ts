@@ -100,7 +100,7 @@ test('is chosen by keyboard alone, saved, and cleared', async ({ page }) => {
   // Above "Remove".
   await page.keyboard.press('End');
   await page.keyboard.press('ArrowUp');
-  expect(await activeInMenu(page)).toBe('Orange');
+  expect(await activeInMenu(page)).toBe('Pink');
   await page.keyboard.press('ArrowLeft');
   expect(await activeInMenu(page)).toBe('Gray');
   await page.keyboard.press('ArrowRight');

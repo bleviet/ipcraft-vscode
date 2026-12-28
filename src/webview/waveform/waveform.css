@@ -26,7 +26,8 @@ body,
   --wave-high-z: var(--vscode-editorWarning-foreground, #cca700);
   --wave-cursor-1: var(--vscode-charts-orange, #d18616);
   --wave-cursor-2: var(--vscode-charts-purple, #b180d7);
-  --wave-color-orange: var(--vscode-charts-orange, #d18616);
+  /* No orange: on a light background it is a brown, close to the yellow of high impedance. */
+  --wave-color-pink: #dd2476;
   --wave-color-green: var(--vscode-charts-green, #89d185);
   --wave-color-cyan: var(--vscode-terminal-ansiCyan, #11a8cd);
   --wave-color-blue: var(--vscode-charts-blue, #3794ff);
@@ -41,11 +42,7 @@ body,
 /* With some of the text color they have enough contrast on selected rows of all themes. */
 @supports (color: color-mix(in srgb, red, blue)) {
   #waveform-root {
-    --wave-color-orange: color-mix(
-      in srgb,
-      var(--vscode-charts-orange, #d18616) 75%,
-      var(--wave-text)
-    );
+    --wave-color-pink: color-mix(in srgb, #dd2476 75%, var(--wave-text));
     --wave-color-green: color-mix(
       in srgb,
       var(--vscode-charts-green, #89d185) 75%,
@@ -66,13 +63,8 @@ body,
   }
 }
 
-/* In this theme the orange of VS Code is a blue. */
-.vscode-high-contrast-light #waveform-root {
-  --wave-color-orange: #a85400;
-}
-
-[data-color='orange'] {
-  --wave-chosen: var(--wave-color-orange);
+[data-color='pink'] {
+  --wave-chosen: var(--wave-color-pink);
 }
 
 [data-color='green'] {
