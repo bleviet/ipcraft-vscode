@@ -614,7 +614,9 @@ test.describe('with long names', () => {
       return width < whole;
     });
 
-  test('cuts the words beside the gray mark first, then names in the middle', async ({ page }) => {
+  test('cuts the words beside the gray mark, then the frequency, then names in the middle', async ({
+    page,
+  }) => {
     await open(page, opening);
     const active = clockBar(page).locator('.wave-clock-active');
     const words = clockBar(page).locator('.wave-clock-none > :last-child');
@@ -627,16 +629,25 @@ test.describe('with long names', () => {
         (each) =>
           each.getBoundingClientRect().bottom <= each.parentElement!.getBoundingClientRect().bottom
       );
-    const widths = { none: 1400, words: 1200, names: 820 };
-    for (const [cut, width] of Object.entries(widths)) {
+    // The widths at which these get cut depend on the font.
+    const stages: string[] = [];
+    for (let width = 1400; ; width -= 20) {
       await page.setViewportSize({ width, height: 600 });
-      expect([cut, await isCut(words), await isCut(start), await isCut(active)]).toEqual([
-        ...[cut, cut !== 'none', cut === 'names', false],
-      ]);
-      expect(await isWhole()).toBe(cut !== 'names');
+      if (await isCut(active)) {
+        break;
+      }
+      const cut = [
+        ...((await isCut(words)) ? ['words'] : []),
+        ...((await isWhole()) ? [] : ['frequency']),
+        ...((await isCut(start)) ? ['name'] : []),
+      ].join();
+      if (stages[stages.length - 1] !== cut) {
+        stages.push(cut);
+      }
       expect(await isCut(end)).toBe(false);
       await expect(end).toBeInViewport({ ratio: 1 });
     }
+    expect(stages).toEqual(['', 'words', 'words,frequency', 'words,frequency,name']);
   });
 });
 
