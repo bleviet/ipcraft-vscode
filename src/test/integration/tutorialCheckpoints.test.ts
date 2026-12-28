@@ -303,7 +303,7 @@ describe('tutorial checkpoints', () => {
         [
           'SIM ?= ghdl',
           'TOPLEVEL_LANG = vhdl',
-          ...vhdl.map((f) => `VHDL_SOURCES += ${path.join(dir, f)}`),
+          ...vhdl.map((f) => `VHDL_SOURCES += ${path.join(dir, f).replace(/\\/g, '/')}`),
           `TOPLEVEL = ${TOP_ENTITY}`,
           'COCOTB_TEST_MODULES = episode_test',
           'export COCOTB_TEST_MODULES',

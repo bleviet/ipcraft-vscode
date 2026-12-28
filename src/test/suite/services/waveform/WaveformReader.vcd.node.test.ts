@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { fixture, hexValues, logicValues, read, times } from './readWaveform';
+import { removeWaveformFolder } from '../../../helpers/removeWaveformFolder';
 
 /** The declarations of `readBody`. */
 const DECLARATIONS = `$timescale 1 ns $end
@@ -24,7 +25,7 @@ describe('WaveformReader with VCD files', () => {
     folder = fs.mkdtempSync(path.join(os.tmpdir(), 'waveform-reader-vcd-'));
   });
   afterAll(() => {
-    fs.rmSync(folder, { recursive: true, force: true });
+    removeWaveformFolder(folder);
   });
 
   function readText(text: string) {

@@ -85,9 +85,13 @@ jobs:
           retention-days: 14
 
   browser-tests:
-    name: Browser tests
-    # Playwright 1.58 cannot install Chromium on ubuntu-latest (26.04).
-    runs-on: ubuntu-24.04
+    name: Browser tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Playwright 1.58 cannot install Chromium on ubuntu-latest (26.04).
+        os: [ubuntu-24.04, macos-latest]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -105,8 +109,13 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run compile
 
-      - name: Install Chromium
+      - name: Install Chromium with Linux dependencies
+        if: runner.os == 'Linux'
         run: npx playwright install --with-deps chromium
+
+      - name: Install Chromium
+        if: runner.os != 'Linux'
+        run: npx playwright install chromium
 
       - name: Run browser tests with parallel workers
         run: npm run test:browser
@@ -115,7 +124,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.os }}
           path: |
             test-results/
             playwright-report/
@@ -210,7 +219,13 @@ jobs:
         run: npm run test:e2e
 
   hdl-integration:
-    runs-on: ubuntu-latest
+    name: HDL simulation (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # GHDL has no macOS build for "latest", only for a named version.
+        os: [ubuntu-latest, macos-15, windows-latest]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -221,18 +236,61 @@ jobs:
           node-version: 20
           cache: npm
 
-      - name: Install open-source HDL tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ghdl iverilog verilator libxml2-utils
-          pip3 install --no-cache-dir cocotb pytest cocotbext-axi
-
       - run: npm ci
 
       # Webpack copies resources/bus_definitions into dist/, which the
       # fixture generator loads at runtime.
       - name: Build
         run: npm run compile
+
+      - name: Install open-source HDL tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ghdl iverilog verilator libxml2-utils
+
+      - name: Install Icarus Verilog and Verilator (macOS)
+        if: runner.os == 'macOS'
+        run: brew install icarus-verilog verilator
+
+      - name: Install GHDL (macOS)
+        if: runner.os == 'macOS'
+        uses: ghdl/setup-ghdl@v1
+        with:
+          version: 6.1.0
+          backend: llvm-jit
+
+      - name: Install open-source HDL tools (Windows)
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            which
+            mingw-w64-ucrt-x86_64-ghdl-mcode
+            mingw-w64-ucrt-x86_64-iverilog
+            mingw-w64-ucrt-x86_64-verilator
+            mingw-w64-ucrt-x86_64-libxml2
+
+      # In front of the PATH: otherwise make finds the bash.exe of WSL.
+      - name: Make the HDL tools available to all steps (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          "${{ steps.msys2.outputs.msys2-location }}\usr\bin" >> $env:GITHUB_PATH
+          "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin" >> $env:GITHUB_PATH
+          "VERILATOR_ROOT=${{ steps.msys2.outputs.msys2-location }}\ucrt64\share\verilator" >> $env:GITHUB_ENV
+
+      # After the PATH of MSYS2, so that its Python does not hide this one.
+      - uses: actions/setup-python@v7
+        if: runner.os != 'Linux'
+        with:
+          python-version: '3.12'
+
+      - name: Install cocotb
+        run: pip3 install --no-cache-dir cocotb pytest cocotbext-axi
 
       - name: Open-source integration suite
         env:

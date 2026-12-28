@@ -44,6 +44,7 @@
  */
 
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import * as jsYaml from 'js-yaml';
 import { parseHwTclContent as parseHwTclContentImpl } from '../../parser/HwTclParser';
@@ -61,7 +62,7 @@ const { fetchFixtures, FIXTURE_ROOT } = require('../../../scripts/fetchFixtures.
   FIXTURE_ROOT: string;
 };
 
-const FAILURE_LOG = path.join('/tmp', 'parser-failures.log');
+const FAILURE_LOG = path.join(os.tmpdir(), 'parser-failures.log');
 const STRICT = process.env.STRICT_REALWORLD === '1';
 
 type Kind = 'hw_tcl' | 'component_xml';

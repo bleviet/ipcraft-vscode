@@ -56,7 +56,7 @@ async function generate(c: Case, lang: Lang): Promise<Generated> {
   fs.mkdirSync(dir, { recursive: true });
   const srcDir = path.join(EXAMPLES, c.example);
   const source = fs.readFileSync(path.join(srcDir, `${c.example}.ip.yml`), 'utf8');
-  const stripped = source.replace(/^ {2,4}physicalPrefix: .*\n/m, '');
+  const stripped = source.replace(/^ {2,4}physicalPrefix: .*\r?\n/m, '');
   expect(stripped).not.toBe(source);
   const yamlPath = path.join(dir, `${c.example}.ip.yml`);
   fs.writeFileSync(yamlPath, stripped);

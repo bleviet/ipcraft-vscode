@@ -9,6 +9,7 @@ import * as path from 'path';
 import { WaveformReader } from '../../../../services/waveform/WaveformReader';
 import type { WaveformToWebviewMessage } from '../../../../shared/messages/waveform';
 import { openPanel } from './openPanel';
+import { removeWaveformFolder } from '../../../helpers/removeWaveformFolder';
 
 const ROOT = path.resolve(__dirname, '../../../../..');
 const FIXTURES = path.join(ROOT, 'src/test/fixtures/waveform');
@@ -40,7 +41,7 @@ describe('reload of an FST file', () => {
     folder = fs.mkdtempSync(path.join(os.tmpdir(), 'waveform-panel-'));
   });
   afterEach(() => {
-    fs.rmSync(folder, { recursive: true, force: true });
+    removeWaveformFolder(folder);
   });
 
   it('shows the values of the new run', async () => {

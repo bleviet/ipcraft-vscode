@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { WaveformReader } from '../../../../services/waveform/WaveformReader';
 import { fixture, hexValues, logicValues, read, times, wasm } from './readWaveform';
+import { removeWaveformFolder } from '../../../helpers/removeWaveformFolder';
 
 describe('WaveformReader', () => {
   let folder: string;
@@ -11,7 +12,7 @@ describe('WaveformReader', () => {
     folder = fs.mkdtempSync(path.join(os.tmpdir(), 'waveform-reader-'));
   });
   afterAll(() => {
-    fs.rmSync(folder, { recursive: true, force: true });
+    removeWaveformFolder(folder);
   });
   const write = (name: string, content: string | Uint8Array) => {
     const filePath = path.join(folder, name);

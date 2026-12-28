@@ -134,7 +134,7 @@ describe.each(CASES)('staging auto-merge of an edited core ($lang)', (c) => {
     // 3. Spec change: add a user port.
     const spec = fs.readFileSync(yamlPath, 'utf8');
     const withPort = spec.replace(
-      /^ports:\n/m,
+      /^ports:\r?\n/m,
       'ports:\n- name: dbg_out\n  direction: out\n  width: 1\n'
     );
     expect(withPort).not.toBe(spec);
