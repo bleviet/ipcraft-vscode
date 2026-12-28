@@ -141,6 +141,11 @@ While you drag, a line shows where the rows land and the group they go into is
 highlighted. Below the last row of a group, move the pointer to the left to drop
 them outside the group. `Escape` cancels.
 
+Colors help to follow a few signals among many. The menu has six of them, and a bar at the
+left edge marks each row that has one:
+
+![The context menu of a signal with six color swatches, and rows with a pink, a cyan, and a magenta wave](../images/waveform-colors-light.png)
+
 ## See which clock a signal belongs to
 
 Press `Shift+C`, or the clock button in the toolbar, to give each clock and its signals one color.

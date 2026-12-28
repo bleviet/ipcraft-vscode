@@ -379,6 +379,8 @@ To see how much of the device each block uses, turn on **Resources** in the
 toolbar. The viewer reads a utilization report that Vivado or Quartus wrote and
 shows its numbers on the blocks of the diagram. It does not run the tool.
 
+![Blocks with their resource usage above them, and the Resources tab comparing post-route with post-synthesis](../images/system-diagram-resources-light.png)
+
 Reports of AMD 7-series and Zynq-7000 devices (Vivado 2019.1 and later), of AMD
 UltraScale and UltraScale+ devices, and of Intel devices with ALMs, such as
 Cyclone V, or with logic elements, such as MAX 10 and Cyclone IV, are read in
@@ -415,8 +417,8 @@ capacity for that resource (for example a Quartus `.fit.rpt` attached without it
 `.fit.summary`), or the number is a sum of out-of-context runs (`Σ`), which is not
 placed on the device. The share of the design is left out for a block that uses
 none of the first resource. When neither share is known, the strip is one line.
-The layout always leaves room above each block for the two lines, so the strip
-does not cover the block above it.
+The layout leaves room above each block for the two lines. Where a wire runs
+between two blocks, the strip can cover the bottom edge of the block above it.
 
 With Resources on, **Export image** draws the strips above the blocks, so the
 image shows what the canvas shows.
@@ -608,6 +610,8 @@ numbers of added, removed, changed, renamed, moved and version-only changes (`+1
 a zero is dimmed; the renamed and the moved count appear only when there is one), and an **Exit compare** button. Click the chip or the numbers to open the
 **Changes** tab, the first tab of the bottom panel. The tab also opens by itself when
 a comparison starts.
+
+![A block design compared with HEAD: added, changed and removed blocks on the diagram, and the Changes tab below](../images/system-diagram-compare-light.png)
 
 The Changes tab lists one row per change:
 

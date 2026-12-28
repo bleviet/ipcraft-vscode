@@ -226,6 +226,27 @@ async function setupWaveClocks(page: Page): Promise<void> {
   await page.getByRole('row', { name: /avst_valid/ }).click();
 }
 
+/** Colors rows by the context menu and leaves the menu open on the last of them. */
+async function setupWaveColors(page: Page): Promise<void> {
+  await addWaveModule(page, 'u_axi4_lite');
+  await zoomBetweenCursors(page, [0.262, 0.8], 5);
+  await page.locator('.wave-scroller').evaluate((scroller) => scroller.scrollTo(0, 0));
+  const swatch = (color: string) =>
+    page.getByRole('group', { name: 'Color' }).getByRole('menuitemradio', { name: color });
+  const openMenu = (signal: string) =>
+    page.getByRole('row', { name: new RegExp(signal) }).click({ button: 'right' });
+  for (const [signal, color] of [
+    ['s_axil_awaddr', 'Pink'],
+    ['s_axil_wdata', 'Cyan'],
+    ['s_axil_bresp', 'Magenta'],
+  ]) {
+    await openMenu(signal);
+    await swatch(color).click();
+  }
+  await openMenu('s_axil_awaddr');
+  await showPointer(page, swatch('Pink'));
+}
+
 /** Draws a pointer at the centre of `target`, so a still frame shows where the user acts. */
 async function showPointer(page: Page, target: Locator): Promise<void> {
   const box = await target.boundingBox();
@@ -813,6 +834,14 @@ export const shots: Shot[] = [
     source: WAVEFORM_SOURCE,
     viewport: { width: 1400, height: 650 },
     setup: setupWaveClocks,
+  },
+  {
+    // The swatches of the context menu, with rows that already have a color.
+    id: 'waveform-colors',
+    harness: 'waveform',
+    source: WAVEFORM_SOURCE,
+    viewport: { width: 1400, height: 650 },
+    setup: setupWaveColors,
   },
   ...FRAMES.map(
     (frame): Shot => ({
