@@ -4,10 +4,10 @@ import { forEachEntry, type StreamRows } from '../../../../webview/waveform/logi
 import {
   EMPTY_ROW_LIST,
   reduceRowList,
-  selectedRadix,
   type RowList,
   type RowListAction,
 } from '../../../../webview/waveform/logic/rowList';
+import { selectedRadix } from '../../../../webview/waveform/logic/rowRadix';
 import { field, format, section } from './packetData';
 import { showEntries } from './showEntries';
 
@@ -35,6 +35,8 @@ const a = field('a', 0, 4);
 const b = field('b', 4, 4, { fields: [field('low', 4, 2), field('high', 6, 2)] });
 const c = field('c', 8, 4);
 const first = rowsOf('f', a, b);
+
+const collapseAll = (isCollapsed: boolean): RowListAction => ({ type: 'collapseAll', isCollapsed });
 
 const show = ({ entries }: RowList) => showEntries(entries);
 /** The visible row that shows this, by name or variable. */
@@ -301,6 +303,25 @@ describe('actions on rows of a packet format', () => {
     expect(selectedRadix(click(list, 1))).toEqual({ radix: 'binary', hasField: false });
   });
 
+  it('get the color of a selected group, or of the data alone', () => {
+    const colored = (list: RowList): string[] => {
+      const found: string[] = [];
+      forEachEntry(list.entries, (entry) => {
+        if ('color' in entry && entry.color) {
+          found.push(entry.kind === 'field' ? entry.field.name : entry.kind);
+        }
+      });
+      return found;
+    };
+    const setColor: RowListAction = { type: 'setColor', color: 'cyan' };
+    const grouped = run(packed, { type: 'selectAll' }, { type: 'group' }, setColor);
+    expect(colored(grouped)).toEqual([
+      ...['signal', 'signal', 'packet', 'a', 'b', 'low', 'high', 'signal'],
+    ]);
+    // A signal is no group: its fields keep their own.
+    expect(colored(run(click(packed, 1), setColor))).toEqual(['signal']);
+  });
+
   it('do not rename them', () => {
     expect(run(click(packed, 'a'), { type: 'startRename' }).renaming).toBeNull();
   });
@@ -416,4 +437,13 @@ describe('any edits of a format, on rows in any arrangement', () => {
       }
     }
   });
+});
+
+it('expands and collapses the data and the fields with all others', () => {
+  const start = run(EMPTY_ROW_LIST, add(1, 2), setPackets(first));
+  const expanded = run(start, collapseAll(false));
+  expect(show(expanded)).toEqual([['1', 'packet', 'a', ['b', 'low', 'high']], 2]);
+  const collapsed = run(expanded, collapseAll(true));
+  expect(show(collapsed)).toEqual([['1-', 'packet', 'a', ['b-', 'low', 'high']], 2]);
+  expect(collapsed.keys).toEqual([1, 2]);
 });

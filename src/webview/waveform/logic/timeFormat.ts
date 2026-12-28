@@ -61,11 +61,13 @@ export function formatTime(
   return `${sign}${padded.slice(0, shift)}${fraction && `.${fraction}`} ${unit.symbol}`;
 }
 
-/** The frequency whose period is `steps`, with up to six digits. */
-export function formatFrequency(steps: number, timescale: WaveTimescale): string {
-  const hertz = 1 / (Math.abs(steps) * timescale.factor * 10 ** timescale.exponent);
+/** The frequency whose period is `steps`, with up to so many digits. */
+export function formatFrequency(steps: number, timescale: WaveTimescale, digits = 6): string {
+  const exact = 1 / (Math.abs(steps) * timescale.factor * 10 ** timescale.exponent);
+  // Before the unit is found: 999.99 kHz with four digits is 1 MHz.
+  const hertz = Number(exact.toPrecision(digits));
   const unit =
     FREQUENCY_UNITS.find(({ scale }) => hertz >= scale * (1 - 1e-9)) ??
     FREQUENCY_UNITS[FREQUENCY_UNITS.length - 1];
-  return `${Number((hertz / unit.scale).toPrecision(6))} ${unit.symbol}`;
+  return `${Number((hertz / unit.scale).toPrecision(digits))} ${unit.symbol}`;
 }

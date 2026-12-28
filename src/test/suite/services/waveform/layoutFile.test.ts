@@ -6,6 +6,7 @@ const withRows = (rows: string) => `version: 1\nrows:\n${rows}`;
 
 const full: WaveLayout = {
   timeUnit: 'ps',
+  clockDomains: true,
   rows: [
     {
       group: 'u_video',
@@ -16,16 +17,19 @@ const full: WaveLayout = {
         {
           signal: 'tb.u_video.axis_tdata[63:0]',
           radix: 'binary',
+          color: 'magenta',
+          clock: 'tb.u_video.clk',
           collapsed: false,
           format: 'sample_block',
           rows: [
-            { packet: 'sample_block' },
+            { packet: 'sample_block', color: 'gray' },
             {
               group: 'mine',
               rows: [
                 {
                   field: 'header.id',
                   radix: 'unsigned',
+                  color: 'orange',
                   expanded: true,
                   rows: [{ field: 'header.id.low' }],
                 },
@@ -89,11 +93,13 @@ streams:
       const text = writeLayout({
         streams: [{ prefix: 'p', scope: 's' }],
         rows: [{ rows: [], collapsed: true, group: 'g' }],
+        clockDomains: true,
         timeUnit: 'us',
       });
       expect(text.match(/\w+(?=:)/g)).toEqual([
         'version',
         'timeUnit',
+        'clockDomains',
         'rows',
         'group',
         'collapsed',
@@ -102,6 +108,12 @@ streams:
         'scope',
         'prefix',
       ]);
+    });
+
+    it('has the clock domains only when they are shown, and reads what was typed', () => {
+      expect(writeLayout({ clockDomains: false, rows: [] })).toBe('version: 1\nrows: []\n');
+      expect(readLayout('version: 1\nclockDomains: false\nrows: []').clockDomains).toBe(false);
+      expect(readLayout('version: 1\nrows: []')).toEqual({ rows: [] });
     });
 
     it('leaves out what is absent or undefined', () => {
@@ -187,7 +199,7 @@ streams:
   describe('reading', () => {
     it('ignores unknown keys', () => {
       const layout = readLayout(
-        `${withRows('  - { signal: a, color: red, expanded: 7 }\n  - { divider: x, rows: 3 }')}
+        `${withRows('  - { signal: a, shape: 5, expanded: 7 }\n  - { divider: x, color: red }')}
 zoom: 3
 streams: [{ scope: tb, prefix: p, later: { a: 1 } }]`
       );
@@ -225,6 +237,8 @@ streams: [{ scope: tb, prefix: p, later: { a: 1 } }]`
       ['version: "1"\nrows: []', 'version: must be 1'],
       ['version: 1\ntimeUnit: s\nrows: []', 'timeUnit: must be one of fs, ps, ns, us, ms'],
       ['version: 1\ntimeUnit: 1\nrows: []', 'timeUnit: must be one of'],
+      ['version: 1\nclockDomains: 1\nrows: []', 'clockDomains: must be true or false'],
+      ['version: 1\nrows: [{ signal: a, clock: 7 }]', 'rows[0].clock: must be text'],
       ['version: 1', 'rows: is missing'],
       ['version: 1\nrows: a', 'rows: must be a list'],
       ['version: 1\nrows: []\nstreams: {}', 'streams: must be a list'],
@@ -246,6 +260,10 @@ streams: [{ scope: tb, prefix: p, later: { a: 1 } }]`
       [
         withRows('  - signal: a\n  - signal: b\n  - signal: c\n  - { signal: d, radix: octal }'),
         'rows[3].radix: must be one of hex, binary, unsigned, signed, ascii',
+      ],
+      [
+        withRows('  - { signal: a, rows: [{ packet: f, color: "url(//x)" }] }'),
+        'rows[0].rows[0].color: must be one of orange, green, cyan, blue, magenta, gray',
       ],
       [withRows('  - { signal: a, collapsed: 1 }'), 'rows[0].collapsed: must be true or false'],
       [withRows('  - { signal: a, format: 1 }'), 'rows[0].format: must be text'],

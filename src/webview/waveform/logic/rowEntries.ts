@@ -1,6 +1,6 @@
 /** The signals, dividers and groups of the wave area: a tree, shown as a list of rows. */
 
-import type { LayoutOrigin, LayoutRow } from '../../../shared/waveLayout';
+import type { LayoutColor, LayoutOrigin, LayoutRow } from '../../../shared/waveLayout';
 import type { PacketField } from './packetFields';
 import type { Radix } from './valueFormat';
 
@@ -27,6 +27,10 @@ export interface WaveSignal {
   /** Index into the variables of the hierarchy; a variable is shown at most once. */
   varIndex: number;
   radix: Radix;
+  /** Absent: that of its kind. */
+  color?: LayoutColor;
+  /** Full path of the clock that the user has chosen. The run need not have it. */
+  clock?: string;
   /** On the data of a stream with a packet format: what its members were made for. */
   source?: StreamRows;
   /** The packet row and the fields, with the dividers and groups that the user put between them. */
@@ -43,6 +47,7 @@ export interface WavePacket {
   id: number;
   /** Index of the stream in the message to the host. */
   stream: number;
+  color?: LayoutColor;
 }
 
 /** The radix of a field; `format` shows what its packet format says. */
@@ -56,6 +61,7 @@ export interface WaveField {
   stream: number;
   field: PacketField;
   radix: FieldRadix;
+  color?: LayoutColor;
   isCollapsed: boolean;
   /** The sub-fields, or the elements of an array. */
   members: readonly WaveEntry[];
@@ -100,6 +106,11 @@ export interface WaveGroup {
 /** An entry with a wave. */
 export type WaveSource = WaveSignal | WavePacket | WaveField;
 export type WaveEntry = WaveSource | WaveDivider | WaveGroup;
+
+export const hasWave = (entry: WaveEntry): entry is WaveSource =>
+  entry.kind !== 'group' && entry.kind !== 'divider';
+
+export const isSignal = (entry: WaveEntry): entry is WaveSignal => entry.kind === 'signal';
 
 const NO_MEMBERS: readonly WaveEntry[] = [];
 

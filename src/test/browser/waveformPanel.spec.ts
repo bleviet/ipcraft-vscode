@@ -222,10 +222,10 @@ test.describe('the signal panel', () => {
   }) => {
     await open(page);
     const hint = page.locator('.wave-hint');
-    await expect(hint).toContainText('Find a signal with Ctrl+F');
+    await expect(hint).toContainText('Double-click a signal or a module on the left');
     await expect(hint).not.toContainText('hidden');
     await hideButton(page).click();
-    await expect(hint).toContainText('The signal panel is hidden. Show it with B');
+    await expect(hint).toContainText('The signal panel is hidden.');
     await openRun(page, 2, DESIGN);
     await post(page, { type: 'fileChanged', canLoad: true });
     await expect(page.locator('.wave-file-bar')).toContainText('The file has changed.');

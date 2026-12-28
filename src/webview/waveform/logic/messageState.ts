@@ -3,6 +3,7 @@ import type {
   WaveformToWebviewMessage,
 } from '../../../shared/messages/waveform';
 import type { LayoutRow, LayoutTimeUnit } from '../../../shared/waveLayout';
+import { NO_CLOCKS, withDomains, type ClockState } from './clockState';
 import { readLayout, type LoadedLayout } from './layoutEntries';
 import { NO_PACKETS, packetsOfNextRun, reducePacketMessage, type PacketState } from './packetState';
 import { withSignals, type SignalPages } from './signalPages';
@@ -34,6 +35,9 @@ export interface OpenedState {
   layout?: LoadedLayout;
   /** How long a time step is, as chosen for a file that does not name its time unit. */
   timeUnit?: LayoutTimeUnit;
+  clocks: ClockState;
+  /** Waves have the colors of their clocks. */
+  isClockDomainsShown: boolean;
   /** The latest one. */
   notice?: Notice;
   /** The file is being read again. */
@@ -86,6 +90,8 @@ export function reduceWaveformMessage(
       supply: 'open',
       layout: before?.layout,
       timeUnit: message.timeUnit,
+      clocks: NO_CLOCKS,
+      isClockDomainsShown: message.clockDomainsShown === true,
     };
     return message.layout && !before ? withLayoutRows(opened, 0, message.layout) : opened;
   }
@@ -101,6 +107,10 @@ export function reduceWaveformMessage(
       return withLayoutRows(state, message.load, message.rows);
     case 'timeUnit':
       return { ...state, timeUnit: message.unit };
+    case 'clockDomainsShown':
+      return { ...state, isClockDomainsShown: message.isOn };
+    case 'clockDomains':
+      return { ...state, clocks: withDomains(state.clocks, message, state.run.tree.hierarchy) };
     case 'signals':
       return { ...state, signals: withSignals(state.signals, message.signals.map(indexStates)) };
     case 'fileChanged':

@@ -1,7 +1,9 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import type { WaveTimescale } from '../../../shared/messages/waveform';
 import { LAYOUT_TIME_UNITS, type LayoutTimeUnit } from '../../../shared/waveLayout';
+import { useLeavingFocus } from '../hooks/useLeavingFocus';
 import { timeStepLabel, timeUnitOf } from '../logic/timeStep';
+import type { WaveAction } from '../logic/waveKeys';
 import type { WaveView } from '../WaveView';
 import { CursorReadout } from './CursorReadout';
 
@@ -18,17 +20,7 @@ interface TimeStepListProps {
 
 function TimeStepList({ timescale, isChosen, onChoose, onLeave }: TimeStepListProps) {
   const listRef = useRef<HTMLSelectElement>(null);
-  const leave = useRef(onLeave);
-  leave.current = onLeave;
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    // Runs while the list is still in the page.
-    return () => {
-      if (document.activeElement === list) {
-        leave.current();
-      }
-    };
-  }, []);
+  useLeavingFocus(listRef, onLeave);
 
   return (
     <label className="wave-time-step" title={EXPLANATION}>
@@ -52,15 +44,28 @@ function TimeStepList({ timescale, isChosen, onChoose, onLeave }: TimeStepListPr
 
 interface WaveFooterProps extends TimeStepListProps {
   view: WaveView;
+  /** Why the last action did nothing; empty without a reason to tell. */
+  hint: string;
   /** The file does not name its time unit. */
   isTimescaleAssumed: boolean;
+  onAction: (action: WaveAction) => void;
 }
 
-/** The line below the waves: the times of the cursors, and the time step if the user can say it. */
-export function WaveFooter({ view, isTimescaleAssumed, ...timeStep }: WaveFooterProps) {
+/** The line below the waves: the times of the cursors, hints, and the time step if the user can say it. */
+export function WaveFooter({
+  view,
+  hint,
+  isTimescaleAssumed,
+  onAction,
+  ...timeStep
+}: WaveFooterProps) {
   return (
     <div className="wave-footer">
-      <CursorReadout view={view} timescale={timeStep.timescale} />
+      <CursorReadout view={view} timescale={timeStep.timescale} onAction={onAction} />
+      {/* Always there: assistive technology reads what changes in it. */}
+      <span role="status" className="wave-footer-hint" title={hint}>
+        {hint}
+      </span>
       {isTimescaleAssumed && <TimeStepList {...timeStep} />}
     </div>
   );

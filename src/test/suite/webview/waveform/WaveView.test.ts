@@ -130,6 +130,49 @@ describe('WaveView', () => {
     expect(view.getCursors().times[0]).toBe(100);
   });
 
+  it('says whether a jump found a time', () => {
+    const times = Float64Array.from([0, 100]);
+    expect(view.jump(times, 1)).toBe(true);
+    expect(view.jump(times, 1)).toBe(true);
+    expect(view.jump(times, 1)).toBe(false);
+    expect(view.jump(times, -1)).toBe(true);
+    const bit: WaveSignalData = {
+      ...{ signalId: 0, kind: 'binary', width: 1, times, values: Uint8Array.of(0, 1) },
+    };
+    expect(view.jumpToEdge(bit, 'falling', 1)).toBe(false);
+    expect(view.jumpToEdge(bit, 'rising', 1)).toBe(true);
+    expect(view.jumpToEdge(bit, 'rising', 1)).toBe(false);
+    expect(view.getCursors().times).toEqual([100, null]);
+  });
+
+  it('shows a cursor at the same zoom and makes it the active one', () => {
+    view.placeCursor(1, 800);
+    view.zoom(4, 0);
+    view.showCursor(1);
+    expect(view.getCursors().active).toBe(1);
+    expect(view.viewport).toEqual({ start: 675, end: 925 });
+    // One in view stays where it is.
+    view.placeCursor(0, 700);
+    view.showCursor(0);
+    expect(view.getCursors().active).toBe(0);
+    expect(view.viewport).toEqual({ start: 675, end: 925 });
+  });
+
+  it('places a cursor that it shall show, like the keys', () => {
+    view.showCursor(1);
+    expect(view.getCursors()).toEqual({ times: [null, 500], active: 1 });
+  });
+
+  it('shows both cursors, and nothing else with only one', () => {
+    view.placeCursor(0, 700);
+    view.showCursors();
+    expect(view.viewport).toEqual({ start: 0, end: 1000 });
+    view.placeCursor(1, 300);
+    view.zoom(8, 0);
+    view.showCursors();
+    expect(view.viewport).toEqual({ start: 250, end: 750 });
+  });
+
   it('jumps to a change inside the view when the cursor is not placed', () => {
     const times = Float64Array.from([100, 150, 201]);
     view.viewport = { start: 100.6, end: 200.4 };

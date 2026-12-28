@@ -44,7 +44,7 @@ const ROWS = [
   `1 data_9${BYTE}`,
 ];
 
-const saveButton = (page: Page) => page.getByRole('button', { name: 'Save the layout' });
+const saveButton = (page: Page) => page.getByRole('button', { name: 'Save the layout (Ctrl+S)' });
 const loadButton = (page: Page) => page.getByRole('button', { name: 'Load a layout' });
 const saved = (page: Page) => sentOf(page, 'saveLayout');
 

@@ -7,6 +7,7 @@ import {
   revealTime,
   scaleViewport,
   timeToX,
+  viewportAround,
   xToTime,
   zoomViewport,
   type Viewport,
@@ -64,6 +65,23 @@ describe('viewport', () => {
     expect(revealTime(viewport, 200, 1000)).toBe(viewport);
     expect(revealTime(viewport, 500, 1000)).toEqual({ start: 450, end: 550 });
     expect(revealTime(viewport, 990, 1000)).toEqual({ start: 900, end: 1000 });
+  });
+});
+
+describe('the range around two times', () => {
+  it('has a tenth of its width beside each, in any order', () => {
+    expect(viewportAround(300, 700, 1000)).toEqual({ start: 250, end: 750 });
+    expect(viewportAround(700, 300, 1000)).toEqual({ start: 250, end: 750 });
+  });
+
+  it('stays inside the file', () => {
+    expect(viewportAround(0, 400, 1000)).toEqual({ start: 0, end: 500 });
+    expect(viewportAround(600, 1000, 1000)).toEqual({ start: 500, end: 1000 });
+    expect(viewportAround(10, 990, 1000)).toEqual({ start: 0, end: 1000 });
+  });
+
+  it('has times that are close together in the middle', () => {
+    expect(viewportAround(500, 502, 1000)).toEqual({ start: 496, end: 506 });
   });
 });
 

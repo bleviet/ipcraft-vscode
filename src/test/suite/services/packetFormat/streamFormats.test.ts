@@ -7,7 +7,7 @@ import {
   streamFilter,
 } from '../../../../services/packetFormat/streamFormats';
 import type { WaveStream } from '../../../../shared/messages/waveform';
-import type { ResolvedFormat } from '../../../../shared/packetFormat';
+import { normalizePath, type ResolvedFormat } from '../../../../shared/packetFormat';
 import { builtinBusLibrary } from '../../../helpers/busLibrary';
 
 const library = builtinBusLibrary();
@@ -107,7 +107,7 @@ describe('assignmentFor', () => {
     const assignments = assignmentsOf(fs.readFileSync(ipFile, 'utf8'), ipFile, library);
     const example = stream({ scope: 'bus_protocols.u_video.u_axi4_stream' });
     expect(assignmentFor(example, assignments, library)).toMatchObject({
-      file: path.join(folder, 'streams.pkt.yml'),
+      file: normalizePath(path.join(folder, 'streams.pkt.yml')),
       name: 'sample_block',
     });
   });

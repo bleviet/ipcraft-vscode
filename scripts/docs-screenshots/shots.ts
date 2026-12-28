@@ -215,6 +215,17 @@ async function setupWavePackets(page: Page): Promise<void> {
   await zoomBetweenCursors(page, [0.316, 0.8], 6);
 }
 
+async function setupWaveClocks(page: Page): Promise<void> {
+  await addWaveModule(page, 'u_avalon_st');
+  await addWaveModule(page, 'u_axi4_lite');
+  await zoomBetweenCursors(page, [0.262, 0.8], 5);
+  await page.keyboard.press('Shift+C');
+  await page.getByRole('button', { name: /^axi_aclk/ }).waitFor();
+  // The rows of both clocks are in view then.
+  await page.locator('.wave-scroller').evaluate((scroller) => scroller.scrollTo(0, 0));
+  await page.getByRole('row', { name: /avst_valid/ }).click();
+}
+
 /** Draws a pointer at the centre of `target`, so a still frame shows where the user acts. */
 async function showPointer(page: Page, target: Locator): Promise<void> {
   const box = await target.boundingBox();
@@ -795,6 +806,13 @@ export const shots: Shot[] = [
     source: WAVEFORM_SOURCE,
     viewport: { width: 1400, height: 650 },
     setup: setupWavePackets,
+  },
+  {
+    id: 'waveform-clock-domains',
+    harness: 'waveform',
+    source: WAVEFORM_SOURCE,
+    viewport: { width: 1400, height: 650 },
+    setup: setupWaveClocks,
   },
   ...FRAMES.map(
     (frame): Shot => ({

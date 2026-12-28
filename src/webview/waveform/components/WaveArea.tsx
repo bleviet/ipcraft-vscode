@@ -3,12 +3,14 @@ import { flushSync } from 'react-dom';
 import type { WaveTimescale } from '../../../shared/messages/waveform';
 import type { MenuPosition } from '../../shared/hooks/useClampedMenuPosition';
 import { useHeldScroll } from '../hooks/useHeldScroll';
+import type { ClockDomains } from '../hooks/useClockDomains';
 import type { StreamChoices } from '../hooks/usePacketStreams';
 import { useRowLabels } from '../hooks/useRowLabels';
 import { useWaveDrag, type PressSignals } from '../hooks/useWaveDrag';
 import { useWaveWheel } from '../hooks/useWaveWheel';
 import { MIN_COLUMN_WIDTH, type ColumnWidths } from '../logic/columnWidths';
 import type { Place } from '../logic/moveEntries';
+import type { RunHierarchy } from '../logic/nextRun';
 import { movedText } from '../logic/movedText';
 import {
   HEADER_HEIGHT,
@@ -19,17 +21,20 @@ import {
   visibleRows,
   type RowRange,
 } from '../logic/rowGeometry';
-import { collapsedState, type WaveEntry } from '../logic/rowEntries';
+import { collapsedState } from '../logic/rowEntries';
 import { activeEntry, type RowList, type RowListAction } from '../logic/rowList';
 import { isLabelsKey, isMenuKey, waveKeyAction, type WaveAction } from '../logic/waveKeys';
+import type { WavePoint } from '../logic/wavePoint';
 import type { WaveRows } from '../logic/waveRows';
 import type { WaveView } from '../WaveView';
+import { ClockMenu } from './ClockMenu';
 import { ColumnResizer } from './ColumnResizer';
 import { DragLabel, DropLine, DropTarget } from './RowDragMarks';
 import { RowLabels } from './RowLabels';
 import { RowMenu } from './RowMenu';
 import { TimeSlider } from './TimeSlider';
 import { WavePane } from './WavePane';
+import { WavesMenu } from './WavesMenu';
 import { WaveTable } from './WaveTable';
 
 const MAX_COLUMN_WIDTH = 800;
@@ -42,12 +47,16 @@ interface WaveAreaProps {
   list: RowList;
   /** What to show of the rows of `list`. */
   rows: WaveRows;
-  /** What the user can pick for the stream of a row, if it has one. */
-  choicesFor: (entry: WaveEntry | null) => StreamChoices | null;
+  /** What the user can pick for the stream of the active row, if it has one. */
+  choices: StreamChoices | null;
+  /** Null while waves have no colors of clocks. */
+  domains: ClockDomains | null;
+  hierarchy: RunHierarchy;
   timescale: WaveTimescale;
   /** The widths the columns start with; resizing by the user takes over. */
   initialWidths: ColumnWidths;
-  isPanelShown: boolean;
+  /** Shows in the place of the waves while there are no rows. */
+  emptyWaves: React.ReactNode;
   /** Tells the runs of the file apart. */
   runId: number;
   /** Gets what the panel calls when a button goes down on an entry, which can be dragged here. */
@@ -66,10 +75,12 @@ export function WaveArea({
   view,
   list,
   rows,
-  choicesFor,
+  choices,
+  domains,
+  hierarchy,
   timescale,
   initialWidths,
-  isPanelShown,
+  emptyWaves,
   runId,
   pressSignalsRef,
   onDropSignals,
@@ -83,6 +94,8 @@ export function WaveArea({
   const [nameWidth, setNameWidth] = useState(initialWidths.name);
   const [valueWidth, setValueWidth] = useState(initialWidths.value);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
+  const [wavesMenu, setWavesMenu] = useState<{ at: MenuPosition; point: WavePoint } | null>(null);
+  const [clockMenu, setClockMenu] = useState<MenuPosition | null>(null);
   const [moved, setMoved] = useState('');
   const { renaming, reveal } = list;
   const latest = useRef({ list, rows });
@@ -105,6 +118,8 @@ export function WaveArea({
   const focusGrid = useCallback(() => gridRef.current?.focus({ preventScroll: true }), [gridRef]);
   const openMenu = useCallback((x: number, y: number) => setMenu({ x, y }), []);
   const closeMenu = useCallback(() => setMenu(null), []);
+  const closeClockMenu = useCallback(() => setClockMenu(null), []);
+  const closeWavesMenu = useCallback(() => setWavesMenu(null), []);
 
   const labels = useRowLabels({
     gridRef,
@@ -191,6 +206,9 @@ export function WaveArea({
       // The user must see what goes, or would not know that there is something to undo.
       const isUnseen = action.type === 'remove' && !rowsInView().some(rows.isSelected);
       onAction(isUnseen ? { type: 'reveal' } : action);
+    } else if (event.key === ' ') {
+      // Held down: the browser would scroll the rows.
+      event.preventDefault();
     }
   };
 
@@ -204,6 +222,17 @@ export function WaveArea({
     [focusGrid, dispatch, list.keys]
   );
 
+  /** The button that was used is often disabled then, and cannot keep the focus. */
+  const onHeaderAction = (action: WaveAction): void => {
+    onAction(action);
+    focusGrid();
+  };
+
+  const openWavesMenu = (event: React.MouseEvent, point: WavePoint): void => {
+    onPress(point.row);
+    setWavesMenu({ at: { x: event.clientX, y: event.clientY }, point });
+  };
+
   return (
     <>
       <div ref={areaRef} className="wave-area">
@@ -214,12 +243,14 @@ export function WaveArea({
               gridRef={gridRef}
               scrollerRef={scrollerRef}
               view={view}
+              entries={list.entries}
               rows={rows}
               renaming={renaming === null ? -1 : list.keys.indexOf(renaming)}
               nameWidth={nameWidth}
               valueWidth={valueWidth}
               drag={drag.shown}
               dispatch={dispatch}
+              onHeaderAction={onHeaderAction}
               onPress={drag.onPressRow}
               onView={onView}
               onMenu={openMenu}
@@ -233,9 +264,10 @@ export function WaveArea({
               view={view}
               rows={rows}
               timescale={timescale}
-              isPanelShown={isPanelShown}
+              emptyWaves={emptyWaves}
               onPress={onPress}
               onGrab={focusGrid}
+              onMenu={openWavesMenu}
             />
             <ColumnResizer
               label="Resize the name column"
@@ -265,10 +297,31 @@ export function WaveArea({
       {menu && (
         <RowMenu
           list={list}
-          choices={choicesFor(activeEntry(list))}
+          choices={choices}
+          onPickClock={domains?.clocks.length ? () => setClockMenu(menu) : undefined}
           position={menu}
           dispatch={dispatch}
           onClose={closeMenu}
+        />
+      )}
+      {clockMenu && domains && (
+        <ClockMenu
+          list={list}
+          domains={domains}
+          hierarchy={hierarchy}
+          timescale={timescale}
+          position={clockMenu}
+          dispatch={dispatch}
+          onClose={closeClockMenu}
+        />
+      )}
+      {wavesMenu && (
+        <WavesMenu
+          position={wavesMenu.at}
+          point={wavesMenu.point}
+          list={list}
+          onAction={onAction}
+          onClose={closeWavesMenu}
         />
       )}
     </>

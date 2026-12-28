@@ -38,13 +38,17 @@ const withoutIds = ({ history }: LayoutPage): unknown =>
 describe('the rows of a layout', () => {
   const design = file('tb.clk', 'tb.u.level[7:0]', 'tb.u.x', 'tb.u.y', 'tb.v.z', 'top');
   const rows: LayoutRow[] = [
-    { signal: 'top', radix: 'binary' },
+    { signal: 'top', radix: 'binary', color: 'magenta', clock: 'tb.clk' },
     {
       group: 'My group',
       rows: [
         { divider: '' },
         { signal: 'tb.u.level[7:0]', radix: 'signed' },
-        { group: 'Inner', collapsed: true, rows: signals('tb.v.z', 'tb.clk') },
+        {
+          group: 'Inner',
+          collapsed: true,
+          rows: [...signals('tb.v.z'), { signal: 'tb.clk', color: 'gray' }],
+        },
       ],
     },
     { divider: 'Output' },

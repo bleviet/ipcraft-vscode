@@ -16,12 +16,13 @@ function parentRow(nodes: TreeNode[], active: number): number | null {
   return null;
 }
 
-/** The keys of Vim for the arrows. */
-const VIM_ARROWS: Record<string, string> = {
+/** Keys that do the same as others: those of Vim for the arrows, and Space for Enter. */
+const SAME_KEYS: Record<string, string> = {
   h: 'ArrowLeft',
   j: 'ArrowDown',
   k: 'ArrowUp',
   l: 'ArrowRight',
+  ' ': 'Enter',
 };
 
 /** What a key does in the signal tree; `active` is the index of the active row, or -1. */
@@ -34,7 +35,7 @@ export function treeKeyResult(
   if (nodes.length === 0) {
     return null;
   }
-  const key = VIM_ARROWS[pressed.toLowerCase()] ?? pressed;
+  const key = SAME_KEYS[pressed.toLowerCase()] ?? pressed;
   if (key === 'ArrowDown') {
     return { type: 'move', direction: 1 };
   }

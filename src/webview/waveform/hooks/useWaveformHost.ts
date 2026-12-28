@@ -18,7 +18,7 @@ export type RunRequest = WithoutRun<WaveformToExtensionMessage>;
 /** What the page tells and asks the host about the layout on show. */
 export type LayoutRequest = Extract<
   WaveformToExtensionMessage,
-  { type: 'saveLayout' | 'showLayout' | 'loadLayout' | 'chooseTimeUnit' }
+  { type: 'saveLayout' | 'showLayout' | 'loadLayout' | 'chooseTimeUnit' | 'toggleClockDomains' }
 >;
 
 export interface WaveformHost {

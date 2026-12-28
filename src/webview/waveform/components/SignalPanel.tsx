@@ -95,7 +95,9 @@ export function SignalPanel({
     if (next.delete(scope)) {
       const shown = new Set(flattenTree(tree, next).map(nodeKey));
       const header = nodeKey({ kind: 'scope', index: scope });
-      setSelection((previous) => previous && hideKeys(previous, (key) => !shown.has(key), header));
+      setSelection(
+        (previous) => previous && hideKeys(previous, (key) => (shown.has(key) ? key : header))
+      );
     } else {
       next.add(scope);
     }
@@ -132,6 +134,10 @@ export function SignalPanel({
     }
     const result = treeKeyResult(event.key, nodes, active, expanded);
     if (!result) {
+      if (event.key === ' ') {
+        // The browser would scroll the list.
+        event.preventDefault();
+      }
       return;
     }
     event.preventDefault();

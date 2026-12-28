@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useRef } from 'react';
+import { useLeavingFocus } from '../hooks/useLeavingFocus';
 
 interface ReloadButtonProps {
   /** Takes the focus when it appears. */
@@ -10,18 +11,7 @@ interface ReloadButtonProps {
 
 export function ReloadButton({ autoFocus, onReload, onLeave }: ReloadButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const leave = useRef(onLeave);
-  leave.current = onLeave;
-
-  useLayoutEffect(() => {
-    const button = buttonRef.current;
-    // Runs while the button is still in the page.
-    return () => {
-      if (document.activeElement === button) {
-        leave.current?.();
-      }
-    };
-  }, []);
+  useLeavingFocus(buttonRef, onLeave);
 
   return (
     <button

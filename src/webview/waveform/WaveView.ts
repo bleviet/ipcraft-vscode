@@ -12,6 +12,7 @@ import {
   revealTime,
   scaleViewport,
   stepsPerPixel,
+  viewportAround,
   zoomViewport,
   type Viewport,
 } from './logic/viewport';
@@ -182,22 +183,42 @@ export class WaveView {
     }
   }
 
-  /** Moves the active cursor to the next or previous change and shows it. */
-  jump(times: Float64Array, direction: 1 | -1): void {
+  /** Makes a cursor the active one and brings it into view at the same zoom. */
+  showCursor(cursor: CursorIndex): void {
+    this.activateCursor(cursor);
+    const time = activeTime(this.cursors);
+    if (time !== null) {
+      this.show(revealTime(this.viewport, time, this.endTime));
+    }
+  }
+
+  /** Shows both cursors, if they are placed. */
+  showCursors(): void {
+    const [first, second] = this.cursors.times;
+    if (first !== null && second !== null) {
+      this.show(viewportAround(first, second, this.endTime));
+    }
+  }
+
+  /**
+   * Moves the active cursor to the next or previous change and shows it. Returns whether there is
+   * one.
+   */
+  jump(times: Float64Array, direction: 1 | -1): boolean {
     const find = direction === 1 ? nextChange : previousChange;
-    this.jumpTo(direction, (from) => find(times, from));
+    return this.jumpTo(direction, (from) => find(times, from));
   }
 
   /** The same for the edges of a signal of one bit. */
-  jumpToEdge(data: WaveSignalData, edge: Edge, direction: 1 | -1): void {
-    this.jumpTo(direction, (from) => findEdge(data, edge, from, direction));
+  jumpToEdge(data: WaveSignalData, edge: Edge, direction: 1 | -1): boolean {
+    return this.jumpTo(direction, (from) => findEdge(data, edge, from, direction));
   }
 
   /**
    * Moves the active cursor to the time that `find` gives for its own, if any, and shows it. A
    * cursor that is not placed yet starts from the edge of the visible range.
    */
-  private jumpTo(direction: 1 | -1, find: (from: number) => number | null): void {
+  private jumpTo(direction: 1 | -1, find: (from: number) => number | null): boolean {
     const { viewport } = this;
     const from =
       activeTime(this.cursors) ??
@@ -208,6 +229,7 @@ export class WaveView {
       this.placeCursor(this.cursors.active, time);
       this.show(revealTime(viewport, time, this.endTime));
     }
+    return time !== null;
   }
 
   private zoomAnchor(x: number | undefined): number {

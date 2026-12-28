@@ -98,7 +98,9 @@ export function paintWaves(
       continue;
     }
     if (isLoaded(row)) {
-      paintRow(painter, row, scene.viewport, topOf(index), rowHeight);
+      const color = scene.rows.colorAt(index);
+      const chosen = color && palette.colors[color];
+      paintRow(painter, row, scene.viewport, topOf(index), rowHeight, chosen);
     } else {
       context.fillStyle = palette.muted;
       context.fillText(

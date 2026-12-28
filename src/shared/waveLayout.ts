@@ -8,11 +8,18 @@ export type LayoutRadix = 'hex' | 'binary' | 'unsigned' | 'signed' | 'ascii';
 export const LAYOUT_TIME_UNITS = ['fs', 'ps', 'ns', 'us', 'ms'] as const;
 export type LayoutTimeUnit = (typeof LAYOUT_TIME_UNITS)[number];
 
+/** The colors that a wave can have instead of that of its kind; a theme gives their values. */
+export const LAYOUT_COLORS = ['orange', 'green', 'cyan', 'blue', 'magenta', 'gray'] as const;
+export type LayoutColor = (typeof LAYOUT_COLORS)[number];
+
 export interface LayoutSignal {
   /** Names of the scopes from the root and of the variable, joined by dots, and the range if any. */
   signal: string;
   /** Absent: `hex`. */
   radix?: LayoutRadix;
+  color?: LayoutColor;
+  /** Full path of the clock that the user has chosen for it. Absent: as its changes say. */
+  clock?: string;
   /** For the data of a stream: its packet rows are hidden. */
   collapsed?: boolean;
   /** For the data of a stream: the name of the packet format that `rows` belong to. */
@@ -46,6 +53,7 @@ export interface LayoutDivider {
 /** The packet row, with the name of its format; only below the data of a stream. */
 export interface LayoutPacket {
   packet: string;
+  color?: LayoutColor;
 }
 
 /** A field of a packet format; only below the data of a stream. */
@@ -54,6 +62,7 @@ export interface LayoutField {
   field: string;
   /** Absent: as the packet format says. */
   radix?: LayoutRadix;
+  color?: LayoutColor;
   /** Fields with rows below are collapsed unless this is true. */
   expanded?: boolean;
   /** The rows below. Absent when they are as the format gives them; empty when all are removed. */
@@ -80,6 +89,8 @@ export interface WaveLayout {
    * it here; the page gets it with `opened` and `timeUnit`.
    */
   timeUnit?: LayoutTimeUnit;
+  /** Waves have the colors of their clocks. Handled like `timeUnit`. */
+  clockDomains?: boolean;
   rows: LayoutRow[];
   /** Only the host reads and writes these. */
   streams?: LayoutStream[];

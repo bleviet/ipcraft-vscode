@@ -18,16 +18,21 @@ function areAsGiven(entries: readonly WaveEntry[], fields: readonly PacketField[
         entry.kind === 'field' &&
         entry.field.path === fields[at].path &&
         entry.radix === 'format' &&
+        entry.color === undefined &&
         entry.isCollapsed &&
         areAsGiven(entry.members, entry.field.members)
     )
   );
 }
 
-function fieldRow({ field, radix, isCollapsed, members }: WaveField, format: string): LayoutField {
+function fieldRow(
+  { field, radix, color, isCollapsed, members }: WaveField,
+  format: string
+): LayoutField {
   return {
     field: field.path,
     ...(radix !== 'format' && { radix }),
+    ...(color && { color }),
     ...(!isCollapsed && { expanded: true }),
     ...(!areAsGiven(members, field.members) && { rows: packetLayout(members, format) }),
   };
@@ -37,7 +42,7 @@ function packetLayout(entries: readonly WaveEntry[], format: string): LayoutRow[
   return entries.flatMap((entry): LayoutRow[] => {
     switch (entry.kind) {
       case 'packet':
-        return [{ packet: format }];
+        return [{ packet: format, ...(entry.color && { color: entry.color }) }];
       case 'field':
         return [fieldRow(entry, format)];
       case 'divider':
@@ -63,7 +68,8 @@ export function rowsToSave({ source, members = [], saved }: WaveSignal): SavedRo
     return saved;
   }
   const [first, ...others] = members;
-  const isGiven = first?.kind === 'packet' && areAsGiven(others, source!.fields);
+  const isGiven =
+    first?.kind === 'packet' && first.color === undefined && areAsGiven(others, source!.fields);
   return isGiven ? saved : { format, rows: packetLayout(members, format) };
 }
 
@@ -91,7 +97,8 @@ export function savedEntries(
       if ('packet' in row) {
         const isFirst = !hasPacket;
         hasPacket = true;
-        return isFirst ? [{ kind: 'packet', id: takeId(), stream }] : [];
+        const { color } = row;
+        return isFirst ? [{ kind: 'packet', id: takeId(), stream, ...(color && { color }) }] : [];
       }
       if ('divider' in row) {
         return [{ kind: 'divider', id: takeId(), name: row.divider }];
@@ -114,10 +121,13 @@ export function savedEntries(
       }
       found++;
       byPath.delete(row.field);
-      const { radix = 'format', expanded = false } = row;
+      const { radix = 'format', color, expanded = false } = row;
       const id = takeId();
       const members = read(row.rows ?? field.members.map(({ path }) => ({ field: path })));
-      return [{ kind: 'field', id, stream, field, radix, isCollapsed: !expanded, members }];
+      const isCollapsed = !expanded;
+      return [
+        { kind: 'field', id, stream, field, radix, ...(color && { color }), isCollapsed, members },
+      ];
     });
   const entries = read(rows);
   return named > 0 && found === 0 ? undefined : entries;

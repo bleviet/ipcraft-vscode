@@ -84,6 +84,17 @@ export function revealTime(viewport: Viewport, time: number, endTime: number): V
   return clampViewport(time - span / 2, span, endTime);
 }
 
+/** The part of the range beside each of two times that are shown together. */
+const ROOM = 0.1;
+
+/** Shows two times with some room beside them, as far as the file has it. */
+export function viewportAround(first: number, second: number, endTime: number): Viewport {
+  const wanted = Math.abs(second - first) / (1 - 2 * ROOM);
+  // The span is clamped first, so the times stay in the middle of the narrowest range.
+  const { end: span } = clampViewport(0, wanted, endTime);
+  return clampViewport((first + second - span) / 2, span, endTime);
+}
+
 /** A range as the user has chosen it, for the runs that follow: the full one has no end. */
 export function chosenViewport(viewport: Viewport, endTime: number): Viewport {
   return viewport.start <= 0 && viewport.end >= endTime ? { start: 0, end: Infinity } : viewport;

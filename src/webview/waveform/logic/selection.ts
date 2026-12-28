@@ -132,24 +132,19 @@ export function selectAll(selection: Selection, order: readonly number[]): Selec
   return { keys: new Set(order), active: selection.active ?? order[0], anchor: order[0] };
 }
 
-/** Drops the entries that `hide` hides below `parent`, which takes over from a hidden active one. */
-export function hideKeys(
-  selection: Selection,
-  isHidden: (key: number) => boolean,
-  parent: number
-): Selection {
-  const { active, anchor } = selection;
-  const keys = new Set([...selection.keys].filter((key) => !isHidden(key)));
-  if (keys.size === selection.keys.size && (anchor === null || !isHidden(anchor))) {
+/**
+ * Drops hidden entries. Only what hides the active one gets selected, as it takes over from it.
+ * @param shownFor the entry itself, or for a hidden one the entry that hides it.
+ */
+export function hideKeys(selection: Selection, shownFor: (key: number) => number): Selection {
+  const keys = new Set([...selection.keys].filter((key) => shownFor(key) === key));
+  const active = selection.active === null ? null : shownFor(selection.active);
+  const anchor = selection.anchor === null ? null : shownFor(selection.anchor);
+  if (keys.size === selection.keys.size && anchor === selection.anchor) {
     return selection;
   }
-  const isActiveHidden = active !== null && isHidden(active);
-  if (isActiveHidden) {
-    keys.add(parent);
+  if (active !== null && active !== selection.active) {
+    keys.add(active);
   }
-  return {
-    keys,
-    active: isActiveHidden ? parent : active,
-    anchor: anchor !== null && isHidden(anchor) ? parent : anchor,
-  };
+  return { keys, active, anchor };
 }

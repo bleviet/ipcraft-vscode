@@ -1,5 +1,5 @@
 import type { WaveSignalData } from '../../../../shared/messages/waveform';
-import { findEdge } from '../../../../webview/waveform/logic/edges';
+import { findEdge, hasEdges } from '../../../../webview/waveform/logic/edges';
 
 /** A signal of one bit whose values change every 10 steps, from 0 on. */
 const logic = (bits: string): WaveSignalData => ({
@@ -15,6 +15,15 @@ const binary = (bits: number[]): WaveSignalData => ({
   width: 1,
   times: Float64Array.from(bits, (_, i) => i * 10),
   values: Uint8Array.from(bits),
+});
+
+it('says which signals can have edges', () => {
+  const times = Float64Array.of(0);
+  expect(hasEdges(binary([0]))).toBe(true);
+  expect(hasEdges(logic('x'))).toBe(true);
+  expect(hasEdges({ ...binary([0]), width: 2 } as WaveSignalData)).toBe(false);
+  expect(hasEdges({ signalId: 0, kind: 'event', times })).toBe(false);
+  expect(hasEdges({ signalId: 0, kind: 'real', times, values: Float64Array.of(1) })).toBe(false);
 });
 
 describe('findEdge', () => {

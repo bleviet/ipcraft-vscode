@@ -87,6 +87,30 @@ describe('WaveformSession', () => {
     await expect(beats).resolves.toBe('the beats');
   });
 
+  it('answers a request for clock domains, in the order of the others', async () => {
+    const { session, opened, worker } = openSession();
+    worker.emit('message', { type: 'opened', waveform });
+    await opened;
+    const loaded = session.loadSignals([1]);
+    const domains = session.loadClockDomains([1, 2]);
+    expect(worker.postMessage).toHaveBeenLastCalledWith({
+      type: 'clockDomains',
+      signalIds: [1, 2],
+    });
+    worker.emit('message', { type: 'signals', signals: ['one'] });
+    const answer = { clocks: ['a clock'], domains: ['a domain'] };
+    worker.emit('message', { type: 'clockDomains', ...answer });
+    await expect(loaded).resolves.toEqual(['one']);
+    await expect(domains).resolves.toEqual(answer);
+
+    const next = session.loadClockDomains([]);
+    worker.emit('message', { type: 'clockDomains', ...answer, isIncomplete: true });
+    await expect(next).resolves.toEqual({ ...answer, isIncomplete: true });
+    const failing = session.loadClockDomains([3]);
+    worker.emit('error', new Error('trap'));
+    await expect(failing).rejects.toThrow('trap');
+  });
+
   it('rejects pending and later calls after a crash, with the first error', async () => {
     const { session, opened, worker } = openSession();
     const load = session.loadSignals([1]);

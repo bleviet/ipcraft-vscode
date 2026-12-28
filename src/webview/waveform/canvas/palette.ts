@@ -1,3 +1,5 @@
+import { LAYOUT_COLORS, type LayoutColor } from '../../../shared/waveLayout';
+
 /** The colors of the canvas, defined as custom properties in waveform.css from the theme. */
 export interface Palette {
   background: string;
@@ -11,6 +13,8 @@ export interface Palette {
   lane: string;
   unknown: string;
   highZ: string;
+  /** Those that the user can give to a wave. */
+  colors: Record<LayoutColor, string>;
   fontFamily: string;
 }
 
@@ -29,6 +33,9 @@ export function readPalette(element: HTMLElement): Palette {
     lane: read('lane'),
     unknown: read('unknown'),
     highZ: read('high-z'),
+    colors: Object.fromEntries(
+      LAYOUT_COLORS.map((color) => [color, read(`color-${color}`)])
+    ) as Palette['colors'],
     fontFamily: read('font'),
   };
 }

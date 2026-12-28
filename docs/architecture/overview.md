@@ -123,7 +123,7 @@ webview                     React for the lists, a canvas for the waves
 | Message contract | `src/shared/messages/waveform.ts` |
 | Custom editor provider (`ipcraft.waveformViewer`, `priority: default`) | `src/providers/WaveformViewerProvider.ts` |
 | Panel, packet formats of streams, and layout files | `src/providers/waveform/` |
-| Worker, reader, search for beats, file watch, and text of a layout file | `src/services/waveform/` |
+| Worker, reader, search for beats and clock domains, file watch, and text of a layout file | `src/services/waveform/` |
 | Reader for the file formats | `wasm/waveform/`, built into `resources/waveform.wasm` |
 | Format of a layout | `src/shared/waveLayout.ts` |
 | Webview | `src/webview/waveform/`, see [Webview Architecture](webview.md#waveform-viewer-application) |
@@ -143,9 +143,31 @@ These decisions keep large files usable:
   reload the old session goes on until the new one is open.
 - **A layout is one unit.** Rows, file, packet formats, and clocks of a layout change
   together, also when undo goes back over a load (`ShownLayout.ts`, `LayoutUnit.ts`).
-  The page owns the rows, the host the file, the choices for the streams, and the time step.
+  The page owns the rows. The host owns the file, the choices for the streams, the time step,
+  and whether the colors of the clock domains are on.
 - **The time step can be a guess.** GHW and VCD files may not name theirs. The reader says so
   (`isTimescaleAssumed`), and the user can choose it. The choice changes labels only.
+
+### Clock domains
+
+A waveform file does not name the clock of a signal, so the worker concludes it from the times of
+the changes. These modules in `src/services/waveform/` do it, without VS Code or files:
+
+| Module | Responsibility |
+|---|---|
+| `clocks.ts` | Finds the clocks by name and regular edges |
+| `clockDomains.ts` | Answers for a list of signals, and picks the clock among those near a signal and all others |
+| `clockFits.ts` | How well the edges of a clock explain the changes of a signal, and how sure that is |
+| `clockEdges.ts` | Searches and compares lists of edges |
+| `loadInBlocks.ts` | Loads signals a few at a time, to limit the memory |
+
+`loadClockDomains` names signals, and `clockDomains` answers with the clocks and one small result for
+each signal, so no values are sent for it. The worker looks for the clocks at the first request and
+keeps their edges. It answers requests in their order, so the page asks for waves first.
+
+The limits, `CLOCK_LIMITS`, are those of memory and time. When one may have left out a clock, the
+answer has `isIncomplete`. Rules and their reasons:
+`docs/superpowers/specs/2026-12-28-waveform-clock-domains-design.md`.
 
 ### The readers
 

@@ -1,12 +1,13 @@
-/** The keys and wheel gestures of the wave area. */
+/** What the user can do in the waves, and the keys and wheel gestures for it. */
 
 import type { Edge } from './edges';
 import type { WaveEntry } from './rowEntries';
 import type { RowHistoryAction } from './rowHistory';
 
 export type WaveAction =
-  | { type: 'zoomIn' }
-  | { type: 'zoomOut' }
+  /** Around `x`, in pixels from the left end of the waves; without it around the active cursor. */
+  | { type: 'zoomIn'; x?: number }
+  | { type: 'zoomOut'; x?: number }
   /** Centers the active cursor and zooms in. */
   | { type: 'zoomInAtCursor' }
   | { type: 'fit' }
@@ -17,11 +18,21 @@ export type WaveAction =
   /** To the start (-1) or the end (1) of the file. */
   | { type: 'panToEnd'; direction: 1 | -1 }
   | { type: 'activateCursor'; cursor: 0 | 1 }
+  /** Also makes it the active one. */
+  | { type: 'placeCursor'; cursor: 0 | 1; time: number }
+  /** Brings a cursor into view and makes it the active one. */
+  | { type: 'showCursor'; cursor: 0 | 1 }
+  /** Shows the time from one cursor to the other. */
+  | { type: 'showCursors' }
   | { type: 'search' }
   /** Hides or shows the signal panel. */
   | { type: 'togglePanel' }
   /** For the stream of the active row; its clock comes first when that is missing. */
   | { type: 'pickPacketFormat' }
+  /** Shows or hides the colors of the clocks. */
+  | { type: 'toggleClockDomains' }
+  /** Shows the list of keys and mouse actions. */
+  | { type: 'showKeys' }
   | { type: 'leave' }
   | RowHistoryAction;
 
@@ -50,6 +61,17 @@ export function isReloadKey(press: KeyPress): boolean {
 /** Ctrl+S or Cmd+S, and with Shift for another file. */
 export function isSaveKey(press: KeyPress): boolean {
   return (press.ctrlKey || press.metaKey) && !press.altKey && press.key.toLowerCase() === 's';
+}
+
+/** Ctrl+F or Cmd+F. */
+export function isFindKey(press: KeyPress): boolean {
+  const isCommand = (press.ctrlKey || press.metaKey) && !press.altKey && !press.shiftKey;
+  return isCommand && press.key.toLowerCase() === 'f';
+}
+
+/** The question mark, which is on another key and with or without Shift on each keyboard. */
+export function isHelpKey({ key, ctrlKey, metaKey, altKey }: KeyPress): boolean {
+  return key === '?' && !ctrlKey && !metaKey && !altKey;
 }
 
 /** Undo with Ctrl+Z, redo with Ctrl+Y or Ctrl+Shift+Z; on macOS with Cmd. */
@@ -81,6 +103,8 @@ const EDGES: Record<string, Edge> = { r: 'rising', f: 'falling' };
 const ACTIONS: Record<string, WaveAction> = {
   i: { type: 'zoomIn' },
   o: { type: 'zoomOut' },
+  '+': { type: 'zoomIn' },
+  '-': { type: 'zoomOut' },
   c: { type: 'zoomInAtCursor' },
   a: { type: 'fit' },
   h: { type: 'jump', direction: -1 },
@@ -98,16 +122,16 @@ const ACTIONS: Record<string, WaveAction> = {
   b: { type: 'togglePanel' },
   p: { type: 'pickPacketFormat' },
   escape: { type: 'leave' },
+  enter: { type: 'collapse' },
 };
 
+/** With Shift and C; C alone zooms. */
+const TOGGLE_CLOCKS: WaveAction = { type: 'toggleClockDomains' };
+
 /** The keys that depend on what the active row shows. */
-const KIND_ACTIONS: Record<WaveEntry['kind'], Record<string, WaveAction>> = {
-  signal: { enter: { type: 'collapse' } },
-  packet: {},
-  field: { enter: { type: 'collapse' } },
+const KIND_ACTIONS: Partial<Record<WaveEntry['kind'], Record<string, WaveAction>>> = {
   divider: { f2: { type: 'startRename' } },
   group: {
-    enter: { type: 'collapse' },
     arrowleft: { type: 'collapse', isCollapsed: true },
     arrowright: { type: 'collapse', isCollapsed: false },
     h: { type: 'collapse', isCollapsed: true },
@@ -118,14 +142,20 @@ const KIND_ACTIONS: Record<WaveEntry['kind'], Record<string, WaveAction>> = {
 
 /**
  * A held key must not go on removing rows, more than the user meant to, opening lists, or hiding
- * and showing the signal panel. Nor must it leave when its first press ended something else.
+ * and showing the signal panel or the colors of the clocks. Nor must it leave when its first press
+ * ended something else.
  */
 const ONCE: ReadonlySet<WaveAction['type']> = new Set([
   'remove',
   'pickPacketFormat',
   'togglePanel',
+  'toggleClockDomains',
   'leave',
 ]);
+
+/** Collapsing without a state changes it each time. */
+const isOnce = (action: WaveAction): boolean =>
+  ONCE.has(action.type) || (action.type === 'collapse' && action.isCollapsed === undefined);
 
 /** @param activeKind what the active row shows. */
 export function waveKeyAction(
@@ -145,8 +175,8 @@ export function waveKeyAction(
   if (press.key === 'Tab') {
     return { type: 'jump', direction: press.shiftKey ? -1 : 1 };
   }
-  // Lowercase, so the letters also work with Caps Lock on.
-  const key = press.key.toLowerCase();
+  // Lowercase, so the letters also work with Caps Lock on. Space does the same as Enter.
+  const key = press.key === ' ' ? 'enter' : press.key.toLowerCase();
   const step = ROW_STEPS[key];
   if (step) {
     return { type: 'move', direction: step, isExtending: press.shiftKey };
@@ -158,8 +188,11 @@ export function waveKeyAction(
   if (key === 'g') {
     return { type: press.shiftKey ? 'ungroup' : 'group' };
   }
-  const action = KIND_ACTIONS[activeKind ?? 'signal'][key] ?? ACTIONS[key] ?? null;
-  return press.repeat && action && ONCE.has(action.type) ? null : action;
+  const action =
+    key === 'c' && press.shiftKey
+      ? TOGGLE_CLOCKS
+      : (KIND_ACTIONS[activeKind ?? 'signal']?.[key] ?? ACTIONS[key] ?? null);
+  return press.repeat && action && isOnce(action) ? null : action;
 }
 
 /** Whether a key shows the labels of the rows. */
