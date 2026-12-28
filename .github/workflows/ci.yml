@@ -91,7 +91,7 @@ jobs:
       fail-fast: false
       matrix:
         # Playwright 1.58 cannot install Chromium on ubuntu-latest (26.04).
-        os: [ubuntu-24.04, macos-latest]
+        os: [ubuntu-24.04, macos-15]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -258,7 +258,8 @@ jobs:
         uses: ghdl/setup-ghdl@v1
         with:
           version: 6.1.0
-          backend: llvm-jit
+          # llvm-jit crashes on macOS when cocotb ends the simulation.
+          backend: llvm
 
       - name: Install open-source HDL tools (Windows)
         if: runner.os == 'Windows'

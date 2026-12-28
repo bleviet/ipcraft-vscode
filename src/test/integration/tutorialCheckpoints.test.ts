@@ -266,7 +266,10 @@ describe('tutorial checkpoints', () => {
       const tbDir = path.join(generatedFor(compiled[0]).dir, 'tb');
       const resultsXml = path.join(tbDir, 'results.xml');
       fs.rmSync(resultsXml, { force: true });
-      const run = spawnSync('python3', ['-m', 'pytest', '-q', tbDir], {
+      // Started from another drive, pytest visits every folder beside tbDir, also those that
+      // other tests are deleting.
+      const run = spawnSync('python3', ['-m', 'pytest', '-q'], {
+        cwd: tbDir,
         encoding: 'utf8',
         timeout: 150_000,
         env: { ...process.env, SIM: 'ghdl', WAVES: '0' },
