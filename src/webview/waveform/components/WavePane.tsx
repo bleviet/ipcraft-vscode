@@ -4,10 +4,11 @@ import { paintWaves } from '../canvas/paintWaves';
 import { useCursorDrag } from '../hooks/useCursorDrag';
 import { usePanDrag } from '../hooks/usePanDrag';
 import { usePalette } from '../hooks/usePalette';
-import { HEADER_HEIGHT } from '../logic/rowGeometry';
-import { isVisible, stepsPerPixel, timeToColumn } from '../logic/viewport';
+import { stepsPerPixel } from '../logic/viewport';
+import { wavePointAt, type WavePoint } from '../logic/wavePoint';
 import type { WaveRows } from '../logic/waveRows';
 import type { WaveView } from '../WaveView';
+import { CursorMarks } from './CursorMarks';
 
 export const WAVE_PANE_ID = 'wave-pane';
 
@@ -17,30 +18,14 @@ interface WavePaneProps {
   view: WaveView;
   rows: WaveRows;
   timescale: WaveTimescale;
-  isPanelShown: boolean;
+  /** Shows in the place of the waves while there are no rows. */
+  emptyWaves: React.ReactNode;
   /** The primary button went down, on a row or (null) beside them. */
   onPress: (row: number | null) => void;
   /** The middle button went down, which pans. */
   onGrab: () => void;
-}
-
-/** Moves the lines of both cursors to the pixel column in which the waves show their time. */
-function placeCursorLines(lines: (HTMLDivElement | null)[], view: WaveView, ratio: number): void {
-  const { viewport, width, cursors } = view;
-  lines.forEach((line, index) => {
-    const time = cursors.times[index];
-    if (!line) {
-      return;
-    }
-    const isShown = time !== null && isVisible(viewport, time);
-    line.style.display = isShown ? '' : 'none';
-    if (isShown) {
-      const pixels = Math.round(width * ratio);
-      // The end of the range is one column past the last one.
-      const column = Math.min(timeToColumn(viewport, pixels, time), pixels - 1);
-      line.style.transform = `translateX(${column / ratio}px)`;
-    }
-  });
+  /** Something opens a context menu, with rows on show. */
+  onMenu: (event: React.MouseEvent, point: WavePoint) => void;
 }
 
 /** The waves with their ruler, and the cursor lines above them. */
@@ -50,14 +35,20 @@ export function WavePane({
   view,
   rows,
   timescale,
-  isPanelShown,
+  emptyWaves,
   onPress,
   onGrab,
+  onMenu,
 }: WavePaneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const lineRefs = useRef<(HTMLDivElement | null)[]>([]);
   const palette = usePalette(canvasRef);
-  const cursorDrag = useCursorDrag({ view, rows, scrollerRef, onPress });
+  const pointOf = (event: React.MouseEvent<HTMLElement>): WavePoint => {
+    const { left, top } = event.currentTarget.getBoundingClientRect();
+    const { viewport, width } = view;
+    const shown = { rows, scrollTop: scrollerRef.current?.scrollTop ?? 0, viewport, width };
+    return wavePointAt(shown, event.clientX - left, event.clientY - top);
+  };
+  const cursorDrag = useCursorDrag({ view, pointOf, onPress });
   const panDrag = usePanDrag({
     view,
     button: 1,
@@ -68,7 +59,6 @@ export function WavePane({
 
   useLayoutEffect(() => {
     const removePainter = view.addPainter(({ waves }) => {
-      const ratio = window.devicePixelRatio;
       const canvas = canvasRef.current;
       const pane = paneRef.current;
       if (waves && canvas && pane && palette) {
@@ -80,9 +70,8 @@ export function WavePane({
           width: view.width,
           height: pane.clientHeight,
         };
-        paintWaves(canvas, scene, palette, ratio);
+        paintWaves(canvas, scene, palette, window.devicePixelRatio);
       }
-      placeCursorLines(lineRefs.current, view, ratio);
     });
     view.repaint();
     return removePainter;
@@ -129,42 +118,19 @@ export function WavePane({
         }}
         onMouseDown={panDrag.onMouseDown}
         onMouseUp={panDrag.onMouseUp}
+        onContextMenu={(event) => {
+          if (rows.count > 0) {
+            onMenu(event, pointOf(event));
+          }
+        }}
       >
         <canvas
           ref={canvasRef}
           role="img"
           aria-label={`Waves of ${rows.count} ${rows.count === 1 ? 'row' : 'rows'}`}
         />
-        {[1, 2].map((cursor, index) => (
-          <div
-            key={cursor}
-            ref={(line) => {
-              lineRefs.current[index] = line;
-            }}
-            aria-hidden="true"
-            className="wave-cursor"
-            data-cursor={cursor}
-            style={{ display: 'none' }}
-          >
-            <span className="wave-cursor-badge">{cursor}</span>
-          </div>
-        ))}
-        {rows.count === 0 && (
-          <div className="wave-hint" style={{ top: HEADER_HEIGHT }}>
-            <p>No signals shown</p>
-            {isPanelShown ? (
-              <p className="wave-muted">
-                Find a signal with <kbd>Ctrl+F</kbd>, then add it with <kbd>Enter</kbd> or a
-                double-click.
-              </p>
-            ) : (
-              <p className="wave-muted">
-                The signal panel is hidden. Show it with <kbd>B</kbd>, or find a signal with{' '}
-                <kbd>Ctrl+F</kbd>.
-              </p>
-            )}
-          </div>
-        )}
+        <CursorMarks view={view} timescale={timescale} />
+        {rows.count === 0 && emptyWaves}
       </div>
     </div>
   );

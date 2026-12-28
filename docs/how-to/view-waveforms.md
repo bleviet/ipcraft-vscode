@@ -12,10 +12,15 @@ waveform file and never changes it.
 | Signal panel, on the left | The modules and signals of the file, with a search box |
 | Name and value columns | The signals you added, and their values at the active cursor |
 | Waves | The signals over time, with the slider below them |
-| Bottom line | The times of both cursors, the time and frequency between them, and the time step if the file does not name it |
+| Bottom line | The times of both cursors, the time and frequency between them, why a jump, a packet format, or collapsing did nothing, and the time step if the file does not name it |
 
-Every button of the toolbar names its key in the tooltip. All keys are listed in
+The toolbar has a button for everything you do often. Its tooltip names the key, and for a
+disabled button what to select first. Press `?`, or the button at the right end of the toolbar, for
+the list of all keys and mouse actions, and type a word such as `edge` to search it. The same list is in
 [Keyboard shortcuts](../reference/keyboard-shortcuts.md#waveform-viewer).
+
+If you know ModelSim: `I`, `O`, `C`, `+`, `-`, `Tab`, and `Shift+Tab` work as there. `F` and `R` jump to
+edges here, so the full time range is on `A`.
 
 ## Open a waveform
 
@@ -34,7 +39,7 @@ It has AXI4, AXI4-Lite, AXI4-Stream, Avalon-MM, and Avalon-ST traffic.
 
 | Goal | Do this |
 |---|---|
-| Add one signal or the signals of one module | Double-click it, or select it and press `Enter` |
+| Add one signal or the signals of one module | Double-click it, or select it and press `Enter` or `Space` |
 | Add several | Select with `Shift` or `Ctrl` and click, then press `Enter` or **Add selected** |
 | Add a module with everything below it | `Shift+Enter`, or right-click and **Add selected and everything below** |
 | Add the whole file | **Add all signals** |
@@ -52,7 +57,7 @@ it back as it was.
 Press `/` or `Ctrl+F` and type parts of the path, separated by spaces: `lite awvalid`
 finds `s_axil_awvalid` in `u_axi4_lite`. When nothing matches, the viewer looks for
 names with the same letters in the same order, so `axiawv` finds `m_axi_awvalid`. `Enter` adds
-the selected result; **Add all results** adds all of them.
+the selected result; **Add all results** adds all of them. In the search box, `Space` separates the parts and adds nothing.
 
 To go to a signal that is already in the waves, press `S`. Every row in view gets a
 label of one or two letters; type it to select that row.
@@ -61,14 +66,14 @@ label of one or two letters; type it to select that row.
 
 | Goal | Keys | Mouse |
 |---|---|---|
-| Zoom in and out | `I`, `O` | `Ctrl` and wheel |
-| Zoom in at the cursor | `C` | |
-| Show the whole run | `A` | |
+| Zoom in and out | `I`, `O` or `+`, `-` | `Ctrl` and wheel, the toolbar, or right-click and **Zoom in here** or **Zoom out here** |
+| Zoom in at the cursor | `C` | Target button in the toolbar, or right-click |
+| Show the whole run | `A` | Frame button in the toolbar, or right-click |
 | Move left and right | `Left`, `Right` | Drag with the middle button, `Shift` and wheel, or the slider |
-| Go to the start or the end | `Home`, `End` | |
+| Go to the start or the end | `Home`, `End` | Drag the slider |
 | Next and previous change of the selected signal | `L`, `H` or `Tab`, `Shift+Tab` | Arrow buttons in the toolbar |
-| Next and previous rising edge | `R`, `Shift+R` | |
-| Next and previous falling edge | `F`, `Shift+F` | |
+| Next and previous rising edge | `R`, `Shift+R` | Edge buttons in the toolbar |
+| Next and previous falling edge | `F`, `Shift+F` | Edge buttons in the toolbar |
 
 The keys act on the waves: click there first when the focus is in the signal panel.
 
@@ -77,9 +82,15 @@ The keys act on the waves: click there first when the focus is in the signal pan
 1. Click where the measurement starts. This places cursor 1.
 2. Hold `Shift` and click where it ends. This places cursor 2.
 
-The bottom line shows both times, the time between them, and its frequency. A
+You can also right-click and choose **Place cursor 1 here** or **Place cursor 2 here**. A
 click near a change of the row under the pointer lands exactly on that change. Press
 `1` or `2` to choose the cursor that clicks and jumps move.
+
+A line in the ruler runs from one cursor to the other and shows the time between them. The bottom
+line shows it too, with its frequency and the times of both cursors:
+
+- Click cursor 1 or 2 there to choose it and bring it into view.
+- Click the time between the cursors to see both.
 
 ### Set the time step of a GHW file
 
@@ -110,12 +121,15 @@ and an Avalon-MM interface into address and control, write, and read.
 |---|---|
 | Group the selected rows, or rename a group | `G`, then type the name |
 | Dissolve a group | `Shift+G` |
-| Fold or unfold a group | `Enter`, or click its arrow |
+| Fold or unfold a group | `Enter` or `Space`, or click its arrow |
+| Fold or unfold several groups | Click the first name, `Shift`+click the last one, then press `Enter` or `Space` |
+| Fold or unfold all groups | The buttons beside **Name**, or right-click and **Collapse all** or **Expand all** |
 | Insert a divider above the active row | `D`, then type a name or leave it empty |
 | Rename a group or divider | `F2`, or double-click its name |
 | Move rows | Drag them, or press `Alt+Up` and `Alt+Down` |
 | Remove rows | `Delete` |
 | Show values as hexadecimal, binary, unsigned, signed, or ASCII | Select the rows and use the list in the toolbar |
+| Give waves a color | Select the rows, right-click a name or a wave, and pick a swatch beside **Color**. **Clear color** takes it away |
 | Take back or repeat a change | `Ctrl+Z`, `Ctrl+Y` |
 
 While you drag, a line shows where the rows land and the group they go into is
@@ -138,8 +152,8 @@ A format is used without asking when an `.ip.yml` in the workspace names it with
 `packetFormatRef` for an interface with the same prefix, bus, and data width. To
 choose one yourself:
 
-1. Select a signal of the stream and press `P`, or right-click and choose
-   **Packet format...**.
+1. Select a signal of the stream and press `P`, use the packet format button in the toolbar, or
+   right-click the signal and choose **Packet format...**.
 2. Pick a format. The list has those from the `*.pkt.yml` files of the workspace that fit.
    **Browse...** opens another file, **None** removes the format, and **Automatic** goes back
    to the format that an `.ip.yml` names.
@@ -156,12 +170,12 @@ could not tell the clock from its name.
 
 ## Save the arrangement
 
-A **layout** keeps the signals on show with their order, groups, dividers, number
-formats, packet formats, and a time step you have chosen. It is the counterpart of a `wave.do` file in ModelSim.
+A **layout** keeps the signals on show with their order, groups, dividers, colors,
+number formats, packet formats, and a time step you have chosen. It is the counterpart of a `wave.do` file in ModelSim.
 
 - `Ctrl+S` saves it. The first time, the viewer suggests a file such as
   `sim.wave.yml` beside `sim.ghw`.
-- `Ctrl+Shift+S` saves it to another file.
+- `Ctrl+Shift+S` saves it to another file. Both have a button in the toolbar.
 - **Load a layout** in the toolbar replaces the signals on show. `Ctrl+Z` takes that back.
 
 The next time you open the waveform, its layout comes back by itself. Nothing is
@@ -179,6 +193,7 @@ rows:
       - signal: bus_protocols.u_video.clk
       - signal: bus_protocols.u_video.level[7:0]
         radix: unsigned
+        color: magenta
   - divider: Output
 ```
 
@@ -192,14 +207,14 @@ When the simulator writes the file again, a bar above the waves says **The file 
 changed**. The viewer never replaces the run you are looking at by itself.
 
 Select **Reload**, or press `Ctrl+Shift+R`, to read the new run. Signals, groups,
-number formats, cursors, zoom, and undo steps stay as they are.
+colors, number formats, cursors, zoom, and undo steps stay as they are.
 
 ## Troubleshooting
 
 | Problem | Check |
 |---|---|
 | The file opens as text or in another viewer | Right-click it, choose **Open With...**, then **IPCraft Waveform Viewer** |
-| A key does nothing | Click in the waves first; `R` and `F` need a signal of one bit |
+| A key does nothing | Click in the waves first. For jumps to changes and edges, packet formats, and collapsing, the bottom line then says why, for example that `R` and `F` need a signal of one bit. Press `?` for all keys |
 | All times are 1,000 times too small or too large | The `.ghw` file does not say how long its time steps are. [Set the time step](#set-the-time-step-of-a-ghw-file) |
 | A row says **Reload to show** | The `.fst` file has changed, so the old run can load no more signals. Reload |
 | A row says **Not in this run** | The file has no signal with this path. Remove the row, or load a file that has it |

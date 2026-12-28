@@ -75,16 +75,14 @@ describe('selection', () => {
     expect(summary(activateKey(two, 10))).toEqual([[10], 10]);
   });
 
-  it('drops hidden entries; their parent takes over from the active one', () => {
+  it('drops hidden entries; only what hides the active one takes over', () => {
+    const hiddenBy = (hidden: Record<number, number>) => (key: number) => hidden[key] ?? key;
     const all = selectAll(selectOnly(30), order);
-    expect(summary(hideKeys(all, (key) => key === 30 || key === 20, -1))).toEqual([
-      [40, 10, -1],
-      -1,
-    ]);
-    expect(summary(hideKeys(selectOnly(40), (key) => key === 30, -1))).toEqual([[40], 40]);
-    expect(hideKeys(all, () => false, -1)).toBe(all);
+    expect(summary(hideKeys(all, hiddenBy({ 30: -1, 20: -2 })))).toEqual([[40, 10, -1], -1]);
+    expect(summary(hideKeys(selectOnly(40), hiddenBy({ 30: -1 })))).toEqual([[40], 40]);
+    expect(hideKeys(all, hiddenBy({}))).toBe(all);
     const ranged = clickKey(selectOnly(30), order, 40, ctrl);
-    expect(summary(hideKeys(ranged, (key) => key === 30, -1))).toEqual([[40], 40]);
+    expect(summary(hideKeys(ranged, hiddenBy({ 30: -1 })))).toEqual([[40], 40]);
   });
 
   it('finds the nearest entry, first below', () => {

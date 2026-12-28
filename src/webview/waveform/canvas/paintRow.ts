@@ -64,14 +64,16 @@ function lineWidth(ratio: number): number {
   return Math.max(1, Math.round(ratio));
 }
 
+/** @param color what the user has chosen for the wave; undefined for the one of its kind. */
 export function paintRow(
   painter: RowPainter,
   row: LoadedRow,
   viewport: Viewport,
   top: number,
-  height: number
+  height: number,
+  color: string | undefined
 ): void {
-  const { ratio, width } = painter;
+  const { ratio, width, palette } = painter;
   const { data } = row;
   const padding = Math.round(ROW_PADDING * ratio);
   const levels: Levels = {
@@ -81,13 +83,13 @@ export function paintRow(
   };
   if (data.kind === 'event') {
     collectEventColumns(data.times, viewport, width, segments);
-    paintEvents(painter, levels);
+    paintEvents(painter, levels, color ?? palette.lane);
   } else if (data.kind !== 'beats' && row.isScalar) {
     collectSegments(data, viewport, width, MIN_SCALAR_WIDTH * ratio, segments);
-    paintScalar(painter, data, levels);
+    paintScalar(painter, data, levels, color ?? palette.scalar);
   } else {
     collectSegments(data, viewport, width, MIN_LANE_WIDTH * ratio, segments);
-    paintLanes(painter, row.values, levels);
+    paintLanes(painter, row.values, levels, color ?? palette.lane);
   }
 }
 
@@ -144,10 +146,15 @@ function paintBlocks(
   blocks?.paint(context, levels.high, levels.low);
 }
 
-function paintScalar(painter: RowPainter, data: WaveSignalData, levels: Levels): void {
+function paintScalar(
+  painter: RowPainter,
+  data: WaveSignalData,
+  levels: Levels,
+  color: string
+): void {
   const { context, palette, ratio } = painter;
   const line = lineWidth(ratio);
-  paintBlocks(painter, palette.scalar, levels, false);
+  paintBlocks(painter, color, levels, false);
   /** Level the line comes from; null after a dense block, which has no level. */
   let previous: number | null = null;
   for (let i = 0; i < segments.count; i++) {
@@ -159,7 +166,7 @@ function paintScalar(painter: RowPainter, data: WaveSignalData, levels: Levels):
     const state = segments.state[i];
     const known = isHigh(data, segments.index[i]) ? levels.high : levels.low - line;
     const level = state === KNOWN ? known : levels.middle;
-    context.fillStyle = stateColor(palette, state, palette.scalar);
+    context.fillStyle = stateColor(palette, state, color);
     if (previous !== null && previous !== level) {
       const upper = Math.min(previous, level);
       // No wider than its value: the next column may be a block with an unknown state.
@@ -171,8 +178,8 @@ function paintScalar(painter: RowPainter, data: WaveSignalData, levels: Levels):
   }
 }
 
-function paintEvents({ context, palette, ratio }: RowPainter, levels: Levels): void {
-  context.fillStyle = palette.lane;
+function paintEvents({ context, ratio }: RowPainter, levels: Levels, color: string): void {
+  context.fillStyle = color;
   for (let i = 0; i < segments.count; i++) {
     const width = Math.max(segments.to[i] - segments.from[i], lineWidth(ratio));
     context.fillRect(segments.from[i], levels.high, width, levels.low - levels.high);
@@ -195,7 +202,7 @@ function addLane(
   outline.closePath();
 }
 
-function paintLanes(painter: RowPainter, values: ValueTexts, levels: Levels): void {
+function paintLanes(painter: RowPainter, values: ValueTexts, levels: Levels, known: string): void {
   const { context, palette, ratio } = painter;
   const slant = LANE_SLANT * ratio;
   const line = lineWidth(ratio);
@@ -205,7 +212,7 @@ function paintLanes(painter: RowPainter, values: ValueTexts, levels: Levels): vo
     middle: levels.middle,
     low: levels.low - line / 2,
   };
-  paintBlocks(painter, palette.lane, levels, true);
+  paintBlocks(painter, known, levels, true);
   /** One outline per state, as each has its own color. */
   const outlines: (Path2D | undefined)[] = [];
   for (let i = 0; i < segments.count; i++) {
@@ -221,7 +228,7 @@ function paintLanes(painter: RowPainter, values: ValueTexts, levels: Levels): vo
   for (const state of STATES) {
     const outline = outlines[state];
     if (outline) {
-      const color = stateColor(palette, state, palette.lane);
+      const color = stateColor(palette, state, known);
       context.fillStyle = color;
       context.strokeStyle = color;
       context.globalAlpha = LANE_FILL_OPACITY;

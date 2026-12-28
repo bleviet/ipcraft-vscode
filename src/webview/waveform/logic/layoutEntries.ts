@@ -88,12 +88,13 @@ function readRows(
     if (varIndex === undefined) {
       return [];
     }
-    const { radix = 'hex', collapsed, format, rows: saved } = row;
+    const { radix = 'hex', color, collapsed, format, rows: saved } = row;
     return [
       {
         kind: 'signal',
         varIndex,
         radix,
+        ...(color && { color }),
         ...(collapsed && { isCollapsed: true }),
         ...(format !== undefined && saved && { saved: { format, rows: saved } }),
       },

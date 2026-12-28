@@ -637,7 +637,9 @@ test('jumps from edge to edge of a clock with a million changes', async ({ page 
     }
   }
   console.table(rows);
-  await expect(page.locator('[data-cursor="1"] > span').nth(1)).not.toHaveText('not set');
+  await expect(page.locator('.wave-readout [data-cursor="1"] > span').nth(1)).not.toHaveText(
+    'click in the waves'
+  );
 });
 
 const BEATS = 1000000;

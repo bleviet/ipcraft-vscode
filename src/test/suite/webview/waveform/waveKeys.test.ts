@@ -1,6 +1,8 @@
 import type { WaveEntry } from '../../../../webview/waveform/logic/rowEntries';
 import {
   historyKeyAction,
+  isFindKey,
+  isHelpKey,
   isLabelsKey,
   isReloadKey,
   isSaveKey,
@@ -20,9 +22,28 @@ const keyPress = (key: string, modifiers = {}) => ({
 const press = (key: string, modifiers = {}, activeKind?: WaveEntry['kind']) =>
   waveKeyAction(keyPress(key, modifiers), activeKind);
 
+it('knows the question mark by its character', () => {
+  expect(isHelpKey(keyPress('?'))).toBe(true);
+  expect(isHelpKey(keyPress('?', { shiftKey: true }))).toBe(true);
+  expect(isHelpKey(keyPress('/', { shiftKey: true }))).toBe(false);
+  expect(isHelpKey(keyPress('?', { ctrlKey: true }))).toBe(false);
+});
+
+it('finds with Ctrl+F or Cmd+F only', () => {
+  expect(isFindKey(keyPress('f', { ctrlKey: true }))).toBe(true);
+  expect(isFindKey(keyPress('F', { metaKey: true }))).toBe(true);
+  expect(isFindKey(keyPress('f'))).toBe(false);
+  expect(isFindKey(keyPress('f', { ctrlKey: true, shiftKey: true }))).toBe(false);
+});
+
 describe('waveKeyAction', () => {
   it('maps the keys of the wave area', () => {
     expect(press('i')).toEqual({ type: 'zoomIn' });
+    expect(press('+')).toEqual({ type: 'zoomIn' });
+    // On a US keyboard with Shift, on a German one without.
+    expect(press('+', { shiftKey: true })).toEqual({ type: 'zoomIn' });
+    expect(press('-')).toEqual({ type: 'zoomOut' });
+    expect(press('+', { ctrlKey: true })).toBeNull();
     expect(press('c')).toEqual({ type: 'zoomInAtCursor' });
     expect(press('c', { ctrlKey: true })).toBeNull();
     expect(press('O')).toEqual({ type: 'zoomOut' });
@@ -58,6 +79,15 @@ describe('waveKeyAction', () => {
     expect(press('Delete', { repeat: true })).toBeNull();
     expect(press('Backspace', { repeat: true })).toBeNull();
     expect(press('ArrowDown', { repeat: true })).not.toBeNull();
+  });
+
+  it('collapses or expands once while the key is held', () => {
+    const repeat = true;
+    expect(press('Enter', { repeat }, 'group')).toBeNull();
+    expect(press(' ', { repeat }, 'group')).toBeNull();
+    // These go to one state only.
+    const collapse = { type: 'collapse', isCollapsed: true };
+    expect(press('ArrowLeft', { repeat }, 'group')).toEqual(collapse);
   });
 
   it('selects and groups rows', () => {
@@ -106,10 +136,12 @@ describe('waveKeyAction', () => {
     expect(press('r', { ctrlKey: true })).toBeNull();
   });
 
-  it('collapses a signal or a field with Enter, and picks the packet format once', () => {
+  it('collapses with Enter or Space on any row, and picks the packet format once', () => {
     expect(press('Enter')).toEqual({ type: 'collapse' });
     expect(press('Enter', {}, 'field')).toEqual({ type: 'collapse' });
-    expect(press('Enter', {}, 'packet')).toBeNull();
+    expect(press(' ')).toEqual({ type: 'collapse' });
+    expect(press(' ', { ctrlKey: true })).toBeNull();
+    expect(press('Enter', {}, 'packet')).toEqual({ type: 'collapse' });
     expect(press('l', {}, 'field')).toEqual({ type: 'jump', direction: 1 });
     expect(press('p')).toEqual({ type: 'pickPacketFormat' });
     expect(press('p', { repeat: true })).toBeNull();
@@ -130,6 +162,7 @@ describe('waveKeyAction', () => {
     expect(press('ArrowLeft', {}, 'group')).toEqual({ type: 'collapse', isCollapsed: true });
     expect(press('ArrowRight', {}, 'group')).toEqual({ type: 'collapse', isCollapsed: false });
     expect(press('Enter', {}, 'group')).toEqual({ type: 'collapse' });
+    expect(press(' ', {}, 'group')).toEqual({ type: 'collapse' });
     expect(press('F2', {}, 'group')).toEqual({ type: 'startRename' });
     expect(press('i', {}, 'group')).toEqual({ type: 'zoomIn' });
   });
@@ -138,7 +171,9 @@ describe('waveKeyAction', () => {
     expect(press('d')).toEqual({ type: 'insertDivider' });
     expect(press('d', { ctrlKey: true })).toBeNull();
     expect(press('F2', {}, 'divider')).toEqual({ type: 'startRename' });
-    expect(press('Enter', {}, 'divider')).toBeNull();
+    // A selection can end on one.
+    expect(press('Enter', {}, 'divider')).toEqual({ type: 'collapse' });
+    expect(press(' ', {}, 'divider')).toEqual({ type: 'collapse' });
     expect(press('ArrowLeft', {}, 'divider')).toEqual({ type: 'pan', direction: -1 });
   });
 

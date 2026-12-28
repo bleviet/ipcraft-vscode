@@ -197,30 +197,40 @@ export function replaceEntry(
   return changeEntries(entries, (entry) => (entry === replaced ? replacement : entry));
 }
 
-/**
- * The selected signals and fields, and all signals in the selected groups. The fields there stay
- * as their format says until they are selected without the group.
- */
-export function radixEntries(
+/** The selected entries and all in selected groups, at every level, that are wanted. */
+export function entriesInSelection<T extends WaveEntry>(
   entries: readonly WaveEntry[],
-  keys: ReadonlySet<number>
-): (WaveSignal | WaveField)[] {
-  const found: (WaveSignal | WaveField)[] = [];
-  const collect = (members: readonly WaveEntry[], isInSelected: boolean): void => {
+  keys: ReadonlySet<number>,
+  isWanted: (entry: WaveEntry, isInGroup: boolean) => entry is T
+): T[] {
+  const found: T[] = [];
+  const collect = (members: readonly WaveEntry[], isInGroup: boolean): void => {
     for (const entry of members) {
-      const isSelected = keys.has(entryKey(entry));
-      if (
-        (entry.kind === 'signal' && (isSelected || isInSelected)) ||
-        (entry.kind === 'field' && isSelected && !isInSelected)
-      ) {
+      const isChosen = isInGroup || keys.has(entryKey(entry));
+      if (isChosen && isWanted(entry, isInGroup)) {
         found.push(entry);
       }
-      collect(membersOf(entry), isInSelected || (isSelected && entry.kind === 'group'));
+      collect(membersOf(entry), isInGroup || (isChosen && entry.kind === 'group'));
     }
   };
   collect(entries, false);
   return found;
 }
+
+/**
+ * The selected signals and fields, and all signals in the selected groups. The fields there stay
+ * as their format says until they are selected without the group.
+ */
+export const radixEntries = (
+  entries: readonly WaveEntry[],
+  keys: ReadonlySet<number>
+): (WaveSignal | WaveField)[] =>
+  entriesInSelection(
+    entries,
+    keys,
+    (entry, isInGroup): entry is WaveSignal | WaveField =>
+      entry.kind === 'signal' || (entry.kind === 'field' && !isInGroup)
+  );
 
 /** Sets the radix of the selected signals and fields. Only fields have the one of a format. */
 export function setSelectedRadix(

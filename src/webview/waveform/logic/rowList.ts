@@ -1,7 +1,9 @@
 /** The rows of the wave area with their groups and selection, and what the user does to them. */
 
+import type { LayoutColor } from '../../../shared/waveLayout';
 import { addVars } from './addVars';
 import { addVarsAt, type VarScopes } from './addVarsAt';
+import { collapseEntries, collapsibleEntries, nextCollapsed } from './collapseRows';
 import { createRowMoves, createSignalPlaces } from './dropPlace';
 import {
   dissolveGroups,
@@ -18,8 +20,8 @@ import {
 import type { AddRequest } from './groupPlan';
 import { movedSelection, moveEntries, type Place } from './moveEntries';
 import { withPacketRows, type PacketSources } from './packetRows';
+import { setSelectedColor } from './rowColors';
 import {
-  collapsedState,
   entryKey,
   headerKeys,
   headerRow,
@@ -38,7 +40,6 @@ import {
   clickKey,
   deselectKeys,
   EMPTY_SELECTION,
-  hideKeys,
   moveActive,
   nearestKey,
   selectAll,
@@ -84,12 +85,19 @@ export type RowListAction =
   | { type: 'selectAll' }
   | { type: 'remove' }
   | { type: 'setRadix'; radix: FieldRadix }
+  /** Of the selected waves and those in selected groups; without a color it takes theirs away. */
+  | { type: 'setColor'; color?: LayoutColor }
   | { type: 'group' }
   | { type: 'ungroup' }
   /** The host has sent other packet formats. `isExpecting` is that of `withPacketRows`. */
   | { type: 'setPackets'; packets: PacketSources; isExpecting?: boolean }
-  /** Of the active row unless a key is given; without `isCollapsed` it changes to the other. */
+  /**
+   * Of the selected rows, or with a key of that row alone. Without `isCollapsed` it changes to the
+   * other state.
+   */
   | { type: 'collapse'; key?: number; isCollapsed?: boolean }
+  /** Of all rows that have others below them, at every level. */
+  | { type: 'collapseAll'; isCollapsed: boolean }
   /** Puts a divider above the active row, or at the end without one, and edits its name. */
   | { type: 'insertDivider' }
   /** Edits the name of the active group or divider. */
@@ -121,6 +129,7 @@ const STAYING: ReadonlySet<RowListAction['type']> = new Set([
   'select',
   'selectAll',
   'setRadix',
+  'setColor',
   'rename',
   'cancelRename',
   'drop',
@@ -323,19 +332,14 @@ function insertDividerAbove(list: RowList): RowListContent {
   return { ...createRowList(entries, selectOnly(key)), renaming: key };
 }
 
-function collapse(list: RowList, key: number | null, isCollapsed?: boolean): RowListContent {
-  const target = findEntry(list, key);
-  const current = target ? collapsedState(target) : undefined;
-  const next = isCollapsed ?? !current;
-  if (!target || current === undefined || current === next) {
-    return list;
-  }
-  const header = entryKey(target);
-  const hidden = new Set(next ? keysBelow(list.rows, list.keys.indexOf(header)) : []);
-  return createRowList(
-    replaceEntry(list.entries, target, { ...target, isCollapsed: next } as WaveEntry),
-    hideKeys(list.selection, (other) => hidden.has(other), header)
-  );
+/** Without `isCollapsed` all of them get the same state, which some do not have yet. */
+function collapse(
+  list: RowList,
+  targets: readonly WaveEntry[],
+  isCollapsed = nextCollapsed(targets)
+): RowListContent {
+  const { entries, selection } = collapseEntries(list, isCollapsed, targets);
+  return entries === list.entries ? list : createRowList(entries, selection);
 }
 
 /** Ends the editing of a name. An empty one is accepted for a divider only. */
@@ -453,12 +457,26 @@ function applyAction(
       return remove(list);
     case 'setRadix':
       return createRowList(setSelectedRadix(entries, selection.keys, action.radix), selection);
+    case 'setColor': {
+      const colored = setSelectedColor(entries, selection.keys, action.color);
+      return colored === entries ? list : createRowList(colored, selection);
+    }
     case 'group':
       return group(list);
     case 'ungroup':
       return ungroup(list);
-    case 'collapse':
-      return collapse(list, action.key ?? selection.active, action.isCollapsed);
+    case 'collapse': {
+      const { key } = action;
+      const targets =
+        key === undefined
+          ? collapsibleEntries(entries, selection.keys)
+          : selectedEntries(entries, new Set([key]));
+      return collapse(list, targets, action.isCollapsed);
+    }
+    case 'collapseAll': {
+      const next = collapseEntries(list, action.isCollapsed);
+      return next.entries === entries ? list : createRowList(next.entries, next.selection);
+    }
     case 'insertDivider':
       return insertDividerAbove(list);
     case 'addAt':

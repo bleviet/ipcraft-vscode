@@ -3,6 +3,7 @@
 import * as yaml from 'js-yaml';
 import { splitPacketFormatRef } from '../../shared/packetFormat';
 import {
+  LAYOUT_COLORS,
   LAYOUT_TIME_UNITS,
   type LayoutOrigin,
   type LayoutRadix,
@@ -72,6 +73,7 @@ class LayoutCheck {
     const text = (key: string) => this.optional(row, key, (v) => this.text(v));
     const flag = (key: string) => this.optional(row, key, (v) => this.flag(v));
     const radix = () => this.optional(row, 'radix', (v) => this.oneOf(RADIXES, v));
+    const color = () => this.optional(row, 'color', (v) => this.oneOf(LAYOUT_COLORS, v));
     const rowsBelow = (inSignal: boolean) =>
       this.optional(row, 'rows', (v) => this.rows(v, inSignal));
     switch (kind) {
@@ -82,6 +84,7 @@ class LayoutCheck {
         return withoutAbsent({
           signal: this.at('.signal', () => this.path(row.signal)),
           radix: radix(),
+          color: color(),
           collapsed: flag('collapsed'),
           format: text('format'),
           rows: rowsBelow(true),
@@ -101,11 +104,15 @@ class LayoutCheck {
           this.fail(`a ${kind} can only be below a signal`);
         }
         if (kind === 'packet') {
-          return { packet: this.at('.packet', () => this.text(row.packet)) };
+          return withoutAbsent({
+            packet: this.at('.packet', () => this.text(row.packet)),
+            color: color(),
+          });
         }
         return withoutAbsent({
           field: this.at('.field', () => this.path(row.field)),
           radix: radix(),
+          color: color(),
           expanded: flag('expanded'),
           rows: rowsBelow(true),
         });

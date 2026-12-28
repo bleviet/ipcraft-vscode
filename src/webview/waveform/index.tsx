@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { WaveformApp } from './components/WaveformApp';
 import '@vscode/codicons/dist/codicon.css';
 import './waveform.css';
+import './keysDialog.css';
 
 // VS Code would open its own menu with Cut, Copy and Paste. Capturing on the window comes before
 // every handler, so none can keep an event from being prevented.

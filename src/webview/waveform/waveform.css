@@ -24,10 +24,73 @@ body,
   --wave-high-z: var(--vscode-editorWarning-foreground, #cca700);
   --wave-cursor-1: var(--vscode-charts-orange, #d18616);
   --wave-cursor-2: var(--vscode-charts-purple, #b180d7);
+  --wave-color-orange: var(--vscode-charts-orange, #d18616);
+  --wave-color-green: var(--vscode-charts-green, #89d185);
+  --wave-color-cyan: var(--vscode-terminal-ansiCyan, #11a8cd);
+  --wave-color-blue: var(--vscode-charts-blue, #3794ff);
+  --wave-color-magenta: var(--vscode-terminal-ansiMagenta, #bc3fbc);
+  --wave-color-gray: var(--wave-muted);
   --wave-font: var(--vscode-editor-font-family, monospace);
   --wave-border: var(--vscode-panel-border, var(--vscode-contrastBorder, transparent));
   color: var(--vscode-foreground);
   background: var(--wave-background);
+}
+
+/* With some of the text color they have enough contrast on selected rows of all themes. */
+@supports (color: color-mix(in srgb, red, blue)) {
+  #waveform-root {
+    --wave-color-orange: color-mix(
+      in srgb,
+      var(--vscode-charts-orange, #d18616) 75%,
+      var(--wave-text)
+    );
+    --wave-color-green: color-mix(
+      in srgb,
+      var(--vscode-charts-green, #89d185) 75%,
+      var(--wave-text)
+    );
+    --wave-color-cyan: color-mix(
+      in srgb,
+      var(--vscode-terminal-ansiCyan, #11a8cd) 75%,
+      var(--wave-text)
+    );
+    --wave-color-blue: color-mix(in srgb, var(--vscode-charts-blue, #3794ff) 75%, var(--wave-text));
+    --wave-color-magenta: color-mix(
+      in srgb,
+      var(--vscode-terminal-ansiMagenta, #bc3fbc) 75%,
+      var(--wave-text)
+    );
+    --wave-color-gray: color-mix(in srgb, var(--wave-text) 68%, var(--wave-background));
+  }
+}
+
+/* In this theme the orange of VS Code is a blue. */
+.vscode-high-contrast-light #waveform-root {
+  --wave-color-orange: #a85400;
+}
+
+[data-color='orange'] {
+  --wave-chosen: var(--wave-color-orange);
+}
+
+[data-color='green'] {
+  --wave-chosen: var(--wave-color-green);
+}
+
+[data-color='cyan'] {
+  --wave-chosen: var(--wave-color-cyan);
+}
+
+[data-color='blue'] {
+  --wave-chosen: var(--wave-color-blue);
+}
+
+[data-color='magenta'] {
+  --wave-chosen: var(--wave-color-magenta);
+}
+
+[data-color='gray'] {
+  --wave-chosen: var(--wave-color-gray);
 }
 
 /* VS Code's default webview styles pad the body by 20px each side; the viewer fills the editor. */
@@ -64,11 +127,6 @@ body {
 
 .wave-muted {
   color: var(--wave-muted);
-}
-
-.wave-number {
-  font-family: var(--wave-font);
-  font-variant-numeric: tabular-nums;
 }
 
 /* --- Opening and error --- */
@@ -135,13 +193,16 @@ body {
 
 /* --- Toolbar --- */
 
+/* The left padding is as wide as the way from a group to the separator before it. */
 .wave-toolbar {
   display: flex;
   flex: none;
-  align-items: center;
-  gap: 2px;
-  height: 34px;
-  padding: 0 8px;
+  flex-wrap: wrap;
+  gap: 4px 17px;
+  min-height: 34px;
+  padding: 5px 8px 4px;
+  /* Cuts off the separator of a group that starts a line. */
+  overflow: hidden;
   border-bottom: 1px solid var(--wave-border);
 }
 
@@ -155,13 +216,15 @@ body {
   color: var(--vscode-icon-foreground, var(--vscode-foreground));
 }
 
-.wave-tool:hover:not(:disabled) {
+.wave-tool:hover:not(:disabled),
+.wave-readout-item:hover {
   background: var(--vscode-toolbar-hoverBackground, transparent);
   outline: 1px dashed var(--vscode-contrastActiveBorder, transparent);
   outline-offset: -1px;
 }
 
-.wave-tool[aria-pressed='true'] {
+.wave-tool[aria-pressed='true'],
+.wave-readout-item[aria-pressed='true'] {
   background: var(--vscode-inputOption-activeBackground, transparent);
   outline: 1px solid var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder));
   outline-offset: -1px;
@@ -174,6 +237,7 @@ body {
 }
 
 .wave-tool:focus-visible,
+.wave-readout-item:focus-visible,
 .wave-button:focus-visible,
 .wave-select:focus-visible,
 .wave-input:focus-visible {
@@ -181,15 +245,36 @@ body {
   outline-offset: -1px;
 }
 
-.wave-tool[aria-pressed='true']:focus-visible {
+.wave-tool[aria-pressed='true']:focus-visible,
+.wave-readout-item[aria-pressed='true']:focus-visible {
   outline-width: 2px;
 }
 
-.wave-tool-separator {
+.wave-tool-group {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.wave-tool-group::before {
+  position: absolute;
+  top: 4px;
+  left: -9px;
   width: 1px;
   height: 16px;
-  margin: 0 6px;
+  content: '';
   background: var(--wave-border);
+}
+
+/* The free room separates the last one, at the right end. */
+.wave-tool-group:last-child {
+  margin-left: auto;
+}
+
+.wave-tool-group:last-child::before {
+  content: none;
 }
 
 .wave-select {
@@ -482,6 +567,17 @@ body {
   outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder));
 }
 
+/* The color of its wave, wherever the columns end. */
+.wave-row[data-color]::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  content: '';
+  background: var(--wave-chosen);
+}
+
 .wave-row[data-dragged='true'] {
   opacity: 0.4;
 }
@@ -592,6 +688,29 @@ body {
   padding: 0 2px;
 }
 
+.wave-name-header {
+  display: flex;
+  /* A column can be wider than the table. */
+  max-width: 100%;
+  gap: 2px;
+  align-items: center;
+  padding-right: 4px;
+}
+
+/* It gives way to the buttons. */
+.wave-name-header > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wave-name-header > .wave-tool {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
 /* In the middle of the row, where the canvas goes on with it. */
 .wave-divider-line {
   position: absolute;
@@ -641,7 +760,11 @@ body {
   position: fixed;
   z-index: 20;
   min-width: 160px;
+  /* With the margins that the place of the menu keeps. */
+  max-height: calc(100vh - 8px);
   padding: 4px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   outline: none;
   color: var(--vscode-menu-foreground, var(--vscode-foreground));
   background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
@@ -660,12 +783,42 @@ body {
 }
 
 .wave-menu-item-active {
+  /* High contrast themes have only this. */
+  outline: 1px solid var(--vscode-menu-selectionBorder, transparent);
+  outline-offset: -1px;
   color: var(--vscode-menu-selectionForeground, var(--vscode-list-activeSelectionForeground));
   background: var(--vscode-menu-selectionBackground, var(--vscode-list-activeSelectionBackground));
 }
 
 .wave-menu-item[aria-disabled='true'] {
   opacity: 0.5;
+}
+
+.wave-swatches {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.wave-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--wave-background);
+  background: var(--wave-chosen);
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 45%, transparent);
+  border-radius: 50%;
+}
+
+.wave-swatch[data-active='true'] {
+  outline: 2px solid var(--vscode-menu-foreground, var(--vscode-foreground));
+  outline-offset: 1px;
+}
+
+.wave-swatch > .codicon {
+  font-size: 11px;
 }
 
 .wave-menu-shortcut {
@@ -745,6 +898,58 @@ body {
   line-height: 12px;
 }
 
+/* Without room at the right. */
+.wave-cursor[data-flipped] > .wave-cursor-badge {
+  right: 0;
+  left: auto;
+  border-radius: 0 0 0 2px;
+}
+
+/* The time between the cursors: a line at the height of their numbers, with its text. */
+.wave-span,
+.wave-span-text {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.wave-span {
+  top: 6px;
+  height: 1px;
+  background: var(--wave-muted);
+}
+
+.wave-span::before,
+.wave-span::after {
+  position: absolute;
+  top: -3px;
+  border: solid transparent;
+  border-width: 3.5px 0;
+}
+
+.wave-span[data-left-arrow]::before {
+  left: 0;
+  content: '';
+  border-right: 5px solid var(--wave-muted);
+}
+
+.wave-span[data-right-arrow]::after {
+  right: 0;
+  content: '';
+  border-left: 5px solid var(--wave-muted);
+}
+
+.wave-span-text {
+  padding: 0 4px;
+  font-family: var(--wave-font);
+  font-size: 11px;
+  line-height: 13px;
+  white-space: nowrap;
+  color: var(--wave-text);
+  background: var(--wave-background);
+}
+
 .wave-hint {
   position: absolute;
   right: 0;
@@ -760,12 +965,26 @@ body {
   pointer-events: none;
 }
 
-.wave-hint kbd {
-  padding: 0 4px;
-  font-family: inherit;
-  border: 1px solid var(--vscode-keybindingLabel-border, var(--wave-border));
-  border-radius: 3px;
-  background: var(--vscode-keybindingLabel-background, transparent);
+.wave-hint-title {
+  font-weight: 600;
+}
+
+.wave-hint-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 8px;
+  pointer-events: auto;
+}
+
+.wave-hint-buttons > .wave-button {
+  flex: none;
+  /* A theme can set the border of its buttons to transparent and their background to this one. */
+  border-color: var(
+    --vscode-contrastBorder,
+    color-mix(in srgb, var(--vscode-foreground) 35%, transparent)
+  );
 }
 
 /* --- Time slider --- */
@@ -845,14 +1064,110 @@ body {
   border-top: 1px solid var(--wave-border);
 }
 
+/* What finds no room goes to a second line, which does not show. */
 .wave-readout {
   display: flex;
   flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  /* The active cursor stays in view beside a long hint. */
+  min-width: 150px;
+  column-gap: 8px;
+  padding: 0 4px;
+  overflow: clip;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The focus brings it into view, until it leaves. */
+.wave-readout:focus-within {
+  overflow: hidden;
+}
+
+.wave-readout-item {
+  display: inline-flex;
+  flex: none;
   align-items: center;
+  gap: 6px;
+  height: 21px;
+  margin: 2px 0;
+  padding: 0 6px 0 4px;
+  border-radius: 5px;
+  line-height: 21px;
+}
+
+/* Alone in the line they are cut off, and do not break. */
+.wave-readout-cursors {
+  display: flex;
   min-width: 0;
-  gap: 24px;
+  column-gap: 8px;
+  overflow: hidden;
+}
+
+/* Gives way to the active one, down to its number. */
+.wave-readout-cursors > [aria-pressed='false'] {
+  flex-shrink: 1;
+  min-width: 22px;
+  overflow: hidden;
+}
+
+/* A time that is cut off must not look like another one. */
+.wave-readout-cursors > [aria-pressed='false'] > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Keeps the place of a shorter time, as the minimum width of the others does. */
+.wave-readout-cursors > [aria-pressed='false'] > .wave-readout-time::after {
+  display: block;
+  width: 11ch;
+  content: '';
+}
+
+.wave-readout-item[aria-pressed='true'],
+.wave-readout-item[aria-pressed='true'] > .wave-muted {
+  color: var(--vscode-inputOption-activeForeground, inherit);
+}
+
+.wave-readout-time {
+  /* The parts keep their place while a cursor moves. */
+  min-width: 11ch;
+  text-align: left;
+}
+
+/* Only as wide as the time when it breaks to the second line, so the frequency goes first. */
+.wave-readout-span {
+  flex: 1 1 min-content;
+  flex-wrap: wrap;
+  max-width: max-content;
+  overflow: clip;
+}
+
+.wave-readout-span > span {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.wave-readout-span > .wave-readout-time {
+  min-width: calc(11ch + 22px);
+  font-weight: 600;
+  color: var(--wave-text);
+}
+
+.wave-footer-hint {
+  flex: 0 1 auto;
+  align-self: center;
+  min-width: 0;
   padding: 0 8px;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wave-footer-hint:empty {
+  padding: 0;
 }
 
 /* Its name gives way to the times of the cursors, down to the list alone. */
@@ -873,10 +1188,4 @@ body {
 .wave-time-step .wave-select {
   flex: none;
   height: 20px;
-}
-
-.wave-readout-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }

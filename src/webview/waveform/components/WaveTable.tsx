@@ -1,13 +1,15 @@
 import React, { useLayoutEffect, useSyncExternalStore } from 'react';
 import type { ShownDrag } from '../hooks/useWaveDrag';
 import { useVisibleRows } from '../hooks/useVisibleRows';
-import { collapsedState, entryKey } from '../logic/rowEntries';
+import { collapsedState, entryKey, type WaveEntry } from '../logic/rowEntries';
 import { HEADER_HEIGHT, ROW_HEIGHT, type RowRange } from '../logic/rowGeometry';
 import type { RowListAction } from '../logic/rowList';
 import { valueAt } from '../logic/rowView';
 import { EMPTY, HIGH_Z, KNOWN, UNKNOWN, type ValueState } from '../logic/valueState';
+import type { WaveAction } from '../logic/waveKeys';
 import type { WaveRows } from '../logic/waveRows';
 import { activeTime, type WaveView } from '../WaveView';
+import { NameHeader } from './NameHeader';
 import { DividerRow, GroupRow, SourceRow, tableRowId } from './TableRows';
 
 const STATE_NAMES: Record<ValueState, string> = {
@@ -21,6 +23,8 @@ interface WaveTableProps {
   gridRef: React.Ref<HTMLDivElement>;
   scrollerRef: React.RefObject<HTMLDivElement>;
   view: WaveView;
+  entries: readonly WaveEntry[];
+  /** What to show of the rows of `entries`. */
   rows: WaveRows;
   /** Index of the group or divider whose name is being edited; -1 without one. */
   renaming: number;
@@ -29,6 +33,8 @@ interface WaveTableProps {
   /** Null while nothing is dragged. */
   drag: ShownDrag | null;
   dispatch: (action: RowListAction) => void;
+  /** A button in the header was used. */
+  onHeaderAction: (action: WaveAction) => void;
   onPress: (event: React.PointerEvent, key: number) => void;
   /** The rows in view changed. */
   onView: (range: RowRange) => void;
@@ -42,12 +48,14 @@ export function WaveTable({
   gridRef,
   scrollerRef,
   view,
+  entries,
   rows,
   renaming,
   nameWidth,
   valueWidth,
   drag,
   dispatch,
+  onHeaderAction,
   onPress,
   onView,
   onMenu,
@@ -115,6 +123,7 @@ export function WaveTable({
         scope={row.scope}
         title={row.title}
         error={row.error}
+        color={entry.color}
         isInOwnModule={modulePath === row.scope}
         isCollapsed={collapsedState(entry)}
         value={row.note ?? value?.text ?? ''}
@@ -145,9 +154,7 @@ export function WaveTable({
         className="wave-table-header"
         style={{ height: HEADER_HEIGHT }}
       >
-        <span role="columnheader" className="wave-cell" style={{ width: nameWidth }}>
-          Name
-        </span>
+        <NameHeader entries={entries} width={nameWidth} onAction={onHeaderAction} />
         <span role="columnheader" className="wave-cell">
           Value
         </span>

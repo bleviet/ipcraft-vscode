@@ -1,0 +1,195 @@
+/* The list of keys and mouse actions, in the style of the command palette. */
+
+.wave-keys {
+  --wave-key-edge: var(
+    --vscode-keybindingLabel-bottomBorder,
+    var(--vscode-contrastBorder, color-mix(in srgb, var(--vscode-foreground) 30%, transparent))
+  );
+  width: min(860px, 100% - 32px);
+  max-width: none;
+  max-height: 80%;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+  background: var(--vscode-editorWidget-background, var(--wave-background));
+  border: 1px solid var(--vscode-contrastBorder, var(--vscode-widget-border, transparent));
+  border-radius: 10px;
+  box-shadow: 0 8px 32px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+}
+
+.wave-keys[open] {
+  display: flex;
+}
+
+/* It has no properties of the theme in the oldest VS Code that the viewer runs in. */
+.wave-keys::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wave-keys,
+  .wave-keys::backdrop {
+    animation: wave-keys-appear 120ms ease-out;
+  }
+}
+
+@keyframes wave-keys-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.wave-keys-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wave-keys-header {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 14px 10px 24px;
+}
+
+.wave-keys h2 {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.wave-keys-header > .wave-input {
+  flex: 1;
+  min-width: 0;
+  max-width: 320px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0 10px;
+  border-radius: 6px;
+}
+
+.wave-keys-header > .wave-tool {
+  flex: none;
+}
+
+.wave-keys-list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px;
+  overflow-y: auto;
+  outline: none;
+}
+
+.wave-keys-list:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+/* One column in a narrow editor. */
+.wave-keys-sections {
+  columns: 2 360px;
+  column-gap: 32px;
+}
+
+.wave-keys section {
+  padding: 8px 0 12px;
+  break-inside: avoid;
+}
+
+.wave-keys h3 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 0 8px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--wave-muted);
+}
+
+.wave-keys h3 > .codicon {
+  font-size: 14px;
+}
+
+.wave-keys-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+
+.wave-keys-row:hover {
+  background: var(--vscode-list-hoverBackground, transparent);
+  outline: 1px dashed var(--vscode-contrastActiveBorder, transparent);
+  outline-offset: -1px;
+}
+
+.wave-keys dt {
+  min-width: 0;
+}
+
+.wave-keys dd {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.wave-keys-combination {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.wave-keys-or,
+.wave-keys-note,
+.wave-keys-none {
+  color: var(--wave-muted);
+}
+
+.wave-keys-or,
+.wave-keys-note {
+  font-size: 11px;
+}
+
+.wave-keys kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--vscode-keybindingLabel-foreground, inherit);
+  background: var(
+    --vscode-keybindingLabel-background,
+    color-mix(in srgb, var(--vscode-foreground) 8%, transparent)
+  );
+  border: 1px solid var(--vscode-keybindingLabel-border, var(--wave-key-edge));
+  border-bottom: 2px solid var(--wave-key-edge);
+  border-radius: 4px;
+}
+
+/* The arrows are small in most fonts. */
+.wave-keys-arrow {
+  font-size: 14px;
+}
+
+.wave-keys-none:not(:empty) {
+  padding: 48px 0;
+  text-align: center;
+}
+
+.wave-keys-note {
+  flex: none;
+  padding: 10px 24px 12px;
+}

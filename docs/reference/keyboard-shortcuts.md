@@ -24,70 +24,100 @@ Double-click a block or port to zoom to it, or empty canvas to fit the level. Do
 
 ## Waveform Viewer
 
-On macOS, `Cmd` takes the place of `Ctrl` in the key tables. Except where noted, the keys act while the focus is in the waves; click there first. Letters also work with Caps Lock on.
-
-### Time
-
-| Key | Action |
-|-----|--------|
-| `I` / `O` | Zoom in / out around the active cursor |
-| `C` | Center the active cursor and zoom in |
-| `A` | Show the full time range |
-| `Left` / `Right` | Move through time by a tenth of the visible range |
-| `Home` / `End` | Show the start / end of the file |
-| `L` or `Tab` / `H` or `Shift+Tab` | Move the active cursor to the next / previous change of the active signal |
-| `R` / `Shift+R` | Next / previous rising edge of a one-bit signal |
-| `F` / `Shift+F` | Next / previous falling edge of a one-bit signal |
-| `1` / `2` | Use cursor 1 / 2 |
-
-### Rows
-
-| Key | Action |
-|-----|--------|
-| `Up` or `K` / `Down` or `J` | Select the previous / next row; with `Shift`, extend the selection |
-| `Ctrl+A` | Select all rows |
-| `S` | Show a label of one or two letters on each row in view; type it to select that row |
-| `Alt+Up` / `Alt+Down` | Move the selected rows |
-| `G` / `Shift+G` | Group the selected rows / dissolve the selected groups |
-| `D` | Insert a divider above the active row |
-| `F2` | Rename the active group or divider |
-| `Enter` | Collapse or expand the active group, stream data or field |
-| `Left` or `H` / `Right` or `L` | With a group active, collapse / expand it |
-| `P` | Choose the packet format of the active stream, or its clock when that is missing |
-| `Delete` or `Backspace` | Remove the selected rows |
-| `Shift+F10` or the menu key | Open the context menu |
-| `Escape` | Cancel a drag or the row labels; otherwise move the focus to the toolbar |
-
-### Signal panel
-
-| Key | Action |
-|-----|--------|
-| `/` or `Ctrl+F` | Go to the search box; `Ctrl+F` works everywhere in the viewer |
-| `B` | Hide or show the panel, from the waves or the signal tree |
-| Arrow keys or `H` `J` `K` `L` | Move through the tree, collapse and expand modules |
-| `Enter` | Add the selected signals; a module adds its own signals |
-| `Shift+Enter` | Add the selected modules with everything below them |
-
-### Everywhere in the viewer
-
-| Key | Action |
-|-----|--------|
-| `Ctrl+Z` | Undo the last change of the rows |
-| `Ctrl+Y` or `Ctrl+Shift+Z` | Redo |
-| `Ctrl+S` / `Ctrl+Shift+S` | Save the layout / save it to another file |
-| `Ctrl+Shift+R` | Read the file again |
+On macOS, `Cmd` takes the place of `Ctrl`, except with the wheel. Except where noted, the keys act while the focus is in the waves; click there first. Letters also work with Caps Lock on. The viewer shows the same list when you press `?`.
 
 ### Mouse
 
 | Interaction | Action |
 |-------------|--------|
-| Click or drag in the waves | Place the active cursor |
-| `Shift` + click in the waves | Place the other cursor |
-| Wheel | Scroll the rows; over the ruler or the slider, move through time |
-| `Ctrl` + wheel | Zoom around the pointer |
-| `Shift` + wheel, or middle-button drag | Move through time |
-| Drag names or values | Move the rows |
-| Drag from the signal panel | Add signals where the line shows |
+| Click or Drag | Place the active cursor |
+| `Shift` + Click | Place the other cursor |
+| Right-click | Place a cursor or zoom at the pointer |
+| `Ctrl` + Wheel | Zoom around the pointer |
+| `Shift` + Wheel or Middle drag | Move through time |
+| Wheel | Move through time, on the ruler or slider |
+| Wheel | Scroll the rows |
+| Drag | Move rows by their name or value |
+| Double-click | Rename a group or divider |
+| Right-click | Open the menu of a row or signal |
+| Right-click | Color a signal |
+| Double-click or Drag | Add a signal or module of the panel |
+| `Shift` + Click | Select the rows or signals up to this one |
+| `Ctrl` + Click | Add a row or signal to the selection |
+
+### Time
+
+| Key | Action |
+|-----|--------|
+| `I` or `+` | Zoom in |
+| `O` or `-` | Zoom out |
+| `C` | Zoom in at the cursor |
+| `A` | Show the full time range |
+| `Left` | Move left |
+| `Right` | Move right |
+| `Home` | Go to the start |
+| `End` | Go to the end |
+| `L` or `Tab` | Next change |
+| `H` or `Shift+Tab` | Previous change |
+| `R` | Next rising edge |
+| `Shift+R` | Previous rising edge |
+| `F` | Next falling edge |
+| `Shift+F` | Previous falling edge |
+| `1` | Use cursor 1 |
+| `2` | Use cursor 2 |
+
+The changes and edges are those of the active signal; only signals of one bit have edges. When a key has no change or edge to go to, the bottom line says why.
+
+### Rows
+
+| Key | Action |
+|-----|--------|
+| `Up` or `K` | Select the previous row |
+| `Down` or `J` | Select the next row |
+| `Shift+Up` or `Shift+Down` | Extend the selection |
+| `Ctrl+A` | Select all rows |
+| `S` | Select a row by typing its label |
+| `Alt+Up` | Move the selected rows up |
+| `Alt+Down` | Move the selected rows down |
+| `G` | Group the selected rows |
+| `Shift+G` | Dissolve the selected groups |
+| `D` | Insert a divider |
+| `F2` | Rename the group or divider |
+| `Enter` or `Space` | Collapse or expand the selected groups, stream data and fields |
+| `Left` or `H` | Collapse the group |
+| `Right` or `L` | Expand the group |
+| `P` | Choose the packet format of the stream |
+| `Delete` or `Backspace` | Remove the selected rows |
+| `Shift+F10` or `Menu` | Open the menu of the row |
+| `Escape` | Cancel, or go to the toolbar |
+
+`Escape` first cancels a drag or the row labels.
+
+### Signal panel
+
+| Key | Action |
+|-----|--------|
+| `/` or `Ctrl+F` | Find a signal |
+| `B` | Hide or show the panel |
+| `Up` or `K` | Select the previous entry |
+| `Down` or `J` | Select the next entry |
+| `Left` or `H` | Collapse the module |
+| `Right` or `L` | Expand the module |
+| `Enter` or `Space` | Add the selected signals or modules |
+| `Shift+Enter` or `Shift+Space` | Add with everything below |
+
+`Ctrl+F` works everywhere in the viewer. `B` also works in the signal tree; the keys below it are for the tree. Of these, `Up`, `Down`, `Enter`, and `Shift+Enter` also work in the search box, where `Space` types a space.
+
+### Everywhere
+
+| Key | Action |
+|-----|--------|
+| `?` | Show or hide the list of keys |
+| `Ctrl+Z` | Undo |
+| `Ctrl+Y` or `Ctrl+Shift+Z` | Redo |
+| `Ctrl+S` | Save the layout |
+| `Ctrl+Shift+S` | Save the layout to another file |
+| `Ctrl+Shift+R` | Read the file again |
 
 ## IP Core Canvas
 

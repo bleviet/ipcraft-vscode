@@ -103,6 +103,9 @@ const readout = (page: Page): Locator => page.getByRole('group', { name: 'Cursor
 const cursorTime = (page: Page, cursor: 1 | 2): Locator =>
   readout(page).locator(`[data-cursor="${cursor}"] > span`).nth(1);
 
+const spanButton = (page: Page): Locator =>
+  readout(page).getByRole('button', { name: 'Time between the cursors' });
+
 /** Adds signals by typing part of their path, sends the data and moves the focus to the waves. */
 async function addSignals(page: Page, queries: string[]): Promise<void> {
   await searchBox(page).focus();
@@ -305,7 +308,7 @@ test('places two cursors, snaps to edges and shows the time between them', async
   await addSignals(page, ['state']);
   const { y } = await paneBox(page);
   const rowY = (await row(page, 'state').boundingBox())!.y + 5;
-  await expect(readout(page)).not.toContainText('2 - 1');
+  await expect(readout(page)).not.toContainText('Hz');
 
   // 4 px beside the edge on the row of the signal; exactly there on the empty area below it.
   await page.mouse.click((await xOfTime(page, 200)) + 4, rowY);
@@ -319,7 +322,7 @@ test('places two cursors, snaps to edges and shows the time between them', async
   await page.keyboard.up('Shift');
   await expect(cursorTime(page, 2)).toHaveText('700 ns');
   await expect(cursorTime(page, 1)).toHaveText('200 ns');
-  await expect(readout(page)).toContainText('2 - 1500 ns2 MHz');
+  await expect(spanButton(page)).toHaveText('500 ns2 MHz');
   await expect(value(page, 'state')).toHaveText('RUN');
 
   await page.keyboard.press('2');
@@ -350,7 +353,7 @@ test('leaves the waves with Escape, so Tab is no trap', async ({ page }) => {
   await page.keyboard.press('Backspace');
   await expect(searchBox(page)).toHaveValue('i');
   await expect(row(page, 'clk')).toBeVisible();
-  await expect(cursorTime(page, 2)).toHaveText('not set');
+  await expect(cursorTime(page, 2)).toHaveText('Shift+click in the waves');
 });
 
 /** Offsets from the top of the canvas at which its last pixel column has the selection color. */
@@ -2265,7 +2268,7 @@ test('grabs the waves with the middle button', async ({ page }) => {
   await expectLineAt(line1(page), center);
 
   await expect(cursorTime(page, 1)).toHaveText('500 ns');
-  await expect(cursorTime(page, 2)).toHaveText('not set');
+  await expect(cursorTime(page, 2)).toHaveText('Shift+click in the waves');
   await expect(row(page, 'data_1')).toHaveAttribute('aria-selected', 'true');
   await expect(selectedRows(page)).toHaveCount(1);
   // A prevented default starts no automatic scrolling, and no paste on Linux.
@@ -2387,7 +2390,6 @@ test('never lets VS Code open its own context menu', async ({ page }) => {
   for (const target of [
     searchBox(page),
     page.getByRole('toolbar'),
-    page.locator('.wave-pane'),
     slider(page),
     readout(page),
     page.getByRole('columnheader', { name: 'Name' }),
@@ -2396,7 +2398,12 @@ test('never lets VS Code open its own context menu', async ({ page }) => {
     await rightClick(target);
     await expect(menu).toHaveCount(0);
   }
-  for (const target of [row(page, 'Group 1'), row(page, 'high'), treeItem(page, 'tb')]) {
+  for (const target of [
+    row(page, 'Group 1'),
+    row(page, 'high'),
+    page.locator('.wave-pane'),
+    treeItem(page, 'tb'),
+  ]) {
     await rightClick(target);
     await expect(menu).toBeVisible();
     await rightClick(menu.getByRole('menuitem').first());

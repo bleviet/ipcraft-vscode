@@ -7,8 +7,11 @@ import { useSaveLayout } from '../hooks/useSaveLayout';
 import { useShowLayout } from '../hooks/useShowLayout';
 import { useSignalsInView } from '../hooks/useSignalsInView';
 import { useTextUndo } from '../hooks/useTextUndo';
+import { useViewerKeys } from '../hooks/useViewerKeys';
+import { useWaveActions } from '../hooks/useWaveActions';
 import type { PressSignals } from '../hooks/useWaveDrag';
 import type { LayoutRequest, RunRequest } from '../hooks/useWaveformHost';
+import { collapsibleEntries } from '../logic/collapseRows';
 import { initialColumnWidths, MIN_TREE_WIDTH } from '../logic/columnWidths';
 import { createGroupPlanner } from '../logic/groupPlan';
 import type { OpenedState } from '../logic/messageState';
@@ -17,22 +20,21 @@ import { createPacketViewSource } from '../logic/packetView';
 import type { WaveSource } from '../logic/rowEntries';
 import type { RowRange } from '../logic/rowGeometry';
 import { activeEntry, canGroup, hasSelectedGroup, selectedRadix } from '../logic/rowList';
-import { createRowViewSource, jumpTimes, type RowView } from '../logic/rowView';
+import { canHaveValues, createRowViewSource, edgeSignal, type RowView } from '../logic/rowView';
 import { stepRatio } from '../logic/timeFormat';
 import { shownTimescale } from '../logic/timeStep';
-import { historyKeyAction, isSelectAll, type WaveAction } from '../logic/waveKeys';
 import { createWaveRows } from '../logic/waveRows';
 import { WaveView } from '../WaveView';
 import { ColumnResizer } from './ColumnResizer';
+import { EmptyWaves } from './EmptyWaves';
 import { FileBar } from './FileBar';
+import { KeysDialog } from './KeysDialog';
 import { SignalPanel } from './SignalPanel';
 import { WaveArea } from './WaveArea';
 import { WaveFooter } from './WaveFooter';
 import { WaveToolbar } from './WaveToolbar';
 
 const MAX_TREE_WIDTH = 800;
-const ZOOM_STEP = 2;
-const PAN_STEP = 0.1;
 
 interface WaveWorkbenchProps {
   state: OpenedState;
@@ -62,6 +64,7 @@ export function WaveWorkbench({
   const [initialWidths] = useState(() => initialColumnWidths(window.innerWidth));
   const [treeWidth, setTreeWidth] = useState(initialWidths.tree);
   const [isPanelShown, setIsPanelShown] = useState(true);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -88,6 +91,7 @@ export function WaveWorkbench({
     return createWaveRows(list, viewOf);
   }, [list, viewOfSignal, viewOfPacketRow, signals, stateOf, supply]);
   const activeView = rows.active === -1 ? null : rows.viewAt(rows.active);
+  const choices = choicesFor(activeEntry(list));
   const radix = useMemo(() => selectedRadix(list), [list]);
   const showSignals = useSignalsInView(list.rows, hierarchy, requestSignals);
   const showRows = useCallback(
@@ -120,27 +124,6 @@ export function WaveWorkbench({
 
   useReturningFocus(gridRef);
   useTextUndo();
-  // Unlike the other keys, Ctrl+F works everywhere, as in the other viewers. Ctrl+A belongs to
-  // the lists and the text inputs; elsewhere it must not select the text of the page. Undo is for
-  // the rows, also with none to undo: the browser's own would change the search text. In a text
-  // input `useTextUndo` keeps it from coming here.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      const historyAction = historyKeyAction(event);
-      const isFind = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f';
-      if (isFind && !event.shiftKey && !event.altKey) {
-        event.preventDefault();
-        focusSearch();
-      } else if (historyAction) {
-        event.preventDefault();
-        dispatch(historyAction);
-      } else if (isSelectAll(event) && !(event.target instanceof HTMLInputElement)) {
-        event.preventDefault();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [focusSearch, dispatch]);
 
   /**
    * The buttons do not take the focus, so a name can still be edited when one is pressed. Moving
@@ -170,50 +153,23 @@ export function WaveWorkbench({
     send: sendLayoutRequest,
   });
 
-  const runAction = (action: WaveAction): void => {
+  const loadLayout = (): void => {
     acceptName();
-    switch (action.type) {
-      case 'zoomIn':
-        return view.zoom(ZOOM_STEP);
-      case 'zoomOut':
-        return view.zoom(1 / ZOOM_STEP);
-      case 'zoomInAtCursor':
-        return view.zoomAtCursor(ZOOM_STEP);
-      case 'fit':
-        return view.fit();
-      case 'pan':
-        return view.panByFraction(action.direction * PAN_STEP);
-      case 'panToEnd':
-        return view.panToEnd(action.direction);
-      case 'jump': {
-        const times = activeView && jumpTimes(activeView);
-        return times ? view.jump(times, action.direction) : undefined;
-      }
-      case 'jumpToEdge': {
-        const data = activeView?.data;
-        // A field has beats, not edges.
-        return data && data.kind !== 'beats'
-          ? view.jumpToEdge(data, action.edge, action.direction)
-          : undefined;
-      }
-      case 'activateCursor':
-        return view.activateCursor(action.cursor);
-      case 'search':
-        return focusSearch();
-      case 'togglePanel':
-        return togglePanel();
-      case 'pickPacketFormat': {
-        const choices = choicesFor(activeEntry(list));
-        return choices?.needsClock && choices.pickClock
-          ? choices.pickClock()
-          : choices?.pickFormat();
-      }
-      case 'leave':
-        return toolbarRef.current?.querySelector('button')?.focus();
-      default:
-        return dispatch(action);
-    }
+    sendLayoutRequest({ type: 'loadLayout' });
   };
+
+  const { runAction, hint } = useWaveActions({
+    ...{ view, toolbarRef, activeView, choices, dispatch, acceptName, focusSearch, togglePanel },
+    activeKey: list.selection.active,
+    canCollapse: () => collapsibleEntries(entries, list.selection.keys).length > 0,
+    showKeys: () => setIsHelpOpen(true),
+  });
+  const closeHelp = (): void => setIsHelpOpen(false);
+  useViewerKeys({
+    ...{ isHelpOpen, focusSearch, dispatch },
+    toggleHelp: () => (isHelpOpen ? closeHelp() : runAction({ type: 'showKeys' })),
+  });
+  const focusGrid = (): void => gridRef.current?.focus({ preventScroll: true });
 
   return (
     <div className="wave-workbench">
@@ -222,26 +178,19 @@ export function WaveWorkbench({
         view={view}
         isPanelShown={isPanelShown}
         radix={radix}
-        canJump={activeView !== null}
+        canJump={activeView !== null && canHaveValues(activeView)}
+        canJumpToEdge={activeView !== null && edgeSignal(activeView) !== undefined}
+        canPickFormat={choices !== null}
         canUndo={canUndo}
         canRedo={canRedo}
         canGroup={canGroup(list)}
         canUngroup={hasSelectedGroup(list)}
         onAction={runAction}
-        onRadixChange={(next) => dispatch({ type: 'setRadix', radix: next })}
-        onSaveLayout={() => saveLayout(false)}
-        onLoadLayout={() => {
-          acceptName();
-          sendLayoutRequest({ type: 'loadLayout' });
-        }}
+        onSaveLayout={saveLayout}
+        onLoadLayout={loadLayout}
         onReload={onReload}
       />
-      <FileBar
-        notice={notice}
-        reload={reload}
-        onReload={onReload}
-        onLeave={() => gridRef.current?.focus({ preventScroll: true })}
-      />
+      <FileBar notice={notice} reload={reload} onReload={onReload} onLeave={focusGrid} />
       <div className="wave-body">
         <div ref={panelRef} className="wave-panel" data-hidden={!isPanelShown}>
           <SignalPanel
@@ -275,10 +224,17 @@ export function WaveWorkbench({
             view={view}
             list={list}
             rows={rows}
-            choicesFor={choicesFor}
+            choices={choices}
             timescale={timescale}
             initialWidths={initialWidths}
-            isPanelShown={isPanelShown}
+            emptyWaves={
+              <EmptyWaves
+                isPanelShown={isPanelShown}
+                onAction={runAction}
+                onLoadLayout={loadLayout}
+                onLeave={focusGrid}
+              />
+            }
             runId={run.id}
             pressSignalsRef={pressSignalsRef}
             onDropSignals={(varIndices, place) => {
@@ -292,14 +248,17 @@ export function WaveWorkbench({
           />
           <WaveFooter
             view={view}
+            hint={hint}
             timescale={timescale}
+            onAction={runAction}
             isTimescaleAssumed={run.isTimescaleAssumed}
             isChosen={timeUnit !== undefined}
             onChoose={(unit) => sendLayoutRequest({ type: 'chooseTimeUnit', unit })}
-            onLeave={() => gridRef.current?.focus({ preventScroll: true })}
+            onLeave={focusGrid}
           />
         </div>
       </div>
+      {isHelpOpen && <KeysDialog onClose={closeHelp} onLeave={focusGrid} />}
     </div>
   );
 }

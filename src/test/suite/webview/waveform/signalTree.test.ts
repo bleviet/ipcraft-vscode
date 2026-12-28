@@ -192,7 +192,8 @@ describe('treeKeyResult', () => {
     expect(treeKeyResult('ArrowLeft', nodes, 3, expanded)).toBeNull();
   });
 
-  it('adds the active node with Enter', () => {
+  it('adds the active node with Enter or Space', () => {
+    expect(treeKeyResult(' ', nodes, 2, expanded)).toEqual({ type: 'add' });
     expect(treeKeyResult('Enter', nodes, 2, expanded)).toEqual({ type: 'add' });
     expect(treeKeyResult('Enter', nodes, -1, expanded)).toBeNull();
   });

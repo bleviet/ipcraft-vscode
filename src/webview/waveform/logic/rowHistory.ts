@@ -65,6 +65,7 @@ const STEP_ACTIONS: ReadonlySet<RowHistoryAction['type']> = new Set([
   'addAt',
   'remove',
   'setRadix',
+  'setColor',
   'group',
   'ungroup',
   'insertDivider',

@@ -1,4 +1,5 @@
 import React, { memo, useLayoutEffect, useRef } from 'react';
+import type { LayoutColor } from '../../../shared/waveLayout';
 import { forEachEntry, signalsOf, type WaveGroup } from '../logic/rowEntries';
 import { HEADER_HEIGHT, nameIndent, ROW_HEIGHT } from '../logic/rowGeometry';
 import type { RowListAction } from '../logic/rowList';
@@ -70,6 +71,8 @@ interface SourceRowProps extends RowProps {
   scope: string;
   title: string;
   error?: string;
+  /** What the user has chosen for the wave. */
+  color?: LayoutColor;
   /** In the group of its scope, whose header stands for the path. */
   isInOwnModule: boolean;
   /** Undefined without rows below it. */
@@ -84,13 +87,14 @@ interface SourceRowProps extends RowProps {
  * moves, only the rows whose value changes render.
  */
 export const SourceRow = memo(function SourceRow(props: SourceRowProps) {
-  const { name, scope, title, error, isInOwnModule, isCollapsed, value, state } = props;
+  const { name, scope, title, error, isInOwnModule, isCollapsed, value, state, color } = props;
   const { rowKey, depth, nameWidth, dispatch } = props;
   const hasTwistie = isCollapsed !== undefined;
   return (
     <div
       {...rowAttributes(props)}
       aria-expanded={hasTwistie ? !isCollapsed : undefined}
+      data-color={color}
       className="wave-row"
     >
       <span

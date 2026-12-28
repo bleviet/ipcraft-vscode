@@ -3,6 +3,7 @@ import type { BeatWave } from './beatWave';
 import type { WaveSignal } from './rowEntries';
 import { scopePath } from './signalTree';
 import { changeIndexAt } from './changes';
+import { hasEdges } from './edges';
 import { NOT_IN_RUN } from './nextRun';
 import { getSignal, type SignalPages } from './signalPages';
 import { NO_DATA_NOTES, NOT_IN_RUN_NOTE, type Supply } from './supply';
@@ -34,6 +35,11 @@ export type LoadedRow = RowView & Required<Pick<RowView, 'data' | 'values'>>;
 
 export function isLoaded(row: RowView): row is LoadedRow {
   return row.note === undefined;
+}
+
+/** Whether a row has values, or gets them when they are read. */
+export function canHaveValues({ note }: RowView): boolean {
+  return note === undefined || note === NO_DATA_NOTES.open;
 }
 
 export function varLabel(hierarchy: WaveHierarchy, varIndex: number): string {
@@ -105,6 +111,12 @@ export interface ValueAt {
 /** The times that the cursor jumps to: the changes of a signal or field, and where a beat starts. */
 export function jumpTimes({ data }: RowView): Float64Array | undefined {
   return data?.kind === 'beats' ? data.stops : data?.times;
+}
+
+/** The signal whose edges the cursor jumps to; undefined when it has none. */
+export function edgeSignal({ data }: RowView): IndexedSignal | undefined {
+  // A field has beats, not edges.
+  return data && data.kind !== 'beats' && hasEdges(data) ? data : undefined;
 }
 
 /**

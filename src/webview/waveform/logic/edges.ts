@@ -11,6 +11,13 @@ const LEVELS: Record<Edge, ReadonlySet<number>> = {
   falling: new Set([0, '0'.charCodeAt(0), 'l'.charCodeAt(0)]),
 };
 
+/** A signal of one bit, which can have edges. */
+type BitSignal = Extract<WaveSignalData, { kind: 'binary' | 'logic' }>;
+
+export function hasEdges(data: WaveSignalData): data is BitSignal {
+  return (data.kind === 'binary' || data.kind === 'logic') && data.width === 1;
+}
+
 /**
  * Time of the nearest edge after (1) or before (-1) `time`; null when there is none, or when the
  * signal has more than one bit. The first value of a signal is no edge.
@@ -21,7 +28,7 @@ export function findEdge(
   time: number,
   direction: 1 | -1
 ): number | null {
-  if ((data.kind !== 'binary' && data.kind !== 'logic') || data.width !== 1) {
+  if (!hasEdges(data)) {
     return null;
   }
   const { times, values } = data;

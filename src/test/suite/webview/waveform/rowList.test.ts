@@ -1,5 +1,8 @@
+import type { LayoutColor } from '../../../../shared/waveLayout';
+import { hasCollapsed } from '../../../../webview/waveform/logic/collapseRows';
 import type { PlannedGroup } from '../../../../webview/waveform/logic/groupPlan';
-import type { GroupOrigin } from '../../../../webview/waveform/logic/rowEntries';
+import { selectedColor } from '../../../../webview/waveform/logic/rowColors';
+import { signalsOf, type GroupOrigin } from '../../../../webview/waveform/logic/rowEntries';
 import {
   activeRow,
   EMPTY_ROW_LIST,
@@ -463,6 +466,117 @@ describe('groups inside groups', () => {
       4,
       5,
     ]);
+  });
+
+  it('collapses all at every level, and expands them again', () => {
+    const list = run(nested, { type: 'collapseAll', isCollapsed: true });
+    expect(show(list)).toEqual([0, ['u_1-', 1, ['A-', 2, 3], ['B-', 4, 5]], 6]);
+    expect(list.keys).toEqual([0, MODULE, 6]);
+    // The inner groups show closed.
+    const opened = run(list, { type: 'collapse', key: MODULE });
+    expect(opened.keys).toEqual([0, MODULE, 1, A, B, 6]);
+    const all = run(opened, { type: 'collapseAll', isCollapsed: false });
+    expect(show(all)).toEqual(show(nested));
+    expect(all.keys).toEqual(nested.keys);
+  });
+
+  it('changes nothing when all are so already', () => {
+    expect(run(nested, { type: 'collapseAll', isCollapsed: false })).toBe(nested);
+    const list = run(nested, { type: 'collapseAll', isCollapsed: true });
+    expect(run(list, { type: 'collapseAll', isCollapsed: true })).toBe(list);
+    expect(run(five, { type: 'collapseAll', isCollapsed: true })).toBe(five);
+    // An inner group that does not show counts.
+    const hidden = run(nested, { type: 'collapse', key: MODULE });
+    expect(hasCollapsed(hidden.entries, false)).toBe(true);
+    expect(show(run(hidden, { type: 'collapseAll', isCollapsed: true }))).toEqual(show(list));
+    expect(hasCollapsed(list.entries, false)).toBe(false);
+    expect(hasCollapsed(nested.entries, true)).toBe(false);
+  });
+
+  it('selects only the outermost header of the active row when all collapse', () => {
+    const collapsed: RowListAction = { type: 'collapseAll', isCollapsed: true };
+    const list = run(nested, click(6), ctrlClick(3), collapsed);
+    expect(selected(list)).toEqual([MODULE, 6]);
+    expect(list.selection).toMatchObject({ active: MODULE, anchor: MODULE });
+    expect(list.reveal).toEqual({ first: 1, last: 1 });
+    // No header is selected for other hidden rows, or `Delete` would remove its group.
+    const other = run(nested, click(3), ctrlClick(6), collapsed);
+    expect(selected(other)).toEqual([6]);
+    expect(other.selection.active).toBe(6);
+    expect(run(other, { type: 'remove' }).entries).toHaveLength(2);
+    expect(selected(run(nested, click(0), collapsed))).toEqual([0]);
+    // With its header, a group that opens has all rows selected.
+    expect(selected(run(list, { type: 'collapseAll', isCollapsed: false }))).toEqual([
+      ...[MODULE, 1, A, 2, 3, B, 4, 5, 6],
+    ]);
+  });
+
+  const collapse: RowListAction = { type: 'collapse' };
+
+  it('collapses the selected groups with one action, and expands them again', () => {
+    // A range that ends on a signal; an inner group keeps its own state.
+    const list = run(nested, { type: 'collapse', key: B }, click(MODULE), shiftClick(6), collapse);
+    expect(show(list)).toEqual([0, ['u_1-', 1, ['A', 2, 3], ['B-', 4, 5]], 6]);
+    expect(selected(list)).toEqual([MODULE, 6]);
+    expect(list.selection.active).toBe(6);
+    const again = run(list, collapse);
+    expect(show(again)).toEqual([0, ['u_1', 1, ['A', 2, 3], ['B-', 4, 5]], 6]);
+    expect(selected(again)).toEqual([MODULE, 1, A, 2, 3, B, 6]);
+  });
+
+  it('gives several selected groups the same state', () => {
+    const mixed = run(nested, { type: 'collapse', key: B }, click(A), ctrlClick(B));
+    const closed = run(mixed, collapse);
+    expect(show(closed)).toEqual([0, ['u_1', 1, ['A-', 2, 3], ['B-', 4, 5]], 6]);
+    expect(selected(closed)).toEqual([A, B]);
+    expect(show(run(closed, collapse))).toEqual(show(nested));
+    const isCollapsed = false;
+    expect(show(run(mixed, { type: 'collapse', isCollapsed }))).toEqual(show(nested));
+  });
+
+  it('gives the active row to the header that hides it', () => {
+    // Below the selected header, which came later.
+    const list = run(nested, click(B), shiftClick(A), { type: 'activate', key: 3 }, collapse);
+    expect(list.selection).toMatchObject({ active: A, anchor: B });
+    expect(selected(list)).toEqual([A, B]);
+  });
+
+  it('collapses nothing without a group in the selection, and one row by its arrow', () => {
+    expect(run(nested, click(1), shiftClick(1), collapse).entries).toBe(nested.entries);
+    const list = run(nested, click(A), ctrlClick(B), { type: 'collapse', key: B });
+    expect(show(list)).toEqual([0, ['u_1', 1, ['A', 2, 3], ['B-', 4, 5]], 6]);
+    // The arrow of a row that is gone.
+    expect(run(list, click(A), { type: 'collapse', key: -99 }).entries).toBe(list.entries);
+  });
+
+  it('colors the selected signals, and those in selected groups', () => {
+    const colorOf = (list: RowList) =>
+      signalsOf(list.entries).flatMap(({ varIndex, color }) => (color ? [[varIndex, color]] : []));
+    const setColor = (color?: LayoutColor): RowListAction => ({ type: 'setColor', color });
+    const info = ({ entries, selection }: RowList) => selectedColor(entries, selection.keys);
+    const list = run(
+      nested,
+      { type: 'collapse', key: A },
+      click(A),
+      ctrlClick(6),
+      setColor('cyan')
+    );
+    expect(colorOf(list)).toEqual([
+      [2, 'cyan'],
+      [3, 'cyan'],
+      [6, 'cyan'],
+    ]);
+    expect(info(list)).toEqual({ hasWave: true, hasColor: true, common: 'cyan' });
+    expect(run(list, setColor('cyan'))).toBe(list);
+    const all = run(list, { type: 'selectAll' });
+    expect(info(all)).toEqual({ hasWave: true, hasColor: true, common: undefined });
+    expect(colorOf(run(all, setColor()))).toEqual([]);
+    expect(colorOf(run(list, click(0), setColor('gray')))).toContainEqual([0, 'gray']);
+    expect(info(run(nested, click(0)))).toEqual({
+      ...{ hasWave: true, hasColor: false, common: undefined },
+    });
+    const divider = run(nested, { type: 'insertDivider' });
+    expect(info(divider)).toEqual({ hasWave: false, hasColor: false, common: undefined });
   });
 
   it('puts two groups into a new one', () => {

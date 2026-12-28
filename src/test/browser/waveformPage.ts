@@ -1,5 +1,6 @@
 /** What the browser tests of the waveform viewer send to the page and look at. */
 
+import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import path from 'path';
 import type { WaveformToExtensionMessage, WaveHierarchy } from '../../shared/messages/waveform';
@@ -149,4 +150,72 @@ export async function addSignals(page: Page, ...queries: string[]): Promise<void
   }
   await searchBox(page).fill('');
   await waves(page).focus();
+}
+
+/** What a theme of VS Code sets; without it the viewer has its own colors. */
+export const setTheme = (page: Page, colors: Record<string, string>): Promise<void> =>
+  page.evaluate((values) => {
+    for (const [name, color] of Object.entries(values)) {
+      document.documentElement.style.setProperty(`--vscode-${name}`, color);
+    }
+  }, colors);
+
+/** The colors of the waves, as VS Code sets them. */
+export const WAVE_THEMES: Record<string, Record<string, string>> = {
+  dark: {
+    ...{ foreground: '#cccccc', 'editor-background': '#1f1f1f', 'editor-foreground': '#cccccc' },
+    ...{ descriptionForeground: '#9d9d9d', 'inputOption-activeBackground': '#2489db82' },
+    'inputOption-activeForeground': '#ffffff',
+    ...{ 'button-secondaryBackground': '#313131', 'button-secondaryForeground': '#cccccc' },
+    ...{ 'menu-background': '#1f1f1f', 'menu-foreground': '#cccccc' },
+    ...{ 'menu-selectionBackground': '#0078d4', 'menu-selectionForeground': '#ffffff' },
+    ...{ 'editorWidget-background': '#202020', 'keybindingLabel-background': '#8080802b' },
+  },
+  light: {
+    ...{ foreground: '#3b3b3b', 'editor-background': '#ffffff', 'editor-foreground': '#3b3b3b' },
+    ...{ descriptionForeground: '#3b3b3b', 'inputOption-activeBackground': '#bed6ed' },
+    ...{ 'inputOption-activeForeground': '#000000', 'list-inactiveSelectionBackground': '#e4e6f1' },
+    ...{ 'charts-orange': '#d18616', 'charts-purple': '#652d90' },
+    ...{ 'sideBar-background': '#f8f8f8', 'sideBar-foreground': '#3b3b3b' },
+    ...{ 'button-secondaryBackground': '#e5e5e5', 'button-secondaryForeground': '#3b3b3b' },
+    ...{ 'menu-background': '#ffffff', 'menu-foreground': '#3b3b3b' },
+    ...{ 'menu-selectionBackground': '#005fb8', 'menu-selectionForeground': '#ffffff' },
+    ...{ 'editorWidget-background': '#f8f8f8', 'keybindingLabel-background': '#dddddd66' },
+    ...{ 'dropdown-background': '#ffffff', 'dropdown-foreground': '#3b3b3b' },
+    ...{ 'input-background': '#ffffff', 'input-foreground': '#3b3b3b' },
+    ...{ 'input-placeholderForeground': '#767676', 'icon-foreground': '#3b3b3b' },
+  },
+  'high contrast': {
+    ...{ foreground: '#ffffff', 'editor-background': '#000000', 'editor-foreground': '#ffffff' },
+    ...{ descriptionForeground: '#ffffffb3', contrastBorder: '#6fc3df' },
+    'list-inactiveSelectionBackground': 'transparent',
+    // VS Code has no background for a selected entry of a menu here, only a border.
+    ...{ contrastActiveBorder: '#f38518', 'menu-selectionBorder': '#f38518' },
+    'menu-background': '#000000',
+    ...{ 'menu-foreground': '#ffffff', 'editorWidget-background': '#0c141f' },
+  },
+  'high contrast light': {
+    ...{ foreground: '#292929', 'editor-background': '#ffffff', 'editor-foreground': '#292929' },
+    ...{ descriptionForeground: '#292929b3', contrastBorder: '#0f4a85' },
+    'list-inactiveSelectionBackground': 'transparent',
+    ...{ contrastActiveBorder: '#006bbd', 'menu-selectionBorder': '#006bbd' },
+    'menu-background': '#ffffff',
+    ...{ 'menu-foreground': '#292929', 'editorWidget-background': '#ffffff' },
+    ...{ 'charts-orange': '#d18616', 'charts-purple': '#652d90' },
+    ...{ 'dropdown-background': '#ffffff', 'dropdown-foreground': '#292929' },
+    ...{ 'input-background': '#ffffff', 'input-foreground': '#292929' },
+    ...{ 'input-placeholderForeground': '#292929b3', 'icon-foreground': '#292929' },
+    ...{ 'sideBar-background': '#ffffff', 'sideBar-foreground': '#292929' },
+  },
+};
+
+/** The serious accessibility violations, with their messages. */
+export async function seriousViolations(page: Page): Promise<unknown[]> {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  return violations
+    .filter(({ impact }) => impact === 'serious' || impact === 'critical')
+    .map(({ id, nodes }) => [
+      id,
+      nodes.map(({ html, any }) => `${html}: ${any.map((each) => each.message).join()}`),
+    ]);
 }

@@ -248,3 +248,41 @@ describe('undo with saved packet rows', () => {
     }
   });
 });
+
+describe('colors', () => {
+  const colored = (name: string): LayoutPage => {
+    const page = setFormats(openPage(design, [{ signal: DATA }]), formatOf('block'));
+    const { rows, keys } = page.history.list;
+    const at = rows.findIndex(({ entry }) =>
+      entry.kind === 'field' ? entry.field.name === name : entry.kind === name
+    );
+    return act(page, { type: 'select', key: keys[at] }, { type: 'setColor', color: 'green' });
+  };
+  const given = [{ packet: 'block' }, { field: 'header' }, { field: 'lanes' }, { field: 'crc' }];
+
+  it.each([
+    ['packet', 0],
+    ['crc', 3],
+  ])('alone are enough to save the rows: %s', (name, at) => {
+    const rows = given.map((each, index) => (index === at ? { ...each, color: 'green' } : each));
+    const saved = [{ signal: DATA, format: 'block', rows }];
+    const page = colored(name);
+    expect(save(page)).toEqual(saved);
+    // They come back, also from before the format is there.
+    const again = openPage(design, save(page));
+    expect(save(again)).toEqual(saved);
+    expect(save(setFormats(again, formatOf('block')))).toEqual(saved);
+    expect(save(act(page, { type: 'setColor' }))).toEqual([{ signal: DATA }]);
+    expect(save(act(page, { type: 'undo' }))).toEqual([{ signal: DATA }]);
+  });
+
+  it('of fields stay after a new version of the format', () => {
+    const next = setFormats(colored('crc'), formatOf('block', [...FIELDS, field('new', 24, 8)]));
+    expect(save(next)).toEqual([
+      {
+        ...{ signal: DATA, format: 'block' },
+        rows: [...given.slice(0, 3), { field: 'crc', color: 'green' }, { field: 'new' }],
+      },
+    ]);
+  });
+});

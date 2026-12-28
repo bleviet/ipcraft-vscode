@@ -314,6 +314,7 @@ contract are described in the [overview](overview.md#waveform-viewer).
 |---|---|
 | Composition root | `WaveformApp.tsx` shows the state of the file; `WaveWorkbench.tsx` wires the panel, toolbar, and wave area |
 | Host messages | `hooks/useWaveformHost.ts` is the one connection; `logic/messageState.ts` is its pure reducer |
+| Actions of keys, buttons, and menus | `hooks/useWaveActions.ts` for what acts on the waves, `hooks/useViewerKeys.ts` for keys that work everywhere |
 | Time range and cursors | `WaveView.ts` |
 | Rows | `logic/rowList.ts` (reducer), `logic/rowHistory.ts` (undo and redo) |
 | Painting | `canvas/`, with `logic/segments.ts` for what one row of pixels can show |
@@ -327,14 +328,38 @@ rendering React. The cost of a frame depends on the rows in view and their
 pixels, not on the number of changes: lookups are binary searches (`logic/changes.ts`),
 and several changes in one pixel become one block.
 
+`components/CursorMarks.tsx` moves the lines of the cursors and the time between them in the
+ruler. It is a painter of `WaveView` too, so a drag moves the marks and the waves in the same
+frame. `logic/cursorSpan.ts` has the geometry. Only the times in the bottom line and the value
+column render with React, once per frame.
+
+`logic/wavePoint.ts` turns a position of the pointer into a row and a time, with snapping to
+changes. Clicks, drags, and the context menu of the waves all use it.
+
+### Actions, hints, and the list of keys
+
+Keys, toolbar buttons, and context menus make a `WaveAction` (`logic/waveKeys.ts`), and
+`useWaveActions` does it. When it had no effect, `logic/waveHints.ts` says why, and the
+bottom line shows that until the next key or click.
+
+`logic/keyHelp.ts` is the list in the dialog **Keys and mouse**, and its search. A unit test compares
+it with the tables in `docs/reference/keyboard-shortcuts.md`: change both together. The dialog
+(`components/KeysDialog.tsx`, `keysDialog.css`) is a native modal `<dialog>`, which keeps keys and
+clicks from the waves and gives the focus back.
+The listeners of the window still run, so `useViewerKeys` leaves out undo and search while it is open.
+
 ### Rows
 
 The rows are a tree of signals, groups, dividers, and packet rows (`logic/rowEntries.ts`),
 which the table and the canvas show as a flat list. All changes go through the
 reducer in `rowList.ts` and the pure functions it calls: `entryTree.ts`,
-`addVars.ts`, `moveEntries.ts`, and `packetRows.ts`. `rowHistory.ts` wraps the reducer
+`addVars.ts`, `moveEntries.ts`, `collapseRows.ts`, `rowColors.ts`, and `packetRows.ts`. `rowHistory.ts` wraps the reducer
 and decides what is an undo step. Selecting, collapsing, and choosing a packet format
 are none.
+
+The color that a user gives a wave is a name from `LAYOUT_COLORS` (`src/shared/waveLayout.ts`), which
+the host checks when it reads a layout. The canvas and the rows look its value up in custom properties of
+`waveform.css`, `--wave-color-<name>`, so no text of a file becomes a style.
 
 `rowList.ts` is longer than the usual 400 lines. It holds one state and its one
 reducer, whose cases only call the modules above and then settle the selection; splitting

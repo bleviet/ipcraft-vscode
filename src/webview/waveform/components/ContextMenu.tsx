@@ -4,14 +4,25 @@ import {
   type MenuPosition,
 } from '../../shared/hooks/useClampedMenuPosition';
 import { historyKeyAction } from '../logic/waveKeys';
+import { firstSwatch, MenuSwatches, type MenuSwatch } from './MenuSwatches';
 
-export interface ContextMenuItem {
+interface ContextMenuAction {
   label: string;
   /** The key that does the same without the menu. */
   shortcut?: string;
   disabled?: boolean;
+  swatches?: undefined;
   onSelect: () => void;
 }
+
+/** A line with colors to choose from. */
+interface ContextMenuColors {
+  label: string;
+  disabled?: boolean;
+  swatches: readonly MenuSwatch[];
+}
+
+export type ContextMenuItem = ContextMenuAction | ContextMenuColors;
 
 /** Where a menu opened by a key belongs: below the active row of a tree. */
 export function menuPositionOf(container: HTMLElement): MenuPosition {
@@ -30,15 +41,20 @@ interface ContextMenuProps {
 }
 
 /**
- * A menu that works by keyboard: arrows, Home and End move, Enter or Space selects. Escape, a
+ * A menu that works by keyboard: Up, Down, Home and End move, Left and Right within a line of
+ * colors, Enter or Space selects. Escape, a
  * press or scrolling outside and the loss of the focus close it. The focus then returns to
  * where it was, unless the selected action takes it.
  */
 export function ContextMenu({ label, position, items, onClose }: ContextMenuProps) {
   const { menuRef, adjusted } = useClampedMenuPosition(position);
   const [active, setActive] = useState(() => items.findIndex((item) => !item.disabled));
+  /** The active one in the line of colors that is active. */
+  const [swatch, setSwatch] = useState(0);
   const idPrefix = useId();
   const itemId = (index: number): string => `${idPrefix}-${index}`;
+  const swatchId = (index: number, at: number): string => `${itemId(index)}-${at}`;
+  const activeSwatches = items[active]?.swatches;
 
   // A layout effect returns the focus before a new input of the selected action takes it.
   useLayoutEffect(() => {
@@ -65,12 +81,32 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
     };
   }, [menuRef, onClose]);
 
-  const select = (item: ContextMenuItem | undefined): void => {
-    if (item && !item.disabled) {
+  // It can be outside a menu that scrolls.
+  useEffect(() => {
+    menuRef.current
+      ?.querySelector(`[id="${idPrefix}-${active}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [menuRef, idPrefix, active]);
+
+  const select = (item: ContextMenuItem | undefined, chosen?: MenuSwatch): void => {
+    const onSelect = item?.swatches ? chosen?.onSelect : item?.onSelect;
+    if (onSelect && !item?.disabled) {
       onClose();
-      item.onSelect();
+      onSelect();
     }
   };
+
+  const activate = (index: number): void => {
+    setActive(index);
+    const { swatches } = items[index] ?? {};
+    if (swatches && index !== active) {
+      setSwatch(firstSwatch(swatches));
+    }
+  };
+
+  /** Events also come when the menu appears under a pointer that rests, even after a key. */
+  const hasMoved = ({ movementX, movementY }: React.MouseEvent): boolean =>
+    movementX !== 0 || movementY !== 0;
 
   const onKeyDown = (event: React.KeyboardEvent): void => {
     const enabled = [...items.keys()].filter((index) => !items[index].disabled);
@@ -91,10 +127,14 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
       onClose();
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      select(items[active]);
+      select(items[active], activeSwatches?.[swatch]);
     } else if (event.key in next) {
       event.preventDefault();
-      setActive(enabled[next[event.key]] ?? -1);
+      activate(enabled[next[event.key]] ?? -1);
+    } else if (activeSwatches && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault();
+      const { length } = activeSwatches;
+      setSwatch((swatch + (event.key === 'ArrowRight' ? 1 : length - 1)) % length);
     }
   };
 
@@ -103,7 +143,9 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
       ref={menuRef}
       role="menu"
       aria-label={label}
-      aria-activedescendant={active === -1 ? undefined : itemId(active)}
+      aria-activedescendant={
+        active === -1 ? undefined : activeSwatches ? swatchId(active, swatch) : itemId(active)
+      }
       tabIndex={-1}
       className="wave-menu"
       style={{ left: adjusted?.x, top: adjusted?.y }}
@@ -114,22 +156,41 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
         <div
           key={item.label}
           id={itemId(index)}
-          role="menuitem"
+          role={item.swatches ? 'group' : 'menuitem'}
+          aria-label={item.swatches && item.label}
           aria-disabled={item.disabled}
-          className={`wave-menu-item ${index === active ? 'wave-menu-item-active' : ''}`}
-          onMouseMove={({ movementX, movementY }) => {
-            // Events also come when the menu appears under a pointer that rests, even after a key.
-            if (!item.disabled && (movementX !== 0 || movementY !== 0)) {
-              setActive(index);
+          // In a line of colors only the active one is marked, which stays visible on any color.
+          className={`wave-menu-item ${index === active && !item.swatches ? 'wave-menu-item-active' : ''}`}
+          onMouseMove={(event) => {
+            if (!item.disabled && hasMoved(event)) {
+              activate(index);
             }
           }}
           onClick={() => select(item)}
         >
           {item.label}
-          {item.shortcut && (
-            <span aria-hidden="true" className="wave-menu-shortcut">
-              {item.shortcut}
-            </span>
+          {item.swatches ? (
+            <MenuSwatches
+              swatches={item.swatches}
+              active={index === active ? swatch : -1}
+              isDisabled={item.disabled === true}
+              idOf={(at) => swatchId(index, at)}
+              onPoint={(event, at) => {
+                if (!item.disabled && hasMoved(event)) {
+                  // The line gets the event too, and must not choose another one.
+                  event.stopPropagation();
+                  setActive(index);
+                  setSwatch(at);
+                }
+              }}
+              onSelect={(chosen) => select(item, chosen)}
+            />
+          ) : (
+            item.shortcut && (
+              <span aria-hidden="true" className="wave-menu-shortcut">
+                {item.shortcut}
+              </span>
+            )
           )}
         </div>
       ))}

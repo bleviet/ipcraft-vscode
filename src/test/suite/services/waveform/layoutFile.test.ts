@@ -16,16 +16,18 @@ const full: WaveLayout = {
         {
           signal: 'tb.u_video.axis_tdata[63:0]',
           radix: 'binary',
+          color: 'magenta',
           collapsed: false,
           format: 'sample_block',
           rows: [
-            { packet: 'sample_block' },
+            { packet: 'sample_block', color: 'gray' },
             {
               group: 'mine',
               rows: [
                 {
                   field: 'header.id',
                   radix: 'unsigned',
+                  color: 'orange',
                   expanded: true,
                   rows: [{ field: 'header.id.low' }],
                 },
@@ -187,7 +189,7 @@ streams:
   describe('reading', () => {
     it('ignores unknown keys', () => {
       const layout = readLayout(
-        `${withRows('  - { signal: a, color: red, expanded: 7 }\n  - { divider: x, rows: 3 }')}
+        `${withRows('  - { signal: a, shape: 5, expanded: 7 }\n  - { divider: x, color: red }')}
 zoom: 3
 streams: [{ scope: tb, prefix: p, later: { a: 1 } }]`
       );
@@ -246,6 +248,10 @@ streams: [{ scope: tb, prefix: p, later: { a: 1 } }]`
       [
         withRows('  - signal: a\n  - signal: b\n  - signal: c\n  - { signal: d, radix: octal }'),
         'rows[3].radix: must be one of hex, binary, unsigned, signed, ascii',
+      ],
+      [
+        withRows('  - { signal: a, rows: [{ packet: f, color: "url(//x)" }] }'),
+        'rows[0].rows[0].color: must be one of orange, green, cyan, blue, magenta, gray',
       ],
       [withRows('  - { signal: a, collapsed: 1 }'), 'rows[0].collapsed: must be true or false'],
       [withRows('  - { signal: a, format: 1 }'), 'rows[0].format: must be text'],
