@@ -13,7 +13,7 @@ use crate::store::{Cursor, Store};
 /// the store. Bits without a value yet are `x`.
 pub fn send(store: &Store, id: u32, signal: &Signal) -> Result<(), String> {
     let changes = match &signal.parts {
-        &Parts::One(stored) => all_changes(store, stored, signal.shape)?,
+        &Parts::One(stored) => all_changes(store, stored)?,
         &Parts::Run { first, count } => {
             let parts = (first..first + count).map(|signal| Part { signal, width: 1 });
             merged_changes(store, parts, signal.shape)?
@@ -23,8 +23,9 @@ pub fn send(store: &Store, id: u32, signal: &Signal) -> Result<(), String> {
     changes.send(id)
 }
 
-fn all_changes(store: &Store, stored: u32, shape: Shape) -> Result<Changes, String> {
-    let mut changes = Changes::new(shape, store.change_count(stored) as usize);
+/// The shape is that of the store: only there does a signal that was declared real become a string.
+fn all_changes(store: &Store, stored: u32) -> Result<Changes, String> {
+    let mut changes = Changes::new(store.shape(stored), store.change_count(stored) as usize);
     let mut cursor = store.changes(stored);
     while let Some(index) = cursor.advance() {
         changes.push(store.time(index), cursor.value())?;

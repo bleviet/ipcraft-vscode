@@ -25,9 +25,10 @@
 //! | `CYC\0` | Fixed: time (8 bytes). The time steps, `ECY\0` |
 //! | `DIR\0` | The positions of the sections, `EOD\0`; `TAI\0` with the position of `DIR` |
 //!
-//! GHDL writes them once and in this order. A run that is stopped from outside ends anywhere in
-//! `CYC`. When GHDL fails (it cannot write an enumeration of more than 256 literals), `DIR` can
-//! follow on `STR`.
+//! GHDL writes them once and in this order. `CYC` and its `ECY` are missing when the run ends
+//! before its first time step is complete, as with a failed assertion at time 0: `DIR` follows on
+//! `ESN`. A run that is stopped from outside ends anywhere in `CYC`. When GHDL fails (it cannot
+//! write an enumeration of more than 256 literals), `DIR` can follow on `STR`.
 //!
 //! A **string** is its characters in Latin-1, then a mark, a byte without the bits 0x60: 0 to 31,
 //! or 128 to 159 if more marks follow. These are no characters of names and literals; VHDL writes

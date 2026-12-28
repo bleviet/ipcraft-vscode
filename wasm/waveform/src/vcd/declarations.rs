@@ -165,6 +165,7 @@ impl Declarations {
             _ => Shape::Bits(width),
         };
         let parts = Parts::One(self.ids.declare(id, shape));
+        // The scope around an array may have its name. It can be a module, so both names stay.
         let VarName { scopes, name, range } = split_name(rest, width);
         let hierarchy = &mut self.declared.hierarchy;
         scopes.iter().for_each(|scope| hierarchy.open_scope(scope));

@@ -6,7 +6,7 @@ import { WaveformReader } from '../../../../services/waveform/WaveformReader';
 import type { WaveSignalData } from '../../../../shared/messages/waveform';
 import { fixture, hexValues, logicValues, read, times, wasm } from './readWaveform';
 
-// How the files are made is in their sources: fst-blocks.v, fst-values.vcd, fst-verilator.sv, and
+// How the files are made is in their sources: fst-arrays.c, fst-blocks.v, fst-values.vcd, fst-verilator.sv, and
 // fst-vhdl.vhd. The others:
 // - fst-unfinished.fst: `vvp` was killed in a simulation that had called `$dumpflush` twice.
 // - fst-flushed.fst: an 8-bit counter in Verilator. The test bench calls `dump()` and `flush()` at
@@ -98,6 +98,41 @@ describe('WaveformReader with FST files', () => {
     expect(times(signal('top.split'))).toEqual([1, 2, 3]);
     // Bit 1 is the one of `!`.
     expect(hexValues(signal('top.split'))).toEqual(['00', '03', '01']);
+  });
+
+  it('names an array once whose elements repeat the name of its scope', () => {
+    const { hierarchy, vars, signal } = read(fixture('fst-arrays.fst'));
+
+    expect([...vars].map(([name, { range }]) => name + (range ?? ''))).toEqual([
+      'top.clk',
+      'top.bits[2:1]',
+      'top.words.[-1][7:0]',
+      'top.words.[0][7:0]',
+      'top.flags.[4][2:1]',
+      'top.flags.[3][2:1]',
+      'top.items.[0].valid',
+      'top.items.[0].data.[0][3:0]',
+      'top.items.[1].valid',
+      // Modules, not scopes of arrays.
+      'top.only.only.[0][7:0]',
+      'top.only.only.[1][7:0]',
+      'top.count.count[3:0]',
+    ]);
+    const scopes = [
+      'top',
+      'words',
+      'flags',
+      'items',
+      '[0]',
+      'data',
+      '[1]',
+      'only',
+      'only',
+      'count',
+    ];
+    expect(hierarchy.scopes.map(({ name }) => name)).toEqual(scopes);
+    expect(hexValues(signal('top.bits'))).toEqual(['02', '00']);
+    expect(hexValues(signal('top.words.[-1]'))).toEqual(['01']);
   });
 
   it('reads all states, texts, reals and events', () => {

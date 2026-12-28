@@ -42,14 +42,18 @@ struct Values<'a> {
 }
 
 impl Values<'_> {
-    /// GHDL writes one snapshot and one section of cycles. No file with more has been seen.
+    /// GHDL writes one snapshot and at most one section of cycles. No file with more has been seen.
     fn read_sections(&mut self) -> Result<(), Failure> {
         self.expect(b"EOH\0")?;
         self.expect(b"SNP\0")?;
         self.read_snapshot()?;
         self.expect(b"ESN\0")?;
-        self.expect(b"CYC\0")?;
-        self.read_cycles()?;
+        match &self.input.tag()? {
+            b"CYC\0" => self.read_cycles()?,
+            // The run ended in its first time step.
+            b"DIR\0" => return Ok(()),
+            _ => return Err(self.input.damaged("the section CYC should be here")),
+        }
         if self.input.position() < self.limit {
             self.expect(b"ECY\0")?;
             self.expect(b"DIR\0")?;

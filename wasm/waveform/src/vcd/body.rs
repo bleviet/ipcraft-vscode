@@ -110,10 +110,13 @@ impl Body {
     /// Times and commands. `at` is where the word is.
     fn read_other(&mut self, at: usize, word: &[u8]) -> Result<(), Failure> {
         let message = match word {
-            [b'#', digits @ ..] if !digits.is_empty() && digits.iter().all(u8::is_ascii_digit) => {
-                return Ok(self.start_time(digits)?);
+            [b'#', time @ ..] => {
+                let digits = if is_number(time) { Some(time) } else { whole_part(time) };
+                match digits {
+                    Some(digits) => return Ok(self.start_time(digits)?),
+                    None => format!("{} is not a time.", quote(word)),
+                }
             }
-            [b'#', ..] => format!("{} is not a time.", quote(word)),
             b"$dumpvars" | b"$dumpall" | b"$dumpon" | b"$dumpoff" | b"$end" => return Ok(()),
             b"$comment" => {
                 self.is_comment = true;
@@ -137,9 +140,11 @@ impl Body {
         Ok(())
     }
 
-    /// `value` starts with its letter, unless it is a single state. `at` is where it is.
-    fn append(&mut self, signal: u32, at: usize, value: &[u8]) -> Result<(), Failure> {
-        let mut next = Some(signal);
+    /// `value` starts with its letter, unless it is a single state. `at` is where it is. Of several
+    /// signals with this identifier only those get it that can have it.
+    fn append(&mut self, first: u32, at: usize, value: &[u8]) -> Result<(), Failure> {
+        let mut next = Some(first);
+        let mut is_used = false;
         while let Some(signal) = next {
             let shape = self.ids.signals[signal as usize].shape;
             let is_known = match (shape, value) {
@@ -162,20 +167,45 @@ impl Body {
                 }
                 _ => false,
             };
-            if !is_known {
-                let kind = match shape {
-                    Shape::Bits(1) => "a bit".into(),
-                    Shape::Bits(width) => format!("a vector of {width} bits"),
-                    Shape::Real => "a real number".into(),
-                    Shape::String => "a string".into(),
-                    Shape::Event => "an event".into(),
-                };
-                let message = format!("{} is not the value of {kind}.", quote(value));
-                return Err(Failure::At(at, message));
-            }
+            is_used |= is_known || self.append_text(signal, shape, value)?;
             next = self.ids.signals[signal as usize].also;
         }
-        Ok(())
+        if is_used {
+            return Ok(());
+        }
+        let kind = match self.ids.signals[first as usize].shape {
+            Shape::Bits(1) => "a bit".into(),
+            Shape::Bits(width) => format!("a vector of {width} bits"),
+            Shape::Real => "a real number".into(),
+            Shape::String => "a string".into(),
+            Shape::Event => "an event".into(),
+        };
+        Err(Failure::At(at, format!("{} is not the value of {kind}.", quote(value))))
+    }
+
+    /// MyHDL declares enumerations as real numbers and writes their literals: with the first string
+    /// such a variable becomes one of strings. For these all values are text. Returns false if the
+    /// signal cannot have the value.
+    #[cold]
+    #[inline(never)]
+    fn append_text(&mut self, signal: u32, shape: Shape, value: &[u8]) -> Result<bool, String> {
+        self.scratch.clear();
+        match (shape, value) {
+            (Shape::Real, [b's' | b'S', text @ ..]) => {
+                self.ids.store.make_string(signal)?;
+                self.ids.signals[signal as usize].shape = Shape::String;
+                unescape(text, &mut self.scratch);
+            }
+            (Shape::String, [b'r' | b'R', number @ ..]) => match parse_real(number) {
+                // As `make_string` writes them.
+                Some(real) => self.scratch.extend(real.to_string().as_bytes()),
+                None => self.scratch.extend(number),
+            },
+            (Shape::String, [b'b' | b'B', text @ ..] | text) => self.scratch.extend(text),
+            _ => return Ok(false),
+        }
+        self.ids.store.append(signal, self.time_index, Value::String(&self.scratch))?;
+        Ok(true)
     }
 
     fn store(&mut self, signal: u32, value: Value) -> Result<bool, String> {
@@ -205,6 +235,17 @@ impl Body {
         self.ids.store.append(signal, self.time_index, Value::Logic(&self.scratch))?;
         Ok(true)
     }
+}
+
+fn is_number(digits: &[u8]) -> bool {
+    !digits.is_empty() && digits.iter().all(u8::is_ascii_digit)
+}
+
+/// Of a time with decimals, as Migen writes it.
+#[cold]
+fn whole_part(time: &[u8]) -> Option<&[u8]> {
+    let point = time.iter().position(|&byte| byte == b'.')?;
+    (is_number(&time[..point]) && is_number(&time[point + 1..])).then_some(&time[..point])
 }
 
 fn parse_real(text: &[u8]) -> Option<f64> {

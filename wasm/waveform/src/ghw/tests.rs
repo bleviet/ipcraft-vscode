@@ -137,6 +137,17 @@ fn reads_a_file_up_to_the_last_whole_step() {
 }
 
 #[test]
+fn reads_a_file_without_cycles() {
+    let file = small_file(false);
+    let end = file.windows(4).position(|at| at == b"CYC\0").unwrap();
+    let (_, signals, end_time) = open(&[&file[..end], b"DIR\0"].concat()).unwrap();
+    assert_eq!(end_time, 5);
+    assert_eq!((&signals[1].times, &signals[1].values), (&vec![5.0], &vec![8]));
+    let message = open(&[&file[..end], b"ECY\0"].concat()).unwrap_err();
+    assert!(message.contains("the section CYC should be here"), "{message}");
+}
+
+#[test]
 fn reads_strings_that_share_their_start() {
     let long = "x".repeat(70);
     let strings = [&*long, &format!("{long}a"), &format!("{}b", &long[..33]), "y"];

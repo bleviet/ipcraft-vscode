@@ -108,6 +108,28 @@ impl Store {
         self.streams.len() as u32 - 1
     }
 
+    /// Makes a signal of real numbers one of strings; the values that it has become text.
+    pub fn make_string(&mut self, signal: u32) -> Result<(), String> {
+        let mut reals = Vec::new();
+        let mut cursor = self.changes(signal);
+        while let Some(index) = cursor.advance() {
+            if let Value::Real(real) = cursor.value() {
+                reals.push((index, real.to_string()));
+            }
+        }
+        let string = self.add_signal(Shape::String);
+        for (index, text) in reals {
+            self.append(string, index, Value::String(text.as_bytes()))?;
+        }
+        // The new signal, which is the last one, takes the place of the old one.
+        self.streams.swap_remove(signal as usize);
+        Ok(())
+    }
+
+    pub fn shape(&self, signal: u32) -> Shape {
+        self.streams[signal as usize].shape()
+    }
+
     /// The index of this time, for `append`. `time` must not be less than the last one, whose
     /// index is returned when they are equal.
     pub fn add_time(&mut self, time: u64) -> Result<u32, String> {

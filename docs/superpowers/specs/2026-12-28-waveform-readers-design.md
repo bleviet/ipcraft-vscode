@@ -81,9 +81,16 @@ those of the reader before, except for the bugs above and what follows.
 - A `$timescale` that cannot be read is an error. Only an absent or empty one means 1 ns.
 - Texts that are not UTF-8 are read as Latin-1, the character set of VHDL.
 - A VCD that ends in a time without a line end does not count that time: digits could be missing.
+- VCD: a time with decimals (`#3.2`, written by Migen) counts with its whole part. Changes in the same step become one,
+  so a pulse shorter than a step is not shown.
+- VCD: a variable declared `real` whose changes are strings (enumerations of MyHDL) is shown as text.
+- FST: the newest Verilator gives an unpacked array a scope of its own and repeats the name in the elements. The file
+  marks these scopes, and the name appears once, as with Verilator before.
+  A VCD, or an FST made from one with `vcd2fst`, has no such mark, so the name stays doubled there.
 - FST: values before the first time (parameters in files of `vcd2fst`) are shown, and an event that never came has no event at the start.
 - FST: a file that was flushed while nothing changed has wrong times, an error of `fstapi`. Its signals do not load, and
   the message names the cause. The reader before showed the wrong times.
+- GHW: a run that ends in its first time step has no `CYC` section. It opens with its start values.
 
 GHW types:
 

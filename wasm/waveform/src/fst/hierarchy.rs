@@ -31,6 +31,11 @@ impl Encoding {
     }
 }
 
+/// The type of a scope that Verilator opens for an unpacked array and for its outer indices. The
+/// `fstapi` of Verilator 5.032 does not have it, but a file of a later version does. The elements
+/// repeat the names: `a[4][2] [7:0]` is in the scope `[4]` of the scope `a`.
+const ARRAY: u8 = 22;
+
 const EVENT: u8 = 0;
 /// Of an extended VCD file: for each bit a state and two strengths.
 const PORT: u8 = 18;
@@ -79,6 +84,7 @@ pub fn read_hierarchy(
         data: Bytes::new(&data),
         encodings,
         hierarchy: Hierarchy::new(true),
+        arrays: Vec::new(),
         signal_count: 0,
         enums: HashMap::new(),
         next_enum: None,
@@ -110,6 +116,9 @@ struct Entries<'a> {
     data: Bytes<'a>,
     encodings: &'a [Encoding],
     hierarchy: Hierarchy,
+    /// Scopes of arrays that are not open in `hierarchy`, outermost first: names of elements have
+    /// them already.
+    arrays: Vec<&'a [u8]>,
     /// Variables so far that are not aliases. Each has the next stored signal.
     signal_count: usize,
     /// By the number that the file gives them.
@@ -122,13 +131,18 @@ impl Entries<'_> {
     fn read_one(&mut self) -> Option<()> {
         match self.data.byte()? {
             254 => {
-                let _type = self.data.byte()?;
+                let scope_type = self.data.byte()?;
                 let name = self.data.text()?;
                 let _component = self.data.text()?;
-                self.hierarchy.open_scope(name);
+                if scope_type == ARRAY {
+                    self.arrays.push(name);
+                } else {
+                    self.open_arrays();
+                    self.hierarchy.open_scope(name);
+                }
             }
             255 => {
-                if !self.hierarchy.close_scope() {
+                if self.arrays.pop().is_none() && !self.hierarchy.close_scope() {
                     return None;
                 }
             }
@@ -145,6 +159,11 @@ impl Entries<'_> {
             _ => return None,
         }
         Some(())
+    }
+
+    /// For what does not repeat their names, such as the scope of an element with fields.
+    fn open_arrays(&mut self) {
+        self.arrays.drain(..).for_each(|name| self.hierarchy.open_scope(name));
     }
 
     /// With a text it declares an enumeration, without one the next variable is of that type.
@@ -181,6 +200,10 @@ impl Entries<'_> {
             (Encoding::Bits(width), _) => Shape::Bits(width),
         };
         let name = split_name(text, width);
+        let mut path = name.scopes.iter().chain([&name.name]);
+        if !self.arrays.iter().all(|array| path.next() == Some(array)) {
+            self.open_arrays();
+        }
         for scope in &name.scopes {
             self.hierarchy.open_scope(scope);
         }

@@ -92,6 +92,45 @@ describe('WaveformReader with VCD files', () => {
       expect(signal('top.text')).toMatchObject({ values: ['a b!', '\n\t\\"\\q\\', ''] });
     });
 
+    it('takes the strings of a variable that is declared real', () => {
+      // MyHDL writes enumerations like this.
+      const { vars, signal } = readScope(
+        '$var real 1 ! state $end\n$var real 1 " level $end\n$var real 1 # both $end\n',
+        '#0\nscount !\nr0.5 "\nr0.25 #\n#1\nr-3 #\n#2\nsresult !\nshold #\n#4\nr7.0 #\n'
+      );
+      expect(vars.get('top.state')!.width).toBe(0);
+      expect(signal('top.state')).toMatchObject({
+        kind: 'string',
+        times: Float64Array.of(0, 2),
+        values: ['count', 'result'],
+      });
+      expect(signal('top.level')).toMatchObject({ kind: 'real', values: Float64Array.of(0.5) });
+      expect(signal('top.both')).toMatchObject({
+        kind: 'string',
+        times: Float64Array.of(0, 1, 2, 4),
+        values: ['0.25', '-3', 'hold', '7'],
+      });
+    });
+
+    it('takes any value for a string, also one of a variable declared real', () => {
+      const { signal } = readBody('#0\nsidle $\nb1 %\n#1\nb101 $\n#2\n1$\n#3\nr7.0 $\n');
+      expect(signal('top.level')).toMatchObject({ values: ['idle', '101', '1', '7'] });
+      expect(signal('top.text')).toMatchObject({ values: ['1'] });
+    });
+
+    it('gives a value only to those variables of an identifier that can have it', () => {
+      const { signal } = readScope(
+        '$var real 64 ! level $end\n$var wire 4 ! nibble [3:0] $end\n',
+        '#0\nr0.5 !\n#1\nb101 !\n#2\nsidle !\n#3\nb110 !\n'
+      );
+      expect(signal('top.level')).toMatchObject({
+        times: Float64Array.of(0, 2, 3),
+        values: ['0.5', 'idle', '110'],
+      });
+      expect(times(signal('top.nibble'))).toEqual([1, 3]);
+      expect(hexValues(signal('top.nibble'))).toEqual(['05', '06']);
+    });
+
     it('counts an event for each of its changes', () => {
       const { signal } = readBody('#1\n1&\n#2\n1&\n1&\n#4\n0&\n');
       expect(times(signal('top.strobe'))).toEqual([1, 2, 4]);
@@ -125,6 +164,13 @@ describe('WaveformReader with VCD files', () => {
       expect(times(signal('top.bit'))).toEqual([0, 10, 12]);
       expect(times(signal('top.nibble'))).toEqual([10]);
       expect(endTime).toBe(12);
+    });
+
+    it('may have times with decimals, of which the whole part counts', () => {
+      const { signal, endTime } = readBody('#0\n0!\n#3.0\n1!\n#4.25\n0!\n#4.75\n1!\n#6.5\n0!\n');
+      expect(times(signal('top.bit'))).toEqual([0, 3, 6]);
+      expect(times(readBody('#4.25\n0!\n#4.75\n1!\n').signal('top.bit'))).toEqual([4]);
+      expect(endTime).toBe(6);
     });
 
     it('of undeclared identifiers are ignored', () => {
@@ -193,6 +239,22 @@ describe('WaveformReader with VCD files', () => {
     expect(rangesOf(wave)).toEqual(['[1][7:0]', '[2][7:0]']);
   });
 
+  it.each([
+    ['a vector', '$var reg 4 ! top [3:0] $end\n', ['top.top']],
+    [
+      'a vector of single bits',
+      '$var reg 1 ! top [1] $end\n$var reg 1 " top [0] $end\n',
+      ['top.top'],
+    ],
+    [
+      'an array',
+      '$var reg 4 ! top[0] [3:0] $end\n$var reg 4 " top[1] [3:0] $end\n',
+      ['top.top.[0]', 'top.top.[1]'],
+    ],
+  ])('keeps the name of a module and in it %s of the same name', (_, declarations, names) => {
+    expect([...readScope(declarations, '').vars.keys()]).toEqual(names);
+  });
+
   it('reads the enumerations that GTKWave writes', () => {
     const { hierarchy } = readScope(
       '$attrbegin misc 07 state_t 2 idle run 0 1 5 $end\n$attrbegin misc 07 "" 5 $end\n' +
@@ -226,6 +288,8 @@ describe('WaveformReader with VCD files', () => {
   it('reads changes after declarations without $enddefinitions', () => {
     const { signal } = readText('$var wire 1 ! a $end\n#0\n0!\n#3\n1!\n');
     expect(times(signal('a'))).toEqual([0, 3]);
+    const dumped = readText('$var wire 1 ! a $end\n$dumpvars\n0!\n$end\n#3\n1!\n');
+    expect(times(dumped.signal('a'))).toEqual([0, 3]);
   });
 
   describe('files that end too early', () => {
@@ -292,8 +356,9 @@ describe('WaveformReader with VCD files', () => {
       ['a vector for a real', 'b101 $\n', 0, '`b101` is not the value of a real number.'],
       ['a bit for a real', '1$\n', 0, '`1` is not the value of a real number.'],
       ['a wrong real', 'r1,5 $\n', 0, '`r1,5` is not the value of a real number.'],
-      ['a vector for a string', 'b1 %\n', 0, '`b1` is not the value of a string.'],
-      ['a wrong time', '#5.5\n', 0, '`#5.5` is not a time.'],
+      ['a wrong time', '#5x\n', 0, '`#5x` is not a time.'],
+      ['a time without a whole part', '#.5\n', 0, '`#.5` is not a time.'],
+      ['a time with two points', '#5.5.5\n', 0, '`#5.5.5` is not a time.'],
       ['a value without an identifier', '1 !\n', 0, '`1` has no identifier.'],
       ['an unknown command', '#0\n$scope\n', 1, '`$scope` is neither a change nor a time.'],
       ['the values of $dumpports', 'pL 6 0 !\n', 0, 'this is an extended VCD file ($dumpports)'],

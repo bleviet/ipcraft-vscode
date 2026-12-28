@@ -39,6 +39,18 @@ describe('GHW files', () => {
     expect(hexValues(signal('ports.all_down.v'))).toEqual(['00', '01', '03']);
   });
 
+  it('opens a run that failed at time 0 with its first values', () => {
+    const { signal, endTime } = read(fixture('vhdl-stopped.ghw'));
+
+    expect(endTime).toBe(0);
+    expect(hexValues(signal('stopped.ready'))).toEqual(['01']);
+    expect(hexValues(signal('stopped.count'))).toEqual(['0a']);
+    expect(signal('stopped.level')).toMatchObject({
+      times: Float64Array.of(0),
+      values: Float64Array.of(0.5),
+    });
+  });
+
   const open = (filePath: string) => new WaveformReader(wasm, filePath).open();
 
   // `endTime` is in time steps: 10 ns in the first two.
@@ -182,8 +194,12 @@ describe('GHW files', () => {
       expect(hexValues(wave.signal('ports.byte'))).toEqual(['00', 'a5']);
     });
 
-    it('open with the first values alone', () => {
-      expect(readUpTo(file.indexOf('ESN\0')).endTime).toBe(0);
+    it.each([
+      ['with the first values alone', 0],
+      ['at the end of their section', 'ESN\0'.length],
+      ['before the first time step', 'ESN\0CYC\0'.length],
+    ])('open %s', (_, length) => {
+      expect(readUpTo(file.indexOf('ESN\0') + length).endTime).toBe(0);
     });
 
     it('do not open without the first values', () => {
