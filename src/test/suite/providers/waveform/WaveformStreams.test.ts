@@ -289,7 +289,10 @@ describe('WaveformStreams', () => {
     async function load(shown: ShownLayout, choices: StreamChoice[]) {
       const before = shown.unit;
       await shown.show(
-        before.loaded(vscode.Uri.file(path.join(root, 'b.wave.yml')), { streams: choices })
+        before.loaded(vscode.Uri.file(path.join(root, 'b.wave.yml')), {
+          streams: choices,
+          settings: {},
+        })
       );
       return before;
     }

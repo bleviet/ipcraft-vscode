@@ -191,6 +191,118 @@ body {
   flex: none;
 }
 
+/* --- Clocks --- */
+
+/*
+ * One line. What says least gives way first: the words beside the gray mark, then the frequencies
+ * and long names of the clocks, then the text of the active row. The factors are so far apart that
+ * none loses a part of a pixel, and with it a frequency or a letter, before its turn.
+ */
+.wave-clock-bar {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  height: 29px;
+  padding: 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--wave-border);
+}
+
+/* A frequency without room goes to a second line, which is hidden: better none than half of it. */
+.wave-clock {
+  display: inline-flex;
+  flex: 0 1000000 auto;
+  flex-wrap: wrap;
+  gap: 0 5px;
+  align-content: flex-start;
+  align-items: center;
+  min-width: clamp(84px, 12vw, 104px);
+  height: 22px;
+  padding: 0 6px;
+  overflow: hidden;
+  line-height: 22px;
+  border-radius: 5px;
+}
+
+.wave-clock-label {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+}
+
+.wave-clock[aria-current='true'] {
+  color: var(--vscode-inputOption-activeForeground, inherit);
+}
+
+.wave-clock-bar .wave-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+}
+
+.wave-clock-name {
+  display: flex;
+  min-width: 0;
+}
+
+.wave-clock-start {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wave-clock-end {
+  flex: none;
+}
+
+.wave-clock-frequency {
+  flex: none;
+  font-size: 11px;
+}
+
+.wave-clock-others {
+  display: flex;
+  flex: none;
+}
+
+.wave-clock-more {
+  flex: none;
+  min-width: 0;
+}
+
+.wave-clock-more > .codicon {
+  font-size: 12px;
+}
+
+.wave-clock-none {
+  display: inline-flex;
+  flex: 0 1000000000000 auto;
+  gap: 5px;
+  align-items: center;
+  min-width: 22px;
+  padding: 0 6px;
+  color: var(--wave-muted);
+}
+
+.wave-clock-none > :last-child,
+.wave-clock-notice,
+.wave-clock-active {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wave-clock-notice {
+  flex: 0 1 auto;
+}
+
+.wave-clock-active {
+  flex: 1 1 auto;
+  min-width: 120px;
+  text-align: right;
+}
+
 /* --- Toolbar --- */
 
 /* The left padding is as wide as the way from a group to the separator before it. */
@@ -217,6 +329,7 @@ body {
 }
 
 .wave-tool:hover:not(:disabled),
+.wave-clock:hover,
 .wave-readout-item:hover {
   background: var(--vscode-toolbar-hoverBackground, transparent);
   outline: 1px dashed var(--vscode-contrastActiveBorder, transparent);
@@ -224,6 +337,7 @@ body {
 }
 
 .wave-tool[aria-pressed='true'],
+.wave-clock[aria-current='true'],
 .wave-readout-item[aria-pressed='true'] {
   background: var(--vscode-inputOption-activeBackground, transparent);
   outline: 1px solid var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder));
@@ -237,6 +351,7 @@ body {
 }
 
 .wave-tool:focus-visible,
+.wave-clock:focus-visible,
 .wave-readout-item:focus-visible,
 .wave-button:focus-visible,
 .wave-select:focus-visible,
@@ -246,6 +361,7 @@ body {
 }
 
 .wave-tool[aria-pressed='true']:focus-visible,
+.wave-clock[aria-current='true']:focus-visible,
 .wave-readout-item[aria-pressed='true']:focus-visible {
   outline-width: 2px;
 }
@@ -760,6 +876,7 @@ body {
   position: fixed;
   z-index: 20;
   min-width: 160px;
+  max-width: calc(100vw - 8px);
   /* With the margins that the place of the menu keeps. */
   max-height: calc(100vh - 8px);
   padding: 4px 0;
@@ -780,6 +897,28 @@ body {
   padding: 3px 20px;
   white-space: nowrap;
   cursor: default;
+}
+
+/* It has the room that the other parts leave, so that these stay at the right end. */
+.wave-menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wave-menu-marks {
+  display: grid;
+  flex: none;
+  grid-template-columns: 16px 14px;
+  gap: 4px;
+  align-items: center;
+  margin-right: -16px;
+  margin-left: -12px;
+}
+
+.wave-menu-marks > .codicon {
+  font-size: 14px;
 }
 
 .wave-menu-item-active {

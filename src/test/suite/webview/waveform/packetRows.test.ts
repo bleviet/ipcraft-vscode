@@ -4,10 +4,10 @@ import { forEachEntry, type StreamRows } from '../../../../webview/waveform/logi
 import {
   EMPTY_ROW_LIST,
   reduceRowList,
-  selectedRadix,
   type RowList,
   type RowListAction,
 } from '../../../../webview/waveform/logic/rowList';
+import { selectedRadix } from '../../../../webview/waveform/logic/rowRadix';
 import { field, format, section } from './packetData';
 import { showEntries } from './showEntries';
 

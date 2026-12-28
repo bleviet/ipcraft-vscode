@@ -8,10 +8,10 @@ import {
   EMPTY_ROW_LIST,
   hasSelectedGroup,
   reduceRowList,
-  selectedRadix,
   type RowList,
   type RowListAction,
 } from '../../../../webview/waveform/logic/rowList';
+import { selectedRadix } from '../../../../webview/waveform/logic/rowRadix';
 import { showEntries } from './showEntries';
 
 const plain = { shiftKey: false, ctrlKey: false, metaKey: false };
@@ -547,6 +547,13 @@ describe('groups inside groups', () => {
     expect(show(list)).toEqual([0, ['u_1', 1, ['A', 2, 3], ['B-', 4, 5]], 6]);
     // The arrow of a row that is gone.
     expect(run(list, click(A), { type: 'collapse', key: -99 }).entries).toBe(list.entries);
+  });
+
+  it('selects some rows, the first of them active and in view', () => {
+    const list = run(nested, click(0), { type: 'selectRows', keys: [3, 5, 6] });
+    expect(selected(list)).toEqual([3, 5, 6]);
+    expect(list.selection).toMatchObject({ active: 3, anchor: 3 });
+    expect(list.reveal).toEqual({ first: activeRow(list), last: activeRow(list) });
   });
 
   it('colors the selected signals, and those in selected groups', () => {

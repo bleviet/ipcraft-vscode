@@ -18,6 +18,8 @@ export interface LayoutSignal {
   /** Absent: `hex`. */
   radix?: LayoutRadix;
   color?: LayoutColor;
+  /** Full path of the clock that the user has chosen for it. Absent: as its changes say. */
+  clock?: string;
   /** For the data of a stream: its packet rows are hidden. */
   collapsed?: boolean;
   /** For the data of a stream: the name of the packet format that `rows` belong to. */
@@ -87,6 +89,8 @@ export interface WaveLayout {
    * it here; the page gets it with `opened` and `timeUnit`.
    */
   timeUnit?: LayoutTimeUnit;
+  /** Waves have the colors of their clocks. Handled like `timeUnit`. */
+  clockDomains?: boolean;
   rows: LayoutRow[];
   /** Only the host reads and writes these. */
   streams?: LayoutStream[];

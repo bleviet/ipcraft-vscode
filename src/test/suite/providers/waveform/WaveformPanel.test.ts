@@ -23,6 +23,7 @@ class MockSession {
   }
   loadSignals = jest.fn(() => this.load());
   loadBeats = jest.fn(() => this.load());
+  loadClockDomains = jest.fn(() => this.load());
   private load(): Promise<unknown> {
     return new Promise((resolve, reject) => this.loads.push({ resolve, reject }));
   }
@@ -170,9 +171,13 @@ describe('WaveformPanel', () => {
       expect(take()).toEqual([
         { type: 'layout', load: 1, rows: [] },
         { type: 'timeUnit', unit: 'us' },
+        { type: 'clockDomainsShown', isOn: false },
       ]);
       await send({ type: 'showLayout', load: 0 });
-      expect(take()).toEqual([{ type: 'timeUnit', unit: 'ps' }]);
+      expect(take()).toEqual([
+        { type: 'timeUnit', unit: 'ps' },
+        { type: 'clockDomainsShown', isOn: false },
+      ]);
       await send({ type: 'chooseTimeUnit', unit: 'ms' });
       await send({ type: 'saveLayout', load: 0, rows: [], asNewFile: false });
       expect(workspace.files.get(FILE)).toBe(withUnit.replace('ps', 'ms'));
@@ -189,6 +194,113 @@ describe('WaveformPanel', () => {
       expect(take()).toEqual([
         { ...opened(1), layout: [], timeUnit: 'ps', isTimescaleAssumed: true },
       ]);
+    });
+  });
+
+  describe('the switch for the clock domains', () => {
+    const FILE = '/ws/run.wave.yml';
+    const OTHER = '/ws/other.wave.yml';
+    const on = 'version: 1\nclockDomains: true\nrows: []\n';
+    const off = 'version: 1\nrows: []\n';
+    const shown = (isOn: boolean) => ({ type: 'clockDomainsShown', isOn });
+
+    it('is remembered, answered, and sent with each opening while it is on', async () => {
+      const workspace = mockWorkspaceFiles();
+      const { send, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      expect(take()).toEqual([opened(1)]);
+      await send({ type: 'toggleClockDomains' });
+      expect(take()).toEqual([shown(true)]);
+      for (const type of ['reload', 'ready'] as const) {
+        await send({ type });
+        await succeed();
+        expect(take()).toEqual([{ ...opened(type === 'reload' ? 2 : 3), clockDomainsShown: true }]);
+      }
+      const next = start(workspace);
+      await next.send({ type: 'ready' });
+      await next.succeed();
+      expect(next.take()).toEqual([{ ...opened(1), clockDomainsShown: true }]);
+      await next.send({ type: 'toggleClockDomains' });
+      expect(next.take()).toEqual([shown(false)]);
+      await next.send({ type: 'reload' });
+      await next.succeed();
+      expect(next.take()).toEqual([opened(2)]);
+    });
+
+    it('comes from the layout file, goes into it, and changes with the layout', async () => {
+      const workspace = mockWorkspaceFiles();
+      workspace.files.set(FILE, on);
+      workspace.files.set(OTHER, off);
+      const { send, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      expect(take()).toEqual([{ ...opened(1), layout: [], clockDomainsShown: true }]);
+      (vscode.window.showOpenDialog as jest.Mock).mockResolvedValue([workspace.uriOf(OTHER)]);
+      await send({ type: 'loadLayout' });
+      expect(take()).toEqual([
+        { type: 'layout', load: 1, rows: [] },
+        { type: 'timeUnit' },
+        shown(false),
+      ]);
+      // It goes by the layout on show, whatever the page has heard of.
+      await send({ type: 'toggleClockDomains' });
+      expect(take()).toEqual([shown(true)]);
+      await send({ type: 'toggleClockDomains' });
+      expect(take()).toEqual([shown(false)]);
+      await send({ type: 'showLayout', load: 0 });
+      expect(take()).toEqual([{ type: 'timeUnit' }, shown(true)]);
+      await send({ type: 'toggleClockDomains' });
+      await send({ type: 'saveLayout', load: 0, rows: [], asNewFile: false });
+      expect(workspace.files.get(FILE)).toBe(off);
+      await send({ type: 'toggleClockDomains' });
+      await send({ type: 'saveLayout', load: 0, rows: [], asNewFile: false });
+      expect(workspace.files.get(FILE)).toBe(on);
+    });
+  });
+
+  describe('the clock domains', () => {
+    const answer = { clocks: [{ varIndex: 0, period: 10 }], domains: [], isIncomplete: true };
+    const ask = (run: number) => ({
+      type: 'loadClockDomains' as const,
+      run,
+      signalIds: [3],
+    });
+
+    it('are answered for the run on show only', async () => {
+      const { send, succeed, take } = await startOpened();
+      await send(ask(7));
+      expect(mockSessions[0].loadClockDomains).not.toHaveBeenCalled();
+      await send(ask(1));
+      expect(mockSessions[0].loadClockDomains).toHaveBeenCalledWith([3]);
+      mockSessions[0].loads[0].resolve(answer);
+      await settled();
+      expect(take()).toEqual([{ type: 'clockDomains', ...answer }]);
+
+      await send(ask(1));
+      await send({ type: 'reload' });
+      await succeed();
+      take();
+      mockSessions[0].loads[1].resolve(answer);
+      await settled();
+      expect(take()).toEqual([]);
+    });
+
+    it('fail as the signals do, once the file has changed or for another reason', async () => {
+      const page = await startOpened();
+      await page.send(ask(1));
+      mockStamp = SECOND;
+      mockSessions[0].loads[0].reject(new Error('broken'));
+      await settled();
+      expect(page.take()).toEqual([{ type: 'fileChanged', canLoad: false }]);
+      await page.send(ask(1));
+      expect(mockSessions[0].loadClockDomains).toHaveBeenCalledTimes(1);
+
+      const other = await startOpened();
+      await other.send(ask(1));
+      mockSessions[1].loads[0].reject(new Error('broken'));
+      await settled();
+      expect(other.take()).toEqual([{ type: 'error', message: 'broken' }]);
     });
   });
 
@@ -281,6 +393,7 @@ describe('WaveformPanel', () => {
       expect(take()).toEqual([
         { type: 'layout', load: 1, rows: layout },
         { type: 'timeUnit' },
+        { type: 'clockDomainsShown', isOn: false },
         'choices',
       ]);
     });
@@ -294,7 +407,11 @@ describe('WaveformPanel', () => {
       await send({ type: 'loadLayout' });
       take();
       await send({ type: 'showLayout', load: 0 });
-      expect(take()).toEqual([{ type: 'timeUnit' }, 'choices']);
+      expect(take()).toEqual([
+        { type: 'timeUnit' },
+        { type: 'clockDomainsShown', isOn: false },
+        'choices',
+      ]);
       await send({ type: 'showLayout', load: 2 });
       expect(take()).toEqual([]);
     });
@@ -309,7 +426,11 @@ describe('WaveformPanel', () => {
       expect(take()).toContainEqual({ type: 'error', message: 'broken' });
       (vscode.window.showOpenDialog as jest.Mock).mockResolvedValue([workspace.uriOf(FILE)]);
       await send({ type: 'loadLayout' });
-      expect(take()).toEqual([{ type: 'layout', load: 1, rows: layout }, { type: 'timeUnit' }]);
+      expect(take()).toEqual([
+        { type: 'layout', load: 1, rows: layout },
+        { type: 'timeUnit' },
+        { type: 'clockDomainsShown', isOn: false },
+      ]);
     });
 
     it('is not loaded before the page has a run', async () => {

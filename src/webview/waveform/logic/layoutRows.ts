@@ -16,6 +16,7 @@ export function layoutRows(hierarchy: RunHierarchy, entries: readonly WaveEntry[
       signal: prefixes[scope === -1 ? hierarchy.scopes.length : scope] + name + range,
       ...(entry.radix !== 'hex' && { radix: entry.radix }),
       ...(entry.color && { color: entry.color }),
+      ...(entry.clock !== undefined && { clock: entry.clock }),
       ...(entry.isCollapsed && { collapsed: true }),
       ...(saved && { format: saved.format, rows: [...saved.rows] }),
     };

@@ -369,6 +369,35 @@ it would spread the rules for the selection over several files.
 signals keep their index. Rows, selection, and undo history hold these indices
 and stay valid after a reload.
 
+### Clock domains
+
+The host finds the clocks and the domain of each signal ([overview](overview.md#clock-domains)). The
+page asks for them while the colors are on, and makes colors and texts from the answers.
+
+| Part | Owner |
+|---|---|
+| Requests, 2,000 signals at a time, those in view first | `hooks/useClockRequests.ts` |
+| Answers of a run, gone with the next one | `logic/clockState.ts`, in `messageState.ts` |
+| Names of the clocks, as short as tells them apart | `logic/clockNames.ts` |
+| Which clocks have a color | `logic/clockColors.ts` |
+| Clock, color, and text of a row | `logic/clockDomains.ts`, `logic/clockTexts.ts` |
+| The clock that the user chooses for signals | `logic/clockChoice.ts` |
+| Clock bar, and the menu to choose another clock | `components/ClockBar.tsx`, `components/ClockMenu.tsx` |
+
+`hooks/useClockDomains.ts` puts these together. Its result goes into `createWaveRows`, which gives
+the canvas and the rows their colors, so painting a frame computes nothing for it.
+
+The host answers in the order of the requests, and finding the clocks takes it longer. So the
+requests for clocks go out in the same frame as those for the waves in view, after them.
+
+No two clocks have the same color, as repeated colors would mislead in a design with hundreds of
+clocks. `assignColors` takes the colors before and the clocks of the rows, and gives the colors now,
+so a clock keeps its color while rows come and go. The colors belong to the variable of the clock,
+whose index survives a reload.
+
+The clock that a user chooses is on the entry of the signal like its color: an undo step, and part
+of the layout.
+
 ### Groups and packets
 
 `logic/busPorts.ts` lists the port names of the bus interfaces by channel. A unit

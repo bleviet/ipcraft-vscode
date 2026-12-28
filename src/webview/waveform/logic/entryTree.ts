@@ -232,22 +232,30 @@ export const radixEntries = (
       entry.kind === 'signal' || (entry.kind === 'field' && !isInGroup)
   );
 
+/** Gives some entries other values, such as a color. */
+export function withValues(
+  entries: readonly WaveEntry[],
+  changed: readonly WaveEntry[],
+  values: Partial<WaveSignal | WaveField>
+): readonly WaveEntry[] {
+  const all = new Set(changed);
+  return all.size > 0
+    ? mapEntries(entries, (entry) =>
+        all.has(entry) ? ({ ...entry, ...values } as WaveEntry) : entry
+      )
+    : entries;
+}
+
 /** Sets the radix of the selected signals and fields. Only fields have the one of a format. */
 export function setSelectedRadix(
   entries: readonly WaveEntry[],
   keys: ReadonlySet<number>,
   radix: FieldRadix
 ): readonly WaveEntry[] {
-  const changed = new Set<WaveEntry>(
-    radixEntries(entries, keys).filter(
-      (entry) => entry.radix !== radix && (entry.kind === 'field' || radix !== 'format')
-    )
+  const changed = radixEntries(entries, keys).filter(
+    (entry) => entry.radix !== radix && (entry.kind === 'field' || radix !== 'format')
   );
-  return changed.size > 0
-    ? mapEntries(entries, (entry) =>
-        changed.has(entry) ? ({ ...entry, radix } as WaveEntry) : entry
-      )
-    : entries;
+  return withValues(entries, changed, { radix });
 }
 
 /** Opens the groups around a signal, at every level. */

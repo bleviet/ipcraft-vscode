@@ -26,6 +26,7 @@ interface WaveActionsOptions {
   acceptName: () => void;
   focusSearch: () => void;
   togglePanel: () => void;
+  toggleClocks: () => void;
   showKeys: () => void;
 }
 
@@ -47,6 +48,7 @@ export function useWaveActions({
   acceptName,
   focusSearch,
   togglePanel,
+  toggleClocks,
   showKeys,
 }: WaveActionsOptions): WaveActions {
   const [hint, setHint] = useState('');
@@ -118,6 +120,9 @@ export function useWaveActions({
         break;
       case 'togglePanel':
         togglePanel();
+        break;
+      case 'toggleClockDomains':
+        toggleClocks();
         break;
       case 'pickPacketFormat':
         if (!choices) {

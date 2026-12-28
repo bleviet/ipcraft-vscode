@@ -1,6 +1,6 @@
 import React from 'react';
 import type { FieldRadix } from '../logic/rowEntries';
-import type { SelectedRadix } from '../logic/rowList';
+import type { SelectedRadix } from '../logic/rowRadix';
 import { RADICES } from '../logic/valueFormat';
 
 const RADIX_LABELS: Record<FieldRadix, string> = {

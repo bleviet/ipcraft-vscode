@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { useClockDomains } from '../hooks/useClockDomains';
 import { usePacketStreams } from '../hooks/usePacketStreams';
 import { useReturningFocus } from '../hooks/useReturningFocus';
 import { useRowList } from '../hooks/useRowList';
@@ -17,14 +18,16 @@ import { createGroupPlanner } from '../logic/groupPlan';
 import type { OpenedState } from '../logic/messageState';
 import { packetSources } from '../logic/packetState';
 import { createPacketViewSource } from '../logic/packetView';
-import type { WaveSource } from '../logic/rowEntries';
+import { hasWave, type WaveSource } from '../logic/rowEntries';
 import type { RowRange } from '../logic/rowGeometry';
-import { activeEntry, canGroup, hasSelectedGroup, selectedRadix } from '../logic/rowList';
+import { activeEntry, canGroup, hasSelectedGroup } from '../logic/rowList';
+import { selectedRadix } from '../logic/rowRadix';
 import { canHaveValues, createRowViewSource, edgeSignal, type RowView } from '../logic/rowView';
 import { stepRatio } from '../logic/timeFormat';
 import { shownTimescale } from '../logic/timeStep';
 import { createWaveRows } from '../logic/waveRows';
 import { WaveView } from '../WaveView';
+import { ClockBar } from './ClockBar';
 import { ColumnResizer } from './ColumnResizer';
 import { EmptyWaves } from './EmptyWaves';
 import { FileBar } from './FileBar';
@@ -52,6 +55,7 @@ export function WaveWorkbench({
   onReload,
 }: WaveWorkbenchProps) {
   const { run, signals, packets, supply, layout, timeUnit, notice, reload } = state;
+  const { clocks, isClockDomainsShown } = state;
   const { tree, interfaces, streams } = run;
   const timescale = shownTimescale(run, timeUnit);
   const { hierarchy } = tree;
@@ -81,6 +85,11 @@ export function WaveWorkbench({
     send,
   });
 
+  const { domains, showClocks } = useClockDomains({
+    ...{ isOn: isClockDomainsShown, runId: run.id, hierarchy, clocks, supply, timescale, send },
+    rows: list.rows,
+  });
+
   const viewOfSignal = useMemo(() => createRowViewSource(hierarchy), [hierarchy]);
   const [viewOfPacketRow] = useState(createPacketViewSource);
   const rows = useMemo(() => {
@@ -88,18 +97,21 @@ export function WaveWorkbench({
       source.kind === 'signal'
         ? viewOfSignal(source, signals, supply)
         : viewOfPacketRow(source, stateOf(source.stream));
-    return createWaveRows(list, viewOf);
-  }, [list, viewOfSignal, viewOfPacketRow, signals, stateOf, supply]);
+    return createWaveRows(list, viewOf, domains?.rowClocks);
+  }, [list, viewOfSignal, viewOfPacketRow, signals, stateOf, supply, domains]);
+  const active = activeEntry(list);
   const activeView = rows.active === -1 ? null : rows.viewAt(rows.active);
-  const choices = choicesFor(activeEntry(list));
+  const choices = choicesFor(active);
   const radix = useMemo(() => selectedRadix(list), [list]);
   const showSignals = useSignalsInView(list.rows, hierarchy, requestSignals);
   const showRows = useCallback(
     (range: RowRange) => {
       showSignals(range);
       showPackets(range);
+      // The last one: finding the clocks takes the host longer.
+      showClocks(range);
     },
-    [showSignals, showPackets]
+    [showSignals, showPackets, showClocks]
   );
 
   useEffect(() => () => view.dispose(), [view]);
@@ -162,6 +174,7 @@ export function WaveWorkbench({
     ...{ view, toolbarRef, activeView, choices, dispatch, acceptName, focusSearch, togglePanel },
     activeKey: list.selection.active,
     canCollapse: () => collapsibleEntries(entries, list.selection.keys).length > 0,
+    toggleClocks: () => sendLayoutRequest({ type: 'toggleClockDomains' }),
     showKeys: () => setIsHelpOpen(true),
   });
   const closeHelp = (): void => setIsHelpOpen(false);
@@ -181,6 +194,7 @@ export function WaveWorkbench({
         canJump={activeView !== null && canHaveValues(activeView)}
         canJumpToEdge={activeView !== null && edgeSignal(activeView) !== undefined}
         canPickFormat={choices !== null}
+        isClockDomainsShown={isClockDomainsShown}
         canUndo={canUndo}
         canRedo={canRedo}
         canGroup={canGroup(list)}
@@ -190,6 +204,15 @@ export function WaveWorkbench({
         onLoadLayout={loadLayout}
         onReload={onReload}
       />
+      {domains && (
+        <ClockBar
+          domains={domains}
+          timescale={timescale}
+          active={active && hasWave(active) ? active : null}
+          onAction={runAction}
+          onLeave={focusGrid}
+        />
+      )}
       <FileBar notice={notice} reload={reload} onReload={onReload} onLeave={focusGrid} />
       <div className="wave-body">
         <div ref={panelRef} className="wave-panel" data-hidden={!isPanelShown}>
@@ -225,6 +248,8 @@ export function WaveWorkbench({
             list={list}
             rows={rows}
             choices={choices}
+            domains={domains}
+            hierarchy={hierarchy}
             timescale={timescale}
             initialWidths={initialWidths}
             emptyWaves={

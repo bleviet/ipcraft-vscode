@@ -94,6 +94,7 @@ export const KEY_HELP: readonly KeyHelpSection[] = [
     ['Collapse the group', keys('Left'), keys('H')],
     ['Expand the group', keys('Right'), keys('L')],
     ['Choose the packet format of the stream', keys('P')],
+    ['Show or hide the colors of the clock domains', keys('Shift', 'C')],
     ['Remove the selected rows', keys('Delete'), keys('Backspace')],
     ['Open the menu of the row', keys('Shift', 'F10'), keys('Menu')],
     ['Cancel, or go to the toolbar', keys('Escape')]

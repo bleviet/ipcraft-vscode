@@ -136,6 +136,50 @@ While you drag, a line shows where the rows land and the group they go into is
 highlighted. Below the last row of a group, move the pointer to the left to drop
 them outside the group. `Escape` cancels.
 
+## See which clock a signal belongs to
+
+Press `Shift+C`, or the clock button in the toolbar, to give each clock and its signals one color.
+Press it again to get the usual colors back.
+
+![Signals of two clocks in two colors, with the clock bar below the toolbar](../images/waveform-clock-domains-light.png)
+
+A waveform file does not say which clock a signal belongs to. The viewer finds clocks by names
+with `clk` or `clock`, or by their regular edges when no signal has such a name. It then compares
+when each signal changes with the edges of the clocks. Point at the name of a signal to see the
+result, for example `Clock: axi_aclk, 125 MHz, 98% of changes on its rising edges`. The bar below
+the toolbar shows the same for the active row.
+
+| Goal | Do this |
+|---|---|
+| Select the signals of a clock | Click the clock in the bar |
+| Give another clock a color | Open **more** in the bar and choose the clock. It takes the color that has been in use the longest |
+| Choose another clock for a signal | Select the rows, right-click, choose **Clock domain...** and pick the clock. **Automatic** goes back to what the viewer finds |
+
+In a menu with many clocks, type the first letters of a name to go to it.
+
+Only five clocks have a color at a time, and no two clocks have the same one. The first clocks
+among your rows get them and keep them while you add and remove rows. Gray means a clock without a
+color, or that the clock is not known: the signal changes never or only a few times, it fits several
+clocks, or it fits none. The tooltip says which. In a file without any clock, waves keep their usual
+colors. A [color you gave a wave](#arrange-the-signals) yourself stays.
+
+!!! warning "This is no check of clock domain crossings"
+    The colors help you read waves. They do not show whether a signal crosses from one clock
+    to another safely, and they can be wrong: a signal that changed only a few times, or clocks
+    with edges at the same times, leave little to compare. Use a CDC tool for that check.
+
+The viewer cannot always find the right clock. Choose it with **Clock domain...** in these cases:
+
+- **Signals change a fixed time after the edge.** This is so in gate level simulations with delays,
+  and in models that assign with a delay such as `#1`.
+- **A signal of a fast clock changes only in step with a slower one.** With an enable on every second
+  edge of 200 MHz it looks like a signal of an aligned 100 MHz clock. The same happens beside a
+  divided clock, such as with an enable on every 4th edge.
+- **A clock from outside the module fits better.** A signal can be unsure even in a module with only
+  one clock, when an aligned clock from elsewhere explains its changes better.
+- **A signal changes only once.** In a module with one clock it is taken as a signal of that clock,
+  which can be wrong for a reset from elsewhere.
+
 ## Show the packets of a stream
 
 Long data words are hard to read in hexadecimal. With a
@@ -171,7 +215,8 @@ could not tell the clock from its name.
 ## Save the arrangement
 
 A **layout** keeps the signals on show with their order, groups, dividers, colors,
-number formats, packet formats, and a time step you have chosen. It is the counterpart of a `wave.do` file in ModelSim.
+number formats, packet formats, clocks and a time step you have chosen, and whether the colors of the
+clock domains are on. It is the counterpart of a `wave.do` file in ModelSim.
 
 - `Ctrl+S` saves it. The first time, the viewer suggests a file such as
   `sim.wave.yml` beside `sim.ghw`.
@@ -216,6 +261,9 @@ colors, number formats, cursors, zoom, and undo steps stay as they are.
 | The file opens as text or in another viewer | Right-click it, choose **Open With...**, then **IPCraft Waveform Viewer** |
 | A key does nothing | Click in the waves first. For jumps to changes and edges, packet formats, and collapsing, the bottom line then says why, for example that `R` and `F` need a signal of one bit. Press `?` for all keys |
 | All times are 1,000 times too small or too large | The `.ghw` file does not say how long its time steps are. [Set the time step](#set-the-time-step-of-a-ghw-file) |
+| A signal is gray although it has a clock | Point at its name. If it names a clock without `perhaps`, choose that clock in the clock bar to give it a color. Otherwise choose the clock for the signal with [**Clock domain...**](#see-which-clock-a-signal-belongs-to) |
+| The clock bar says **No clock found** | A clock needs at least 8 rising edges at regular times. Run the simulation longer, and check that the file contains the clock |
+| The clock bar says **Not all possible clocks were compared** | The file has more clocks than the viewer can keep in memory, or no signal is named like a clock and the viewer looked at only a part of them. Some signals can then seem to belong to another clock |
 | A row says **Reload to show** | The `.fst` file has changed, so the old run can load no more signals. Reload |
 | A row says **Not in this run** | The file has no signal with this path. Remove the row, or load a file that has it |
 | Reading the file again fails | The simulation may still be running. Reload when it has ended; the old run stays until then |

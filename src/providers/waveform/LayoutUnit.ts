@@ -1,13 +1,13 @@
 /**
- * A layout as the host has it: its file, and what is chosen for its streams and for the length of
- * its time steps. The choices in the file count. Before them go those that the user has made since
- * it was last saved or loaded.
+ * A layout as the host has it: its file, what is chosen for its streams, and its settings. The
+ * choices in the file count. Before them go those that the user has made since it was last saved or
+ * loaded.
  */
 
 import type * as vscode from 'vscode';
 import type { FormatRef } from '../../services/packetFormat/streamFormats';
 import type { WaveStream } from '../../shared/messages/waveform';
-import type { LayoutTimeUnit } from '../../shared/waveLayout';
+import type { WaveLayout } from '../../shared/waveLayout';
 
 /** `none`: the user wants no format. */
 export type FormatChoice = FormatRef | 'none';
@@ -19,10 +19,19 @@ export interface StreamChoice extends StreamName {
   clock?: string;
 }
 
+/**
+ * What is chosen for the whole layout: how long a time step is in a waveform that does not say it,
+ * and whether waves have the colors of their clocks.
+ */
+export type LayoutSettings = Pick<WaveLayout, 'timeUnit' | 'clockDomains'>;
+export const LAYOUT_SETTINGS = ['timeUnit', 'clockDomains'] as const satisfies ReadonlyArray<
+  keyof LayoutSettings
+>;
+
 /** All choices in a layout file. */
 export interface FileChoices {
   streams: readonly StreamChoice[];
-  timeUnit?: LayoutTimeUnit;
+  settings: LayoutSettings;
 }
 
 /** What the user has chosen for a stream. `automatic` goes before a format in the file. */
@@ -69,21 +78,23 @@ export class LayoutUnit {
   /** Where the layout is saved without a question. */
   file: vscode.Uri | undefined;
   private inFile: Choices = new Map();
-  private timeUnitInFile: LayoutTimeUnit | undefined;
+  private settingsInFile: LayoutSettings = {};
 
   /** The choices since the layout was last saved or loaded. */
   constructor(
     public chosen: Choices = new Map(),
-    public chosenTimeUnit?: LayoutTimeUnit
+    public chosenSettings: LayoutSettings = {}
   ) {}
 
-  /** For a waveform that does not name its time unit. */
-  get timeUnit(): LayoutTimeUnit | undefined {
-    return this.chosenTimeUnit ?? this.timeUnitInFile;
+  get settings(): LayoutSettings {
+    return {
+      timeUnit: this.chosenSettings.timeUnit ?? this.settingsInFile.timeUnit,
+      clockDomains: this.chosenSettings.clockDomains ?? this.settingsInFile.clockDomains,
+    };
   }
 
   /** Takes a file and the choices in it. */
-  useFile(file: vscode.Uri | undefined, { streams, timeUnit }: FileChoices): void {
+  useFile(file: vscode.Uri | undefined, { streams, settings }: FileChoices): void {
     const inFile = new Map<string, UserChoice>();
     for (const { scope, prefix, ...choice } of streams) {
       const key = streamKey({ scope, prefix });
@@ -91,7 +102,7 @@ export class LayoutUnit {
     }
     this.file = file;
     this.inFile = inFile;
-    this.timeUnitInFile = timeUnit;
+    this.settingsInFile = settings;
   }
 
   /** The layout of a file that the user loads while this one is on show. It stays as it is. */
@@ -99,8 +110,12 @@ export class LayoutUnit {
     const unit = new LayoutUnit();
     unit.useFile(file, choices);
     unit.chosen = without(this.chosen, (key, part) => unit.inFile.get(key)?.[part] !== undefined);
-    // It says something about the waveform, so a layout that names none does not take it away.
-    unit.chosenTimeUnit = choices.timeUnit ? undefined : this.timeUnit;
+    const { timeUnit, clockDomains } = choices.settings;
+    unit.chosenSettings = {
+      // It says something about the waveform, so a layout that names none does not take it away.
+      timeUnit: timeUnit ? undefined : this.settings.timeUnit,
+      clockDomains: clockDomains === undefined ? this.chosenSettings.clockDomains : undefined,
+    };
     return unit;
   }
 
@@ -135,8 +150,8 @@ export class LayoutUnit {
    * the user has chosen since then stays.
    */
   forFile(): { choices: FileChoices; onWritten: (file: vscode.Uri) => void } {
-    const { chosen: written, chosenTimeUnit: writtenTimeUnit } = this;
-    const choices: FileChoices = { streams: this.all(), timeUnit: this.timeUnit };
+    const { chosen: written, chosenSettings } = this;
+    const choices: FileChoices = { streams: this.all(), settings: this.settings };
     return {
       choices,
       onWritten: (file) => {
@@ -145,9 +160,13 @@ export class LayoutUnit {
           this.chosen,
           (key, part, value) => written.get(key)?.[part] === value
         );
-        if (this.chosenTimeUnit === writtenTimeUnit) {
-          this.chosenTimeUnit = undefined;
+        const rest = { ...this.chosenSettings };
+        for (const setting of LAYOUT_SETTINGS) {
+          if (rest[setting] === chosenSettings[setting]) {
+            delete rest[setting];
+          }
         }
+        this.chosenSettings = rest;
       },
     };
   }

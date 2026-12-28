@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import { resolvePacketFormatRef } from '../../src/services/packetFormat/refInfo';
+import { ClockDomains } from '../../src/services/waveform/clockDomains';
 import { findBeats, signalIdsOf } from '../../src/services/waveform/packetBeats';
 import { WaveformReader } from '../../src/services/waveform/WaveformReader';
 import type {
@@ -32,13 +33,21 @@ export async function serveWaveform(page: Page, waveformFile: string): Promise<v
   const reader = new WaveformReader(fs.readFileSync(WASM_FILE), waveformFile);
   const format = readStreamFormat(waveformFile);
   let streams: WaveStream[] = [];
+  let clockDomains: ClockDomains | undefined;
+  let isClockDomainsShown = false;
 
   const answer = (message: WaveformToExtensionMessage): WaveformToWebviewMessage[] => {
     switch (message.type) {
-      case 'ready':
-        return [
-          { type: 'opened', run: 1, fileName: path.basename(waveformFile), ...reader.open() },
-        ];
+      case 'ready': {
+        const waveform = reader.open();
+        clockDomains = new ClockDomains(waveform.hierarchy, (ids) => reader.loadSignals(ids));
+        return [{ type: 'opened', run: 1, fileName: path.basename(waveformFile), ...waveform }];
+      }
+      case 'toggleClockDomains':
+        isClockDomainsShown = !isClockDomainsShown;
+        return [{ type: 'clockDomainsShown', isOn: isClockDomainsShown }];
+      case 'loadClockDomains':
+        return [{ type: 'clockDomains', ...clockDomains!.answer(message.signalIds) }];
       case 'loadSignals':
         return [{ type: 'signals', signals: reader.loadSignals(message.signalIds) }];
       case 'streams': {

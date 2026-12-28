@@ -3,6 +3,7 @@ import type { LayoutColor } from '../../../../shared/waveLayout';
 import { packetFields } from '../../../../webview/waveform/logic/packetFields';
 import {
   forEachEntry,
+  signalsOf,
   type GroupOrigin,
   type StreamRows,
 } from '../../../../webview/waveform/logic/rowEntries';
@@ -59,11 +60,13 @@ const setHex: RowHistoryAction = { type: 'setRadix', radix: 'hex' };
 const setBinary: RowHistoryAction = { type: 'setRadix', radix: 'binary' };
 
 const setColor = (color?: LayoutColor): RowHistoryAction => ({ type: 'setColor', color });
+const setClock = (clock?: string): RowHistoryAction => ({ type: 'setClock', clock });
 const colorsOf = ({ list }: RowHistory) => {
   const colors: (LayoutColor | undefined)[] = [];
   forEachEntry(list.entries, (entry) => 'radix' in entry && colors.push(entry.color));
   return colors;
 };
+const clocksOf = ({ list }: RowHistory) => signalsOf(list.entries).map(({ clock }) => clock);
 
 const show = ({ list }: RowHistory) => showEntries(list.entries);
 const selected = ({ list }: RowHistory) => list.keys.filter((key) => list.selection.keys.has(key));
@@ -71,6 +74,7 @@ const state = (history: RowHistory) => [
   show(history),
   radixOf(history),
   colorsOf(history),
+  clocksOf(history),
   selected(history),
   history.list.selection.active,
 ];
@@ -96,6 +100,9 @@ describe('steps', () => {
     ['a color through a group', run(grouped, click(-1)), [setColor('cyan')]],
     ['another color', run(five, click(5), setColor('cyan'), ctrlClick(7)), [setColor('orange')]],
     ['clearing a color', run(five, click(5), setColor('cyan')), [setColor()]],
+    ['a clock', run(five, click(5), ctrlClick(7)), [setClock('tb.clk')]],
+    ['a clock through a group', run(grouped, click(-1)), [setClock('tb.clk')]],
+    ['no clock again', run(five, click(5), setClock('tb.clk')), [setClock()]],
     ['grouping, with its name', run(five, click(5), ctrlClick(7)), [group, rename('Bus')]],
     ['inserting a divider, with its name', run(five, click(6)), [insertDivider, rename('Read')]],
     ['ungrouping', run(grouped, click(-1)), [{ type: 'ungroup' }]],
@@ -122,6 +129,8 @@ describe('steps', () => {
     ['formats of packets', [{ type: 'setPackets', packets: new Map() }]],
     ['the same radix', [click(4), setHex]],
     ['clearing no color', [click(-1), setColor()]],
+    ['no clock for one without', [click(-1), setClock()]],
+    ['selecting the rows of a clock', [{ type: 'selectRows', keys: [6, 8] }]],
     ['a radix that only fields have', [click(4), { type: 'setRadix', radix: 'format' }]],
     ['the same name', [click(-1), startRename, rename(' Bus ')]],
     ['an empty name', [click(-1), startRename, rename('')]],

@@ -1,11 +1,8 @@
 /** The colors that the user gives to waves. */
 
 import type { LayoutColor } from '../../../shared/waveLayout';
-import { entriesInSelection, mapEntries } from './entryTree';
-import type { WaveEntry, WaveSource } from './rowEntries';
-
-const hasWave = (entry: WaveEntry): entry is WaveSource =>
-  entry.kind !== 'group' && entry.kind !== 'divider';
+import { entriesInSelection, withValues } from './entryTree';
+import { hasWave, type WaveEntry } from './rowEntries';
 
 export interface SelectedColor {
   /** Whether anything that can have a color is selected. */
@@ -34,12 +31,8 @@ export function setSelectedColor(
   keys: ReadonlySet<number>,
   color: LayoutColor | undefined
 ): readonly WaveEntry[] {
-  const changed = new Set<WaveEntry>(
-    entriesInSelection(entries, keys, hasWave).filter((entry) => entry.color !== color)
+  const changed = entriesInSelection(entries, keys, hasWave).filter(
+    (entry) => entry.color !== color
   );
-  return changed.size > 0
-    ? mapEntries(entries, (entry) =>
-        changed.has(entry) ? ({ ...entry, color } as WaveEntry) : entry
-      )
-    : entries;
+  return withValues(entries, changed, { color });
 }

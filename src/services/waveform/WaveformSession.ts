@@ -1,6 +1,7 @@
 import { Worker } from 'worker_threads';
 import type { WaveBeats, WaveSignalData, WaveStreamSignals } from '../../shared/messages/waveform';
 import type { ResolvedFormat } from '../../shared/packetFormat/types';
+import type { ClockDomainAnswer } from './clockDomains';
 import type { OpenedWaveform } from './WaveformReader';
 import type {
   WaveformWorkerData,
@@ -54,6 +55,7 @@ export class WaveformSession {
             break;
           case 'signals':
           case 'beats':
+          case 'clockDomains':
             this.pendingRequests.shift()?.resolve(message);
             break;
         }
@@ -70,6 +72,15 @@ export class WaveformSession {
   /** The accepted beats of a stream, placed in the sections of the format. */
   async loadBeats(signals: WaveStreamSignals, format: ResolvedFormat): Promise<WaveBeats> {
     return (await this.request({ type: 'beats', signals, format })).beats;
+  }
+
+  /** The clocks of the file, and the domains of these signals. */
+  async loadClockDomains(signalIds: number[]): Promise<ClockDomainAnswer> {
+    const { clocks, domains, isIncomplete } = await this.request({
+      type: 'clockDomains',
+      signalIds,
+    });
+    return { clocks, domains, ...(isIncomplete && { isIncomplete }) };
   }
 
   dispose(): void {

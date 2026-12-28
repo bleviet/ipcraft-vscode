@@ -29,6 +29,8 @@ export type WaveAction =
   | { type: 'togglePanel' }
   /** For the stream of the active row; its clock comes first when that is missing. */
   | { type: 'pickPacketFormat' }
+  /** Shows or hides the colors of the clocks. */
+  | { type: 'toggleClockDomains' }
   /** Shows the list of keys and mouse actions. */
   | { type: 'showKeys' }
   | { type: 'leave' }
@@ -123,6 +125,9 @@ const ACTIONS: Record<string, WaveAction> = {
   enter: { type: 'collapse' },
 };
 
+/** With Shift and C; C alone zooms. */
+const TOGGLE_CLOCKS: WaveAction = { type: 'toggleClockDomains' };
+
 /** The keys that depend on what the active row shows. */
 const KIND_ACTIONS: Partial<Record<WaveEntry['kind'], Record<string, WaveAction>>> = {
   divider: { f2: { type: 'startRename' } },
@@ -137,12 +142,14 @@ const KIND_ACTIONS: Partial<Record<WaveEntry['kind'], Record<string, WaveAction>
 
 /**
  * A held key must not go on removing rows, more than the user meant to, opening lists, or hiding
- * and showing the signal panel. Nor must it leave when its first press ended something else.
+ * and showing the signal panel or the colors of the clocks. Nor must it leave when its first press
+ * ended something else.
  */
 const ONCE: ReadonlySet<WaveAction['type']> = new Set([
   'remove',
   'pickPacketFormat',
   'togglePanel',
+  'toggleClockDomains',
   'leave',
 ]);
 
@@ -181,7 +188,10 @@ export function waveKeyAction(
   if (key === 'g') {
     return { type: press.shiftKey ? 'ungroup' : 'group' };
   }
-  const action = KIND_ACTIONS[activeKind ?? 'signal']?.[key] ?? ACTIONS[key] ?? null;
+  const action =
+    key === 'c' && press.shiftKey
+      ? TOGGLE_CLOCKS
+      : (KIND_ACTIONS[activeKind ?? 'signal']?.[key] ?? ACTIONS[key] ?? null);
   return press.repeat && action && isOnce(action) ? null : action;
 }
 

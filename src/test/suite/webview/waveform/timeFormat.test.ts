@@ -37,6 +37,13 @@ describe('formatFrequency', () => {
   });
 });
 
+it('shows a frequency with fewer digits in the unit that fits after rounding', () => {
+  const texts = [8000, 13468, 30517578, 1000010, 3000].map((steps) =>
+    formatFrequency(steps, PS, 4)
+  );
+  expect(texts).toEqual(['125 MHz', '74.25 MHz', '32.77 kHz', '1 MHz', '333.3 MHz']);
+});
+
 describe('layoutRuler', () => {
   it('puts labels in one unit at round times', () => {
     const ruler = layoutRuler({ start: 0, end: 2000000 }, 1000, PS, 7);

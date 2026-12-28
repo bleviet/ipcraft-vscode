@@ -167,6 +167,32 @@ export interface WaveBeats {
   ports: Record<string, WaveWords>;
 }
 
+/** A clock found in the file. */
+export interface WaveClock {
+  /** Index into `WaveHierarchy.vars`: the variable that stands for the clock and its copies. */
+  varIndex: number;
+  /** In time steps: the usual time from one rising edge to the next. */
+  period: number;
+}
+
+/** What the changes of a signal say about its clock. */
+export type WaveClockDomain = { signalId: number } &
+  /** The signal is the clock, or a copy of it. */
+  (| { kind: 'clock'; clock: number }
+    | {
+        /** `unsure`: another clock could be the right one as well. */
+        kind: 'sure' | 'unsure';
+        /** Index into `clocks` of the message. */
+        clock: number;
+        edge: 'rising' | 'falling' | 'both';
+        /** Changes on these edges, of all since the first rising edge of the clock. */
+        hits: number;
+        changes: number;
+      }
+    /** `mixed`: on the edges of several clocks. `none`: not on edges. `constant`: no changes. */
+    | { kind: 'mixed' | 'none' | 'constant' }
+  );
+
 /**
  * Packet formats on streams. After `streams` the host sends `clockPicked` for each remembered
  * clock, then `packetFormats` for all streams.
@@ -209,6 +235,8 @@ export type WaveformToWebviewMessage =
       isTimescaleAssumed?: true;
       /** The choice for the layout on show, also when the file names its time unit. */
       timeUnit?: LayoutTimeUnit;
+      /** Waves have the colors of their clocks. */
+      clockDomainsShown?: true;
       /** Time of the last recorded change. */
       endTime: number;
       hierarchy: WaveHierarchy;
@@ -226,6 +254,19 @@ export type WaveformToWebviewMessage =
    */
   | { type: 'timeUnit'; unit?: LayoutTimeUnit }
   | { type: 'signals'; signals: WaveSignalData[] }
+  /** Whether waves have the colors of their clocks. Comes like `timeUnit`. */
+  | { type: 'clockDomainsShown'; isOn: boolean }
+  /** Answers `loadClockDomains`. `clocks` are the same in all answers of a run. */
+  | {
+      type: 'clockDomains';
+      clocks: WaveClock[];
+      domains: WaveClockDomain[];
+      /**
+       * Clocks may be missing: the file has more than can be compared, or none is named like a
+       * clock and it has too many signals to look at all of them.
+       */
+      isIncomplete?: true;
+    }
   /**
    * The file differs from the run on show, or from the one that could not be opened, and has
    * stopped changing. `canLoad` is false when that run can load no more signals or beats, which
@@ -262,9 +303,17 @@ export type WaveformToExtensionMessage =
    * on show. Answered with `timeUnit`.
    */
   | { type: 'chooseTimeUnit'; unit: LayoutTimeUnit }
+  /**
+   * Shows the colors of the clocks, or hides them, for the layout on show. Answered with
+   * `clockDomainsShown`. The host knows which of both, as it can have changed since the page has
+   * heard of it.
+   */
+  | { type: 'toggleClockDomains' }
   /** The host asks for a file. Answered with `layout`, or not at all when the user dismisses it. */
   | { type: 'loadLayout' }
   | { type: 'loadSignals'; run: number; signalIds: number[] }
+  /** Asks for the clocks of the file, and for the domains of these signals; there can be none. */
+  | { type: 'loadClockDomains'; run: number; signalIds: number[] }
   /** Once after `opened`, if the file has streams. `stream` elsewhere is an index into it. */
   | { type: 'streams'; run: number; streams: WaveStream[] }
   /**

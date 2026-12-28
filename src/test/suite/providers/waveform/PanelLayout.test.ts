@@ -659,7 +659,8 @@ describe('PanelLayout', () => {
         async (seed) => {
           const all = (of: Awaited<ReturnType<typeof open>>) => [
             ...effective(of),
-            of.shown.unit.timeUnit,
+            of.shown.unit.settings.timeUnit,
+            of.shown.unit.settings.clockDomains ?? false,
           ];
           // A small generator, so that each order can be repeated.
           let random = seed * 7919 + 1;
@@ -670,7 +671,7 @@ describe('PanelLayout', () => {
           const formats = ['none', 'automatic', { file: '/ws/f/a.pkt.yml', name: 'x' }] as const;
           const files = [OWN, B, C, X];
           ws.files.set(B, other);
-          ws.files.set(X, `timeUnit: us\n${textOf('x')}`);
+          ws.files.set(X, `timeUnit: us\nclockDomains: true\n${textOf('x')}`);
           let page = await open();
           let steps = [{ load: 0, rows: page.rows ?? [] }];
           let at = 0;
@@ -691,7 +692,7 @@ describe('PanelLayout', () => {
           for (let i = 0; i < 40; i++) {
             const { load: shownLoad, rows } = steps[at];
             const target = below(2) ? video : audio;
-            switch (below(9)) {
+            switch (below(10)) {
               case 0:
                 push({ load: shownLoad, rows: [{ signal: `tb.edit${i}` }] });
                 break;
@@ -709,7 +710,10 @@ describe('PanelLayout', () => {
                 await page.choices.rememberFormat([target], formats[below(3)]);
                 break;
               case 4:
-                await page.shown.chooseTimeUnit(LAYOUT_TIME_UNITS[below(5)]);
+                await page.shown.chooseSetting('timeUnit', LAYOUT_TIME_UNITS[below(5)]);
+                break;
+              case 7:
+                await page.shown.chooseSetting('clockDomains', below(2) === 0);
                 break;
               case 5:
                 await page.choices.rememberClock(target, `tb.clk${i}`);
@@ -876,12 +880,12 @@ describe('PanelLayout', () => {
     const FILE = '/ws/sim/run.wave.yml';
     const STATE = 'ipcraft.waveform.timeUnit:sim/run.fst';
     const withUnit = (unit: string) => textOf('a').replace('rows', `timeUnit: ${unit}\nrows`);
-    const unitOf = ({ shown }: Awaited<ReturnType<typeof open>>) => shown.unit.timeUnit;
+    const unitOf = ({ shown }: Awaited<ReturnType<typeof open>>) => shown.unit.settings.timeUnit;
 
     it('is remembered until it is saved, and then comes from the file', async () => {
       const page = await open();
       expect(unitOf(page)).toBeUndefined();
-      await page.shown.chooseTimeUnit('ps');
+      await page.shown.chooseSetting('timeUnit', 'ps');
       expect(ws.state.get(STATE)).toBe('ps');
       expect(ws.files.size).toBe(0);
       expect(unitOf(await open())).toBe('ps');
@@ -897,7 +901,7 @@ describe('PanelLayout', () => {
 
     it('of the user goes before that of the file until the next save', async () => {
       ws.files.set(FILE, withUnit('ns'));
-      await (await open()).shown.chooseTimeUnit('ps');
+      await (await open()).shown.chooseSetting('timeUnit', 'ps');
       const page = await open();
       expect(unitOf(page)).toBe('ps');
       await page.layout.save(rowsA, false, 0);
@@ -906,13 +910,13 @@ describe('PanelLayout', () => {
 
     it('chosen while the file is written stays', async () => {
       const { layout, shown } = await open();
-      await shown.chooseTimeUnit('ps');
+      await shown.chooseSetting('timeUnit', 'ps');
       pick(showSaveDialog, FILE);
       (vscode.workspace.fs.writeFile as jest.Mock).mockImplementationOnce(() =>
-        shown.chooseTimeUnit('ns')
+        shown.chooseSetting('timeUnit', 'ns')
       );
       await layout.save(rowsA, false, 0);
-      expect(shown.unit.timeUnit).toBe('ns');
+      expect(shown.unit.settings.timeUnit).toBe('ns');
       expect(ws.state.get(STATE)).toBe('ns');
     });
 
@@ -922,12 +926,12 @@ describe('PanelLayout', () => {
     ])('goes with a load of a file that %s, and back', async (_, text, loaded, state) => {
       ws.files.set('/ws/b.wave.yml', text);
       const page = await open();
-      await page.shown.chooseTimeUnit('ps');
+      await page.shown.chooseSetting('timeUnit', 'ps');
       pick(showOpenDialog, '/ws/b.wave.yml');
       await page.layout.load();
       expect(unitOf(page)).toBe(loaded);
       expect(ws.state.get(STATE)).toBe(state);
-      await page.shown.chooseTimeUnit('ms');
+      await page.shown.chooseSetting('timeUnit', 'ms');
       page.layout.showLoad(0);
       expect(unitOf(page)).toBe('ps');
       expect(ws.state.get(STATE)).toBe('ps');
@@ -957,9 +961,64 @@ describe('PanelLayout', () => {
       };
       await reload();
       expect(unitOf(page)).toBe('ns');
-      await page.shown.chooseTimeUnit('ps');
+      await page.shown.chooseSetting('timeUnit', 'ps');
       await reload();
       expect(unitOf(page)).toBe('ps');
+    });
+  });
+
+  describe('the switch for the clock domains', () => {
+    const FILE = '/ws/sim/run.wave.yml';
+    const B = '/ws/b.wave.yml';
+    const STATE = 'ipcraft.waveform.clockDomains:sim/run.fst';
+    const on = textOf('a').replace('rows', 'clockDomains: true\nrows');
+    const isOn = ({ shown }: Awaited<ReturnType<typeof open>>) =>
+      !!shown.unit.settings.clockDomains;
+
+    it('is remembered until it is saved, and is in the file only while it is on', async () => {
+      const page = await open();
+      expect(isOn(page)).toBe(false);
+      await page.shown.chooseSetting('clockDomains', true);
+      expect(ws.files.size).toBe(0);
+      expect(isOn(await open())).toBe(true);
+
+      pick(showSaveDialog, FILE);
+      await page.layout.save(rowsA, false, 0);
+      expect(ws.files.get(FILE)).toBe(on);
+      expect(ws.state.has(STATE)).toBe(false);
+      expect(isOn(await open())).toBe(true);
+
+      await page.shown.chooseSetting('clockDomains', false);
+      expect(isOn(await open())).toBe(false);
+      await page.layout.save(rowsA, false, 0);
+      expect(ws.files.get(FILE)).toBe(textOf('a'));
+      expect(isOn(page)).toBe(false);
+      expect(ws.state.has(STATE)).toBe(false);
+    });
+
+    it.each([
+      // [the file on show, what the user chose since, the file loaded, then on]
+      ['off without the key', on, undefined, textOf('b'), false],
+      ['on with it', textOf('a'), undefined, on, true],
+      ['on with it, also after the user has switched it off', textOf('a'), false, on, true],
+      ['as the user has switched it on since', textOf('a'), true, textOf('b'), true],
+      ['off when the file says so', textOf('a'), true, on.replace('true', 'false'), false],
+    ])('is %s in a file that is loaded', async (_, own, chosen, text, expected) => {
+      ws.files.set(FILE, own);
+      ws.files.set(B, text);
+      const page = await open();
+      if (chosen !== undefined) {
+        await page.shown.chooseSetting('clockDomains', chosen);
+      }
+      const before = isOn(page);
+      pick(showOpenDialog, B);
+      await page.layout.load();
+      expect(isOn(page)).toBe(expected);
+      page.layout.showLoad(0);
+      expect(isOn(page)).toBe(before);
+      page.layout.showLoad(1);
+      expect(isOn(page)).toBe(expected);
+      expect(isOn(await open())).toBe(expected);
     });
   });
 

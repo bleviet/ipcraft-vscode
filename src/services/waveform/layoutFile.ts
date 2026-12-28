@@ -48,8 +48,10 @@ class LayoutCheck {
       this.list(list, (stream) => this.stream(stream))
     );
     const timeUnit = this.optional(value, 'timeUnit', (v) => this.oneOf(LAYOUT_TIME_UNITS, v));
+    const clockDomains = this.optional(value, 'clockDomains', (v) => this.flag(v));
     return {
       ...(timeUnit && { timeUnit }),
+      ...(clockDomains !== undefined && { clockDomains }),
       rows: this.at('rows', () => this.rows(value.rows, false)),
       ...(streams && { streams }),
     };
@@ -85,6 +87,7 @@ class LayoutCheck {
           signal: this.at('.signal', () => this.path(row.signal)),
           radix: radix(),
           color: color(),
+          clock: this.optional(row, 'clock', (v) => this.path(v)),
           collapsed: flag('collapsed'),
           format: text('format'),
           rows: rowsBelow(true),
@@ -260,7 +263,9 @@ export function readLayout(text: string): WaveLayout {
 }
 
 export function writeLayout(layout: WaveLayout): string {
-  const content = { version: VERSION, ...new LayoutCheck(Infinity).layout(layout) };
+  const { clockDomains, ...others } = layout;
+  const written = clockDomains ? layout : others;
+  const content = { version: VERSION, ...new LayoutCheck(Infinity).layout(written) };
   // The check has copied each row, so there are no references. Looking for them would take most
   // of the time.
   return yaml.dump(content, { noRefs: true, lineWidth: -1 });

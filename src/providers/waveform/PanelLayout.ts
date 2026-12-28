@@ -21,7 +21,7 @@ export interface PanelLayoutOptions {
   hasRows: () => boolean;
   /** Shows the rows of a layout that the user has loaded, the `load`th of the panel. */
   show: (rows: LayoutRow[], load: number) => void;
-  /** Another layout is on show, with other choices for the streams and the time unit. */
+  /** Another layout is on show, with other choices for the streams and other settings. */
   onChoicesReplaced: () => void;
 }
 
@@ -44,9 +44,12 @@ const messageOf = (error: unknown): string =>
 const displayPath = (uri: vscode.Uri): string =>
   shorten(vscode.workspace.asRelativePath(uri, false), MAX_PATH);
 
-const choicesOf = ({ streams = [], timeUnit }: WaveLayout, layout: vscode.Uri): FileChoices => ({
+const choicesOf = (
+  { streams = [], timeUnit, clockDomains }: WaveLayout,
+  layout: vscode.Uri
+): FileChoices => ({
   streams: streams.map((stream) => toChoice(stream, layout)),
-  timeUnit,
+  settings: { timeUnit, clockDomains },
 });
 
 /**
@@ -106,7 +109,7 @@ export class PanelLayout {
   useForOpening(read: LayoutForOpening | undefined): LayoutRow[] | undefined {
     const { unit } = this.options.shown;
     // A broken one is still the file of the waveform; saving asks before it replaces it.
-    unit.useFile(read?.uri, { streams: [] });
+    unit.useFile(read?.uri, { streams: [], settings: {} });
     if (!read) {
       return undefined;
     }
@@ -186,10 +189,13 @@ export class PanelLayout {
     rows: LayoutRow[]
   ): Promise<void> {
     const { choices, onWritten } = unit.forFile();
-    const { timeUnit } = choices;
     const streams = choices.streams.map((choice) => toLayoutStream(choice, file));
     await naming(file, async () => {
-      const text = writeLayout({ timeUnit, rows, ...(streams.length > 0 && { streams }) });
+      const text = writeLayout({
+        ...choices.settings,
+        rows,
+        ...(streams.length > 0 && { streams }),
+      });
       const content = new TextEncoder().encode(text);
       await vscode.workspace.fs.writeFile(file, content);
       page.setKnown(file, content);

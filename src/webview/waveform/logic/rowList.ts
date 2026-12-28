@@ -3,6 +3,7 @@
 import type { LayoutColor } from '../../../shared/waveLayout';
 import { addVars } from './addVars';
 import { addVarsAt, type VarScopes } from './addVarsAt';
+import { setSelectedClock } from './clockChoice';
 import { collapseEntries, collapsibleEntries, nextCollapsed } from './collapseRows';
 import { createRowMoves, createSignalPlaces } from './dropPlace';
 import {
@@ -11,7 +12,6 @@ import {
   groupEntries,
   insertDivider,
   openGroupsOf,
-  radixEntries,
   removeEntries,
   replaceEntry,
   setSelectedRadix,
@@ -87,6 +87,8 @@ export type RowListAction =
   | { type: 'setRadix'; radix: FieldRadix }
   /** Of the selected waves and those in selected groups; without a color it takes theirs away. */
   | { type: 'setColor'; color?: LayoutColor }
+  /** Of the selected signals and those in selected groups. Without a path their changes say it. */
+  | { type: 'setClock'; clock?: string }
   | { type: 'group' }
   | { type: 'ungroup' }
   /** The host has sent other packet formats. `isExpecting` is that of `withPacketRows`. */
@@ -108,6 +110,8 @@ export type RowListAction =
   | { type: 'drop'; keys: ReadonlySet<number>; place: Place }
   /** Moves the selected rows by one place. `isRepeat`: the key for it is still down. */
   | { type: 'moveRows'; direction: 1 | -1; isRepeat: boolean }
+  /** Selects some rows, at least one, and makes the first of them active. */
+  | { type: 'selectRows'; keys: readonly number[] }
   /** Makes a row active and selects it alone, without scrolling. */
   | { type: 'select'; key: number }
   /** Scrolls to the active row. */
@@ -130,6 +134,7 @@ const STAYING: ReadonlySet<RowListAction['type']> = new Set([
   'selectAll',
   'setRadix',
   'setColor',
+  'setClock',
   'rename',
   'cancelRename',
   'drop',
@@ -168,24 +173,6 @@ export function activeEntry(list: RowListContent): WaveEntry | null {
 
 export function hasSelectedGroup({ rows, selection }: Pick<RowList, 'rows' | 'selection'>) {
   return rows.some(({ entry }) => entry.kind === 'group' && selection.keys.has(entryKey(entry)));
-}
-
-export interface SelectedRadix {
-  radix: FieldRadix | 'mixed';
-  /** A field is among them, so they can be shown as the packet format says. */
-  hasField: boolean;
-}
-
-/** The radix of the selected signals and fields; undefined when none is selected. */
-export function selectedRadix({ entries, selection }: RowList): SelectedRadix | undefined {
-  const selected = radixEntries(entries, selection.keys);
-  const [first] = selected;
-  return (
-    first && {
-      radix: selected.every(({ radix }) => radix === first.radix) ? first.radix : 'mixed',
-      hasField: selected.some(({ kind }) => kind === 'field'),
-    }
-  );
 }
 
 /** Whether a row with a wave or a group is selected; dividers alone cannot be a group. */
@@ -447,6 +434,10 @@ function applyAction(
       return select(click(list, action.key, action.modifiers));
     case 'select':
       return select(selectOnly(action.key));
+    case 'selectRows': {
+      const [active] = action.keys;
+      return select({ keys: new Set(action.keys), active, anchor: active });
+    }
     case 'activate':
       return select(activateKey(selection, action.key));
     case 'move':
@@ -460,6 +451,10 @@ function applyAction(
     case 'setColor': {
       const colored = setSelectedColor(entries, selection.keys, action.color);
       return colored === entries ? list : createRowList(colored, selection);
+    }
+    case 'setClock': {
+      const next = setSelectedClock(entries, selection.keys, action.clock);
+      return next === entries ? list : createRowList(next, selection);
     }
     case 'group':
       return group(list);

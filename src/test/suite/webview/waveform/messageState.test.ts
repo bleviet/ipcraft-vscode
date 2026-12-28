@@ -66,6 +66,42 @@ describe('the time unit', () => {
   });
 });
 
+describe('the clocks', () => {
+  const hierarchy = file('tb.clk', 'tb.a');
+  const first: WaveformAction = { ...opened, hierarchy };
+  const answer = (signalId: number, isIncomplete?: true): WaveformAction => ({
+    ...{ type: 'clockDomains', clocks: [{ varIndex: 0, period: 4 }], isIncomplete },
+    domains: [{ signalId, kind: 'none' }],
+  });
+  const known = (state: WaveformState) => {
+    const { clocks, domains, isIncomplete } = (state as OpenedState).clocks;
+    const signals = [0, 1].filter((id) => getSignal(domains, id));
+    return { names: clocks?.map(({ name }) => name), signals, isIncomplete };
+  };
+
+  it('are kept over the answers of a run, and gone with the next', () => {
+    expect(known(reduce(first))).toEqual({ signals: [], isIncomplete: false });
+    const one = reduce(first, answer(0));
+    const both = [answer(1, true)].reduce(reduceWaveformMessage, one);
+    expect(known(both)).toEqual({ names: ['clk'], signals: [0, 1], isIncomplete: true });
+    expect((both as OpenedState).clocks.clocks).toBe((one as OpenedState).clocks.clocks);
+    expect(known(reduceWaveformMessage(both, { ...first, run: 2 }))).toEqual({
+      ...{ signals: [], isIncomplete: false },
+    });
+  });
+
+  it('have colors as the host said last, with a run or alone', () => {
+    const isShown = (...messages: WaveformAction[]) =>
+      (reduce(...messages) as OpenedState).isClockDomainsShown;
+    const on: WaveformAction = { type: 'clockDomainsShown', isOn: true };
+    expect(isShown(first)).toBe(false);
+    expect(isShown({ ...first, clockDomainsShown: true })).toBe(true);
+    expect(isShown(first, on)).toBe(true);
+    expect(isShown(first, on, { ...on, isOn: false })).toBe(false);
+    expect(isShown(first, on, first)).toBe(false);
+  });
+});
+
 describe('reading the file again', () => {
   const reload: WaveformAction = { type: 'reload' };
   const failed: WaveformAction = { type: 'reloadFailed', message: 'empty' };

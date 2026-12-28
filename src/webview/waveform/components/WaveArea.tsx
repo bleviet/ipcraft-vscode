@@ -3,12 +3,14 @@ import { flushSync } from 'react-dom';
 import type { WaveTimescale } from '../../../shared/messages/waveform';
 import type { MenuPosition } from '../../shared/hooks/useClampedMenuPosition';
 import { useHeldScroll } from '../hooks/useHeldScroll';
+import type { ClockDomains } from '../hooks/useClockDomains';
 import type { StreamChoices } from '../hooks/usePacketStreams';
 import { useRowLabels } from '../hooks/useRowLabels';
 import { useWaveDrag, type PressSignals } from '../hooks/useWaveDrag';
 import { useWaveWheel } from '../hooks/useWaveWheel';
 import { MIN_COLUMN_WIDTH, type ColumnWidths } from '../logic/columnWidths';
 import type { Place } from '../logic/moveEntries';
+import type { RunHierarchy } from '../logic/nextRun';
 import { movedText } from '../logic/movedText';
 import {
   HEADER_HEIGHT,
@@ -25,6 +27,7 @@ import { isLabelsKey, isMenuKey, waveKeyAction, type WaveAction } from '../logic
 import type { WavePoint } from '../logic/wavePoint';
 import type { WaveRows } from '../logic/waveRows';
 import type { WaveView } from '../WaveView';
+import { ClockMenu } from './ClockMenu';
 import { ColumnResizer } from './ColumnResizer';
 import { DragLabel, DropLine, DropTarget } from './RowDragMarks';
 import { RowLabels } from './RowLabels';
@@ -46,6 +49,9 @@ interface WaveAreaProps {
   rows: WaveRows;
   /** What the user can pick for the stream of the active row, if it has one. */
   choices: StreamChoices | null;
+  /** Null while waves have no colors of clocks. */
+  domains: ClockDomains | null;
+  hierarchy: RunHierarchy;
   timescale: WaveTimescale;
   /** The widths the columns start with; resizing by the user takes over. */
   initialWidths: ColumnWidths;
@@ -70,6 +76,8 @@ export function WaveArea({
   list,
   rows,
   choices,
+  domains,
+  hierarchy,
   timescale,
   initialWidths,
   emptyWaves,
@@ -87,6 +95,7 @@ export function WaveArea({
   const [valueWidth, setValueWidth] = useState(initialWidths.value);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
   const [wavesMenu, setWavesMenu] = useState<{ at: MenuPosition; point: WavePoint } | null>(null);
+  const [clockMenu, setClockMenu] = useState<MenuPosition | null>(null);
   const [moved, setMoved] = useState('');
   const { renaming, reveal } = list;
   const latest = useRef({ list, rows });
@@ -109,6 +118,7 @@ export function WaveArea({
   const focusGrid = useCallback(() => gridRef.current?.focus({ preventScroll: true }), [gridRef]);
   const openMenu = useCallback((x: number, y: number) => setMenu({ x, y }), []);
   const closeMenu = useCallback(() => setMenu(null), []);
+  const closeClockMenu = useCallback(() => setClockMenu(null), []);
   const closeWavesMenu = useCallback(() => setWavesMenu(null), []);
 
   const labels = useRowLabels({
@@ -288,9 +298,21 @@ export function WaveArea({
         <RowMenu
           list={list}
           choices={choices}
+          onPickClock={domains?.clocks.length ? () => setClockMenu(menu) : undefined}
           position={menu}
           dispatch={dispatch}
           onClose={closeMenu}
+        />
+      )}
+      {clockMenu && domains && (
+        <ClockMenu
+          list={list}
+          domains={domains}
+          hierarchy={hierarchy}
+          timescale={timescale}
+          position={clockMenu}
+          dispatch={dispatch}
+          onClose={closeClockMenu}
         />
       )}
       {wavesMenu && (

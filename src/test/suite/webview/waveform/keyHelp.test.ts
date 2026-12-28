@@ -72,7 +72,10 @@ describe('searchKeyHelp', () => {
     expect(found('cmd s')).toContain('Everywhere: Save the layout');
     // This one goes with Ctrl on macOS too.
     expect(found('cmd wheel')).toEqual([]);
-    expect(found('color')).toEqual(['Mouse: Color a signal']);
+    expect(found('color')).toEqual([
+      'Mouse: Color a signal',
+      'Rows: Show or hide the colors of the clock domains',
+    ]);
   });
 
   it('finds whole sections, and leaves out those without a match', () => {

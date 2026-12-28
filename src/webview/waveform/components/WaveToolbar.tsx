@@ -1,5 +1,5 @@
 import React, { useSyncExternalStore } from 'react';
-import type { SelectedRadix } from '../logic/rowList';
+import type { SelectedRadix } from '../logic/rowRadix';
 import type { WaveAction } from '../logic/waveKeys';
 import type { WaveView } from '../WaveView';
 import { EdgeIcon } from './EdgeIcon';
@@ -18,6 +18,8 @@ interface WaveToolbarProps {
   canJumpToEdge: boolean;
   /** The active row belongs to a stream. */
   canPickFormat: boolean;
+  /** Waves have the colors of their clocks. */
+  isClockDomainsShown: boolean;
   canUndo: boolean;
   canRedo: boolean;
   canGroup: boolean;
@@ -77,6 +79,7 @@ export function WaveToolbar({
   canJump,
   canJumpToEdge,
   canPickFormat,
+  isClockDomainsShown,
   canUndo,
   canRedo,
   canGroup,
@@ -178,6 +181,13 @@ export function WaveToolbar({
           onClick={() => onAction({ type: 'pickPacketFormat' })}
         >
           <ToolIcon name="symbol-structure" />
+        </ToolButton>
+        <ToolButton
+          title="Colors by clock domain (Shift+C)"
+          pressed={isClockDomainsShown}
+          onClick={() => onAction({ type: 'toggleClockDomains' })}
+        >
+          <ToolIcon name="watch" />
         </ToolButton>
       </ToolGroup>
       <ToolGroup>

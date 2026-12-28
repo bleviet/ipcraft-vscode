@@ -29,6 +29,8 @@ export interface WaveSignal {
   radix: Radix;
   /** Absent: that of its kind. */
   color?: LayoutColor;
+  /** Full path of the clock that the user has chosen. The run need not have it. */
+  clock?: string;
   /** On the data of a stream with a packet format: what its members were made for. */
   source?: StreamRows;
   /** The packet row and the fields, with the dividers and groups that the user put between them. */
@@ -104,6 +106,11 @@ export interface WaveGroup {
 /** An entry with a wave. */
 export type WaveSource = WaveSignal | WavePacket | WaveField;
 export type WaveEntry = WaveSource | WaveDivider | WaveGroup;
+
+export const hasWave = (entry: WaveEntry): entry is WaveSource =>
+  entry.kind !== 'group' && entry.kind !== 'divider';
+
+export const isSignal = (entry: WaveEntry): entry is WaveSignal => entry.kind === 'signal';
 
 const NO_MEMBERS: readonly WaveEntry[] = [];
 

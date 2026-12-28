@@ -1,20 +1,23 @@
 import type { IndexedSignal } from './valueState';
 
 /**
- * The loaded signals by id, in pages: a message copies the pages it touches instead of every
- * signal loaded so far.
+ * The loaded signals, or something else about each of them, by id and in pages: a message copies
+ * the pages it touches instead of every signal loaded so far.
  */
-export type SignalPages = readonly (readonly (IndexedSignal | undefined)[] | undefined)[];
+export type SignalPages<T = IndexedSignal> = readonly (readonly (T | undefined)[] | undefined)[];
 
 const PAGE_SIZE = 256;
 
-export function getSignal(pages: SignalPages, signalId: number): IndexedSignal | undefined {
+export function getSignal<T>(pages: SignalPages<T>, signalId: number): T | undefined {
   return pages[Math.floor(signalId / PAGE_SIZE)]?.[signalId % PAGE_SIZE];
 }
 
-export function withSignals(pages: SignalPages, signals: readonly IndexedSignal[]): SignalPages {
+export function withSignals<T extends { signalId: number }>(
+  pages: SignalPages<T>,
+  signals: readonly T[]
+): SignalPages<T> {
   const next = [...pages];
-  const copied = new Map<number, (IndexedSignal | undefined)[]>();
+  const copied = new Map<number, (T | undefined)[]>();
   for (const signal of signals) {
     const number = Math.floor(signal.signalId / PAGE_SIZE);
     const page = copied.get(number) ?? [...(next[number] ?? [])];

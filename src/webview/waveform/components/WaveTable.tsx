@@ -121,9 +121,9 @@ export function WaveTable({
         {...common}
         name={row.name}
         scope={row.scope}
-        title={row.title}
+        title={rows.titleAt(index)}
         error={row.error}
-        color={entry.color}
+        color={rows.colorAt(index)}
         isInOwnModule={modulePath === row.scope}
         isCollapsed={collapsedState(entry)}
         value={row.note ?? value?.text ?? ''}

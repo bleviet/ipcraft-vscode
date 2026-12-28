@@ -130,6 +130,7 @@ describe('undo after a new run', () => {
       { type: 'select', key: 0 },
       { type: 'setRadix', radix: 'binary' },
       { type: 'setColor', color: 'cyan' },
+      { type: 'setClock', clock: 'v.d' },
       { type: 'remove' },
       add(one, /c/)
     );
@@ -137,7 +138,9 @@ describe('undo after a new run', () => {
     expect(show(two, undone)).toEqual([['u', 'b'], 'd']);
     const all = change(undone, { type: 'undo' });
     expect(show(two, all)).toEqual([['u', 'a', 'b'], 'd']);
-    expect(signalsOf(all.list.entries)[0]).toMatchObject({ radix: 'binary', color: 'cyan' });
+    expect(signalsOf(all.list.entries)[0]).toMatchObject({
+      ...{ radix: 'binary', color: 'cyan', clock: 'v.d' },
+    });
     expect(all.list.selection.active).toBe(0);
     const again = change(all, { type: 'redo' }, { type: 'redo' }, { type: 'redo' });
     expect(show(two, again)).toEqual([['u', 'b', 'c', 'new'], 'd']);

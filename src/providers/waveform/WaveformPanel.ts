@@ -24,6 +24,7 @@ import type {
 } from '../../shared/messages/waveform';
 import { Logger } from '../../utils/Logger';
 import { FormatSearch } from './FormatSearch';
+import type { LayoutSettings } from './LayoutUnit';
 import { PanelFormats } from './PanelFormats';
 import { PanelLayout } from './PanelLayout';
 import { ShownLayout } from './ShownLayout';
@@ -81,7 +82,7 @@ export class WaveformPanel implements vscode.Disposable {
       hasRows: () => this.hasRows,
       show: (rows, load) => this.post({ type: 'layout', load, rows }),
       onChoicesReplaced: () => {
-        this.postTimeUnit();
+        this.postSettings();
         this.current?.streams?.onChoicesReplaced();
       },
     });
@@ -115,10 +116,12 @@ export class WaveformPanel implements vscode.Disposable {
         this.layout.showLoad(message.load);
         return;
       case 'chooseTimeUnit':
-        this.shown
-          .chooseTimeUnit(message.unit)
-          .catch((error) => this.logger.error('Failed to remember the time unit', error as Error));
+        this.choose('timeUnit', message.unit);
         this.postTimeUnit();
+        return;
+      case 'toggleClockDomains':
+        this.choose('clockDomains', !this.shown.unit.settings.clockDomains);
+        this.postClockDomainsShown();
         return;
       case 'loadLayout':
         void this.layout.load();
@@ -130,7 +133,16 @@ export class WaveformPanel implements vscode.Disposable {
     }
     switch (message.type) {
       case 'loadSignals':
-        void this.loadSignals(run, message.signalIds);
+        void this.answer(run, async ({ session }) => ({
+          type: 'signals',
+          signals: await session.loadSignals(message.signalIds),
+        }));
+        break;
+      case 'loadClockDomains':
+        void this.answer(run, async ({ session }) => ({
+          type: 'clockDomains',
+          ...(await session.loadClockDomains(message.signalIds)),
+        }));
         break;
       case 'streams':
         this.openStreams(run, message.streams);
@@ -197,7 +209,7 @@ export class WaveformPanel implements vscode.Disposable {
       const layout = reading && this.layout.useForOpening(read);
       run.state = 'open';
       this.show(run);
-      const { timeUnit } = this.shown.unit;
+      const { timeUnit, clockDomains } = this.shown.unit.settings;
       this.post({
         type: 'opened',
         run: run.id,
@@ -205,6 +217,7 @@ export class WaveformPanel implements vscode.Disposable {
         ...waveform,
         ...(layout && { layout }),
         ...(timeUnit && { timeUnit }),
+        ...(clockDomains && { clockDomainsShown: true }),
       });
       this.hasRows = true;
     } catch (error) {
@@ -243,14 +256,18 @@ export class WaveformPanel implements vscode.Disposable {
     }
   }
 
-  private async loadSignals(run: Run, signalIds: number[]): Promise<void> {
+  /** Answers a request about the signals of a run, if it is still on show then. */
+  private async answer(
+    run: Run,
+    load: (run: Run) => Promise<WaveformToWebviewMessage>
+  ): Promise<void> {
     if (run.state === 'outdated') {
       return;
     }
     try {
-      const signals = await run.session.loadSignals(signalIds);
+      const message = await load(run);
       if (run === this.current) {
-        this.post({ type: 'signals', signals });
+        this.post(message);
       }
     } catch (error) {
       void this.onReadFailed(run, error);
@@ -304,8 +321,24 @@ export class WaveformPanel implements vscode.Disposable {
     this.post({ type: 'error', message: messageOf(error) });
   }
 
+  private choose<K extends keyof LayoutSettings>(setting: K, value: LayoutSettings[K]): void {
+    this.shown
+      .chooseSetting(setting, value)
+      .catch((error) => this.logger.error(`Failed to remember ${setting}`, error as Error));
+  }
+
+  private postSettings(): void {
+    this.postTimeUnit();
+    this.postClockDomainsShown();
+  }
+
   private postTimeUnit(): void {
-    this.post({ type: 'timeUnit', unit: this.shown.unit.timeUnit });
+    this.post({ type: 'timeUnit', unit: this.shown.unit.settings.timeUnit });
+  }
+
+  private postClockDomainsShown(): void {
+    const isOn = this.shown.unit.settings.clockDomains ?? false;
+    this.post({ type: 'clockDomainsShown', isOn });
   }
 
   private post(message: WaveformToWebviewMessage): void {

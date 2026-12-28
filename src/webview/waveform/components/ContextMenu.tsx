@@ -1,8 +1,10 @@
-import React, { useEffect, useId, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { LayoutColor } from '../../../shared/waveLayout';
 import {
   useClampedMenuPosition,
   type MenuPosition,
 } from '../../shared/hooks/useClampedMenuPosition';
+import { findByLetters } from '../logic/typeAhead';
 import { historyKeyAction } from '../logic/waveKeys';
 import { firstSwatch, MenuSwatches, type MenuSwatch } from './MenuSwatches';
 
@@ -11,6 +13,13 @@ interface ContextMenuAction {
   /** The key that does the same without the menu. */
   shortcut?: string;
   disabled?: boolean;
+  /** Set for one of several to choose from: whether it is the present choice. */
+  isChecked?: boolean;
+  /** Its mark, beside that of the choice. */
+  color?: LayoutColor;
+  /** Shown at the right end. */
+  detail?: string;
+  title?: string;
   swatches?: undefined;
   onSelect: () => void;
 }
@@ -32,23 +41,49 @@ export function menuPositionOf(container: HTMLElement): MenuPosition {
   return { x: left + 24, y: row ? bottom : top };
 }
 
+const TYPING_TIME = 1000;
+
+function roleOf(item: ContextMenuItem): string {
+  if (item.swatches) {
+    return 'group';
+  }
+  return item.isChecked === undefined ? 'menuitem' : 'menuitemradio';
+}
+
+/** Before the name of a choice, with room also for a mark that is not there. */
+function ChoiceMarks({ isChecked, color }: { isChecked: boolean; color?: LayoutColor }) {
+  return (
+    <span aria-hidden="true" className="wave-menu-marks">
+      <span className={isChecked ? 'codicon codicon-check' : undefined} />
+      {color && <span className="wave-swatch" data-color={color} />}
+    </span>
+  );
+}
+
 interface ContextMenuProps {
   label: string;
   /** Client position of the pointer or the row. */
   position: MenuPosition;
   items: ContextMenuItem[];
+  /** What opened it and closes it again; a press there is not outside. */
+  openerRef?: React.RefObject<HTMLElement>;
   onClose: () => void;
 }
 
 /**
  * A menu that works by keyboard: Up, Down, Home and End move, Left and Right within a line of
- * colors, Enter or Space selects. Escape, a
+ * colors, letters find the entry that starts with them, Enter or Space selects. A space between
+ * letters belongs to them if there is such an entry. Escape, a
  * press or scrolling outside and the loss of the focus close it. The focus then returns to
- * where it was, unless the selected action takes it.
+ * where it was, unless something else has it or the selected action takes it.
  */
-export function ContextMenu({ label, position, items, onClose }: ContextMenuProps) {
+export function ContextMenu({ label, position, items, openerRef, onClose }: ContextMenuProps) {
   const { menuRef, adjusted } = useClampedMenuPosition(position);
-  const [active, setActive] = useState(() => items.findIndex((item) => !item.disabled));
+  const [active, setActive] = useState(() => {
+    const checked = items.findIndex((item) => !item.swatches && item.isChecked);
+    return checked === -1 ? items.findIndex((item) => !item.disabled) : checked;
+  });
+  const typed = useRef({ text: '', time: 0 });
   /** The active one in the line of colors that is active. */
   const [swatch, setSwatch] = useState(0);
   const idPrefix = useId();
@@ -59,9 +94,12 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
   // A layout effect returns the focus before a new input of the selected action takes it.
   useLayoutEffect(() => {
     const previous = document.activeElement;
-    menuRef.current?.focus({ preventScroll: true });
+    const menu = menuRef.current;
+    menu?.focus({ preventScroll: true });
     return () => {
-      if (previous instanceof HTMLElement) {
+      const { activeElement } = document;
+      const isLeft = activeElement === document.body || menu?.contains(activeElement);
+      if (isLeft && previous instanceof HTMLElement) {
         previous.focus({ preventScroll: true });
       }
     };
@@ -69,7 +107,10 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
 
   useEffect(() => {
     const closeOutside = (event: Event): void => {
-      if (!(event.target instanceof Node && menuRef.current?.contains(event.target))) {
+      const { target } = event;
+      const isInside = (element?: HTMLElement | null): boolean =>
+        target instanceof Node && element?.contains(target) === true;
+      if (!isInside(menuRef.current) && !isInside(openerRef?.current)) {
         onClose();
       }
     };
@@ -79,7 +120,7 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
       document.removeEventListener('pointerdown', closeOutside, true);
       document.removeEventListener('wheel', closeOutside, true);
     };
-  }, [menuRef, onClose]);
+  }, [menuRef, openerRef, onClose]);
 
   // It can be outside a menu that scrolls.
   useEffect(() => {
@@ -97,6 +138,8 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
   };
 
   const activate = (index: number): void => {
+    // Letters go on from the entry that they have found.
+    typed.current = { text: '', time: 0 };
     setActive(index);
     const { swatches } = items[index] ?? {};
     if (swatches && index !== active) {
@@ -107,6 +150,22 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
   /** Events also come when the menu appears under a pointer that rests, even after a key. */
   const hasMoved = ({ movementX, movementY }: React.MouseEvent): boolean =>
     movementX !== 0 || movementY !== 0;
+
+  /** Letters that follow each other quickly belong together. False for a space that selects. */
+  const typeLetter = (letter: string, time: number, enabled: number[]): boolean => {
+    const isNext = time - typed.current.time < TYPING_TIME;
+    const text = (isNext ? typed.current.text : '') + letter;
+    const labels = enabled.map((index) => items[index].label);
+    const found = findByLetters(labels, text, enabled.indexOf(active));
+    if (letter === ' ' && (text === ' ' || found === -1)) {
+      return false;
+    }
+    if (found !== -1) {
+      activate(enabled[found]);
+    }
+    typed.current = { text, time };
+    return true;
+  };
 
   const onKeyDown = (event: React.KeyboardEvent): void => {
     const enabled = [...items.keys()].filter((index) => !items[index].disabled);
@@ -127,7 +186,9 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
       onClose();
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      select(items[active], activeSwatches?.[swatch]);
+      if (event.key === 'Enter' || !typeLetter(' ', event.timeStamp, enabled)) {
+        select(items[active], activeSwatches?.[swatch]);
+      }
     } else if (event.key in next) {
       event.preventDefault();
       activate(enabled[next[event.key]] ?? -1);
@@ -135,6 +196,9 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
       event.preventDefault();
       const { length } = activeSwatches;
       setSwatch((swatch + (event.key === 'ArrowRight' ? 1 : length - 1)) % length);
+    } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      typeLetter(event.key, event.timeStamp, enabled);
     }
   };
 
@@ -148,16 +212,24 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
       }
       tabIndex={-1}
       className="wave-menu"
-      style={{ left: adjusted?.x, top: adjusted?.y }}
+      style={{
+        left: adjusted?.x,
+        top: adjusted?.y,
+        // A long one scrolls below its opener instead of covering it.
+        maxHeight: openerRef && `calc(100vh - ${position.y + 4}px)`,
+      }}
       onKeyDown={onKeyDown}
       onBlur={onClose}
     >
       {items.map((item, index) => (
         <div
-          key={item.label}
+          // Two clocks can have the same name.
+          key={index}
           id={itemId(index)}
-          role={item.swatches ? 'group' : 'menuitem'}
+          role={roleOf(item)}
           aria-label={item.swatches && item.label}
+          aria-checked={item.swatches ? undefined : item.isChecked}
+          title={item.swatches ? undefined : item.title}
           aria-disabled={item.disabled}
           // In a line of colors only the active one is marked, which stays visible on any color.
           className={`wave-menu-item ${index === active && !item.swatches ? 'wave-menu-item-active' : ''}`}
@@ -168,7 +240,13 @@ export function ContextMenu({ label, position, items, onClose }: ContextMenuProp
           }}
           onClick={() => select(item)}
         >
-          {item.label}
+          {!item.swatches && item.isChecked !== undefined && (
+            <ChoiceMarks isChecked={item.isChecked} color={item.color} />
+          )}
+          <span className="wave-menu-label">{item.label}</span>
+          {!item.swatches && item.detail !== undefined && (
+            <span className="wave-menu-shortcut">{item.detail}</span>
+          )}
           {item.swatches ? (
             <MenuSwatches
               swatches={item.swatches}

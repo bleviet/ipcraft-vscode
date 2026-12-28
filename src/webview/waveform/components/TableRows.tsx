@@ -71,7 +71,7 @@ interface SourceRowProps extends RowProps {
   scope: string;
   title: string;
   error?: string;
-  /** What the user has chosen for the wave. */
+  /** That of the wave, when it is not the one of its kind. */
   color?: LayoutColor;
   /** In the group of its scope, whose header stands for the path. */
   isInOwnModule: boolean;

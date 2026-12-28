@@ -87,6 +87,7 @@ The changes and edges are those of the active signal; only signals of one bit ha
 | `Left` or `H` | Collapse the group |
 | `Right` or `L` | Expand the group |
 | `P` | Choose the packet format of the stream |
+| `Shift+C` | Show or hide the colors of the clock domains |
 | `Delete` or `Backspace` | Remove the selected rows |
 | `Shift+F10` or `Menu` | Open the menu of the row |
 | `Escape` | Cancel, or go to the toolbar |

@@ -147,6 +147,19 @@ describe('waveKeyAction', () => {
     expect(press('p', { repeat: true })).toBeNull();
   });
 
+  it('shows the colors of the clocks once with Shift+C, and zooms with C', () => {
+    const toggle = { type: 'toggleClockDomains' };
+    const shiftKey = true;
+    // With Caps Lock on, Shift gives the small letter.
+    for (const key of ['C', 'c']) {
+      expect(press(key, { shiftKey })).toEqual(toggle);
+      expect(press(key, { shiftKey }, 'group')).toEqual(toggle);
+      expect(press(key, { shiftKey, repeat: true })).toBeNull();
+      expect(press(key)).toEqual({ type: 'zoomInAtCursor' });
+      expect(press(key, { shiftKey, ctrlKey: true })).toBeNull();
+    }
+  });
+
   it('hides or shows the signal panel once, and leaves Ctrl+B to VS Code', () => {
     expect(press('b')).toEqual({ type: 'togglePanel' });
     expect(press('B', {}, 'group')).toEqual({ type: 'togglePanel' });
