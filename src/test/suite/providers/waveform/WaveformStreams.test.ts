@@ -19,7 +19,7 @@ import type {
   WaveStreamFormat,
   WaveStreamSignals,
 } from '../../../../shared/messages/waveform';
-import type { ResolvedFormat } from '../../../../shared/packetFormat';
+import { normalizePath, type ResolvedFormat } from '../../../../shared/packetFormat';
 import { builtinBusLibrary } from '../../../helpers/busLibrary';
 
 type Listener = (uri: { fsPath: string }) => void;
@@ -101,8 +101,12 @@ describe('WaveformStreams', () => {
     posted = [];
     loads = [];
     opened = [];
-    const isInside = (file: string) => hasWorkspace && file.startsWith(`${root}/`);
-    const uriOf = (fsPath: string) => ({ fsPath, toString: () => fsPath });
+    const isInside = (file: string) =>
+      hasWorkspace && normalizePath(file).startsWith(`${normalizePath(root)}/`);
+    const uriOf = (file: string) => {
+      const fsPath = path.normalize(file);
+      return { fsPath, toString: () => fsPath };
+    };
     (vscode.Uri.file as jest.Mock).mockImplementation(uriOf);
     (vscode.Uri.joinPath as jest.Mock).mockImplementation(
       (base: { fsPath: string }, ...rest: string[]) => uriOf(path.join(base.fsPath, ...rest))
@@ -113,7 +117,7 @@ describe('WaveformStreams', () => {
     (vscode.workspace.asRelativePath as jest.Mock).mockImplementation(
       (file: string | { fsPath: string }) => {
         const full = typeof file === 'string' ? file : file.fsPath;
-        return isInside(full) ? path.relative(root, full) : full;
+        return isInside(full) ? normalizePath(path.relative(root, full)) : full;
       }
     );
     (vscode.workspace.findFiles as jest.Mock).mockImplementation((glob: string) =>
@@ -296,7 +300,7 @@ describe('WaveformStreams', () => {
       );
       return before;
     }
-    const formatA = () => ({ file: path.join(root, 'x.pkt.yml'), name: 'a' });
+    const formatA = () => ({ file: normalizePath(path.join(root, 'x.pkt.yml')), name: 'a' });
 
     it('posts the clocks and formats that change, and only those', async () => {
       await write('x.pkt.yml', pkt('a'));
@@ -330,7 +334,7 @@ describe('WaveformStreams', () => {
     it('reports a format whose file is gone', async () => {
       const { controller, shown } = await open([video]);
       take();
-      const format = { file: path.join(root, 'gone.pkt.yml'), name: 'a' };
+      const format = { file: normalizePath(path.join(root, 'gone.pkt.yml')), name: 'a' };
       await load(shown, [{ ...video, format }]);
       controller.onChoicesReplaced();
       await settle();
@@ -751,7 +755,7 @@ describe('WaveformStreams', () => {
     });
 
     it('takes a file outside the workspace, and watches it', async () => {
-      const outside = path.join(temp, 'my-format.yml');
+      const outside = normalizePath(path.join(temp, 'my-format.yml'));
       fs.writeFileSync(outside, pkt('mine'));
       showOpenDialog.mockResolvedValue([{ fsPath: outside }]);
       const { send } = await open([video]);
@@ -771,7 +775,7 @@ describe('WaveformStreams', () => {
     });
 
     it('offers named formats of files that are elsewhere or named differently', async () => {
-      const outside = path.join(temp, 'outside.pkt.yml');
+      const outside = normalizePath(path.join(temp, 'outside.pkt.yml'));
       fs.writeFileSync(outside, `${pkt('far')}${pkt('near').split('\n').slice(2).join('\n')}`);
       await write('b.ip.yml', ip('b', '../outside.pkt.yml#far'));
       await write('c.ip.yml', ip('c', 'plain.yml#plain'));
@@ -876,7 +880,7 @@ describe('WaveformStreams', () => {
       answerPicks('Browse...');
       await send({ type: 'pickPacketFormat', run: 1, stream: 0, alike: [] });
       expect(labelsOf(0)).toEqual(['Other', 'None', 'Browse...']);
-      expect(takeFormats()[0].format?.file).toBe(path.join(root, 'x.pkt.yml'));
+      expect(takeFormats()[0].format?.file).toBe(normalizePath(path.join(root, 'x.pkt.yml')));
       controller.dispose();
       await open([video]);
       expect(takeFormats()[0].format?.resolved.name).toBe('a');

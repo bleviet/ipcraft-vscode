@@ -10,7 +10,7 @@ const FILE = path.resolve(__dirname, '../../../../../docs/reference/keyboard-sho
 
 /** The rows "keys: action" of the tables in the section "Waveform Viewer", by their headings. */
 function documentedKeys(): Record<string, string[]> {
-  const text = fs.readFileSync(FILE, 'utf-8');
+  const text = fs.readFileSync(FILE, 'utf-8').replace(/\r\n/g, '\n');
   const [, section] = /^## Waveform Viewer\n([\s\S]*?)^## /m.exec(text)!;
   return Object.fromEntries(
     section

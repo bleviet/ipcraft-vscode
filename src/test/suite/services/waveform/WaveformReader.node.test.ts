@@ -162,7 +162,7 @@ describe('WaveformReader', () => {
 
   it('reads a VCD file cut between two changes up to the cut', () => {
     const text = fs.readFileSync(fixture('verilog.vcd'), 'utf8');
-    const wave = read(write('cut-body.vcd', text.slice(0, text.indexOf('#300\n'))));
+    const wave = read(write('cut-body.vcd', text.slice(0, text.search(/^#300\r?$/m))));
 
     expect(wave.endTime).toBe(250);
     expect(hexValues(wave.signal('tb.count'))).toEqual(['00', '01', '02']);
