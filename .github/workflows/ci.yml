@@ -85,15 +85,9 @@ jobs:
           retention-days: 14
 
   browser-tests:
-    name: Browser tests (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    # GitHub often has no free Mac, which must not turn the run red.
-    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # Playwright 1.58 cannot install Chromium on ubuntu-latest (26.04).
-        os: [ubuntu-24.04, macos-15]
+    name: Browser tests
+    # Playwright 1.58 cannot install Chromium on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
@@ -111,13 +105,8 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run compile
 
-      - name: Install Chromium with Linux dependencies
-        if: runner.os == 'Linux'
-        run: npx playwright install --with-deps chromium
-
       - name: Install Chromium
-        if: runner.os != 'Linux'
-        run: npx playwright install chromium
+        run: npx playwright install --with-deps chromium
 
       - name: Run browser tests with parallel workers
         run: npm run test:browser
@@ -126,7 +115,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: browser-test-results-${{ matrix.os }}
+          name: browser-test-results
           path: |
             test-results/
             playwright-report/
@@ -223,13 +212,10 @@ jobs:
   hdl-integration:
     name: HDL simulation (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # GitHub often has no free Mac, which must not turn the run red.
-    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     strategy:
       fail-fast: false
       matrix:
-        # GHDL has no macOS build for "latest", only for a named version.
-        os: [ubuntu-latest, macos-15, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -252,18 +238,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ghdl iverilog verilator libxml2-utils
-
-      - name: Install Icarus Verilog and Verilator (macOS)
-        if: runner.os == 'macOS'
-        run: brew install icarus-verilog verilator
-
-      - name: Install GHDL (macOS)
-        if: runner.os == 'macOS'
-        uses: ghdl/setup-ghdl@v1
-        with:
-          version: 6.1.0
-          # llvm-jit crashes on macOS when cocotb ends the simulation.
-          backend: llvm
 
       - name: Install open-source HDL tools (Windows)
         if: runner.os == 'Windows'
@@ -290,7 +264,7 @@ jobs:
 
       # After the PATH of MSYS2, so that its Python does not hide this one.
       - uses: actions/setup-python@v7
-        if: runner.os != 'Linux'
+        if: runner.os == 'Windows'
         with:
           python-version: '3.12'
 

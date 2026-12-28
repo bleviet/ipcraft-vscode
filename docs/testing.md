@@ -97,9 +97,9 @@ testbenches, use:
 npm run test:integration:open-source
 ```
 
-CI runs this suite on Linux, macOS, and Windows. A failing macOS job does not
-fail the CI run, because GitHub often has no free Mac, so check that job
-yourself.
+CI runs this suite on Linux and Windows. The separate workflow `CI (macOS)` runs
+it on macOS, because GitHub often has no free Mac and then cancels the job. If
+it fails, check whether the job ran at all.
 
 On Windows the tools come from MSYS2 (UCRT64). Put its `ucrt64\bin` and
 `usr\bin` folders in front of the other entries in `PATH`: otherwise `make` can
