@@ -33,6 +33,7 @@ entry to the release notes.
 - **Docker mounts at the root of a drive.** `QuartusToolchain` computed `C:` (not a folder) or `\` as the mount; it now uses `commonAncestor` of `packaging/pathMapping.ts`. `BuildRunner` did not translate paths below `/` or `C:\`.
 - **`_hw.tcl` import below a folder with a space.** `normalizeFilesetFilePath` wrote the absolute path of a file from a sourced Tcl file without quotes, so it ended at the space.
 - **Tests on Windows.** The unit, CLI package and VS Code tests pass on Windows, and the CI job `windows` runs them. `.gitattributes` gives all text files LF, which also keeps CRLF out of the templates of a VSIX packaged on Windows. Two browser tests of the waveform viewer no longer depend on the width of the font.
+- **CI: browser tests on Windows.** The job `browser-tests` now runs on Linux and Windows, because fonts and display scaling differ there.
 - **CI: simulation on Windows and macOS.** The job `hdl-integration` (`test:integration:open-source`) now runs on Linux and Windows. The new workflow `ci-macos.yml` runs it and the browser tests on macOS; it is separate because GitHub cancels a job that gets no Mac within 15 minutes, which fails the run even with `continue-on-error`. The tests start `verilator_bin` on Windows (`VERILATOR` in `test/integration/tier.ts`), because `verilator` is a Perl script there, accept CRLF in the files of `ipcraft-spec`, and give `make` paths with `/`. The waveform reader tests no longer fail when Windows still has their file open (`removeWaveformFolder`).
 
 ## [1.8.0] - 2026-12-01

@@ -65,7 +65,8 @@ npm run test:browser
 
 The test harness passes YAML to the webview through `window.__RENDER__`.
 Use browser tests for keyboard navigation, drag behavior, focus, and other
-interactions that depend on a real browser.
+interactions that depend on a real browser. CI runs this suite on Linux and
+Windows, and `CI (macOS)` on macOS.
 
 ### VS Code tests
 
