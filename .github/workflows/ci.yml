@@ -87,6 +87,8 @@ jobs:
   browser-tests:
     name: Browser tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # GitHub often has no free Mac, which must not turn the run red.
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     strategy:
       fail-fast: false
       matrix:
@@ -221,6 +223,8 @@ jobs:
   hdl-integration:
     name: HDL simulation (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # GitHub often has no free Mac, which must not turn the run red.
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     strategy:
       fail-fast: false
       matrix:

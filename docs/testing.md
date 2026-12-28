@@ -97,10 +97,14 @@ testbenches, use:
 npm run test:integration:open-source
 ```
 
-CI runs this suite on Linux, macOS, and Windows. On Windows the tools come from
-MSYS2 (UCRT64). Put its `ucrt64\bin` and `usr\bin` folders in front of the other
-entries in `PATH`: otherwise `make` can start the `bash.exe` of WSL. Set
-`VERILATOR_ROOT` to its `ucrt64\share\verilator` folder.
+CI runs this suite on Linux, macOS, and Windows. A failing macOS job does not
+fail the CI run, because GitHub often has no free Mac, so check that job
+yourself.
+
+On Windows the tools come from MSYS2 (UCRT64). Put its `ucrt64\bin` and
+`usr\bin` folders in front of the other entries in `PATH`: otherwise `make` can
+start the `bash.exe` of WSL. Set `VERILATOR_ROOT` to its
+`ucrt64\share\verilator` folder.
 
 ### Vendor integration tests
 
