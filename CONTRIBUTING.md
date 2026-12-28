@@ -29,6 +29,22 @@ Press **F5** in VS Code to launch an Extension Development Host.
 See [docs/getting-started/development.md](docs/getting-started/development.md)
 for the full setup reference, including the optional CMake target wrapper.
 
+## Minimum VS Code version
+
+IPCraft supports VS Code 1.100 and later. FPGA teams often work on managed PCs
+or in isolated networks with an older VS Code, and those users silently stop
+getting IPCraft updates when the minimum goes up. CI tests the minimum and the
+newest version, so there is no need to follow new releases. To raise it:
+
+1. Have a concrete reason: a function you need, a security problem, or a real
+   maintenance cost.
+2. Choose a version that is at least 12 months old.
+3. Announce it in `CHANGELOG.md` under **Before you upgrade**.
+
+Change `engines.vscode` and `@types/vscode` together (`npm run
+check:vscode-compatibility` compares them), and the version in the CI and release
+workflows.
+
 ## Generated files — do not hand-edit
 
 - `src/domain/*.types.ts` and `src/generator/contract/templateContext.types.ts`
