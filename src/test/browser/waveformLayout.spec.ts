@@ -427,6 +427,113 @@ test('scrolls to the top of a long layout', async ({ page }) => {
   await expect(row(page, 's_199')).toBeInViewport({ ratio: 1 });
 });
 
+const ASSUMED = { timescale: { factor: 1, exponent: -15 }, isTimescaleAssumed: true };
+const timeStep = (page: Page) => page.getByRole('combobox', { name: /time step$/i });
+
+test('lets the user say how long a time step is, and keeps the view', async ({ page }) => {
+  await page.addInitScript(() => {
+    const painted: string[] = [];
+    Object.assign(window, { painted });
+    const { fillText } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...place) {
+      painted.push(text);
+      fillText.call(this, text, ...place);
+    };
+  });
+  /** The units of the times painted since the last call. */
+  const paintedUnits = () =>
+    page.evaluate(() => {
+      const { painted } = window as unknown as { painted: string[] };
+      const units = painted.splice(0).map((text) => /^\d.* ([mµnpf]?s)$/.exec(text)?.[1]);
+      return [...new Set(units.filter((unit) => unit))];
+    });
+  await open(page, { ...ASSUMED, layout: LAYOUT });
+  await expect(timeStep(page)).toHaveAccessibleName('Assumed time step');
+  await expect(timeStep(page)).toHaveValue('fs');
+  expect(await timeStep(page).locator('option').allTextContents()).toEqual([
+    '1 fs',
+    '1 ps',
+    '1 ns',
+    '1 µs',
+    '1 ms',
+  ]);
+  await row(page, 'state').click();
+  for (const key of ['1', 'i', 'ArrowRight']) {
+    await page.keyboard.press(key);
+  }
+  const cursor = page.locator('.wave-cursor[data-cursor="1"]');
+  const slider = page.getByRole('scrollbar', { name: 'Visible time range' });
+  const place = async () => ({
+    x: (await cursor.boundingBox())!.x,
+    now: await slider.getAttribute('aria-valuenow'),
+  });
+  await expect(slider).toHaveAttribute('aria-valuenow', '60');
+  const before = await place();
+  await expect(cursorTime(page, 1)).toHaveText('500 fs');
+  expect(await paintedUnits()).toContain('fs');
+
+  await timeStep(page).selectOption('ps');
+  expect(await sentOf(page, 'chooseTimeUnit')).toEqual([{ type: 'chooseTimeUnit', unit: 'ps' }]);
+  // The host decides.
+  await expect(cursorTime(page, 1)).toHaveText('500 fs');
+  await post(page, { type: 'timeUnit', unit: 'ps' });
+  await expect(cursorTime(page, 1)).toHaveText('500 ps');
+  await expect.poll(paintedUnits).toEqual(['ps']);
+  await expect(timeStep(page)).toHaveAccessibleName('Time step');
+  await expect(timeStep(page)).toHaveValue('ps');
+  expect(await place()).toEqual(before);
+  expect(await shownRows(page)).toEqual(ROWS);
+
+  // Another choice and a new run, without a frame in between: the place counts, not the time.
+  await page.evaluate(
+    ([hierarchy, assumed]) => {
+      const run = { run: 2, fileName: 'tb.ghw', endTime: 1000, hierarchy };
+      for (const data of [
+        { type: 'timeUnit', unit: 'ns' },
+        { type: 'opened', ...run, ...assumed, timeUnit: 'ns' },
+      ]) {
+        window.dispatchEvent(new MessageEvent('message', { data }));
+      }
+    },
+    [DESIGN, ASSUMED] as const
+  );
+  await expect(cursorTime(page, 1)).toHaveText('500 ns');
+  expect(await place()).toEqual(before);
+
+  // This one names its unit, so that the choice does not count: 500 ns stay 500 ns.
+  await timeStep(page).focus();
+  const { timescale } = ASSUMED;
+  await openRun(page, 3, DESIGN, { timescale, endTime: 1e9, timeUnit: 'ns' });
+  await expect(timeStep(page)).toHaveCount(0);
+  await expect(waves(page)).toBeFocused();
+  await expect(cursorTime(page, 1)).toHaveText('500 ns');
+  expect(await place()).toEqual(before);
+});
+
+test('has room for the time step below narrow waves', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 600 });
+  await open(page, { ...ASSUMED, endTime: 1e6, layout: LAYOUT });
+  await expect(timeStep(page)).toBeVisible();
+  // Both cursors with long times: the name of the list gives way.
+  const waveform = (await page.locator('.wave-pane').boundingBox())!;
+  await page.mouse.click(waveform.x + 0.21 * waveform.width, waveform.y + 400);
+  await page.keyboard.press('2');
+  await page.mouse.click(waveform.x + 0.73 * waveform.width, waveform.y + 400);
+  const readout = page.getByRole('group', { name: 'Cursors' });
+  await expect(readout).toContainText('Hz');
+  expect(await readout.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+  const box = (await timeStep(page).boundingBox())!;
+  const pane = (await page.locator('.wave-footer').boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(pane.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(720);
+  expect(box.y).toBeGreaterThanOrEqual(pane.y);
+  expect(box.y + box.height).toBeLessThanOrEqual(pane.y + pane.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(720);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const serious = violations.filter(({ impact }) => impact === 'serious' || impact === 'critical');
+  expect(serious).toEqual([]);
+});
+
 test('has no serious accessibility violations', async ({ page }) => {
   await open(page, { layout: LAYOUT });
   await sendFormat(page, 1);

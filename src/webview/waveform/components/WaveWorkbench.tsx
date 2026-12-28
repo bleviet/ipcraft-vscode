@@ -19,14 +19,15 @@ import type { RowRange } from '../logic/rowGeometry';
 import { activeEntry, canGroup, hasSelectedGroup, selectedRadix } from '../logic/rowList';
 import { createRowViewSource, jumpTimes, type RowView } from '../logic/rowView';
 import { stepRatio } from '../logic/timeFormat';
+import { shownTimescale } from '../logic/timeStep';
 import { historyKeyAction, isSelectAll, type WaveAction } from '../logic/waveKeys';
 import { createWaveRows } from '../logic/waveRows';
 import { WaveView } from '../WaveView';
 import { ColumnResizer } from './ColumnResizer';
-import { CursorReadout } from './CursorReadout';
 import { FileBar } from './FileBar';
 import { SignalPanel } from './SignalPanel';
 import { WaveArea } from './WaveArea';
+import { WaveFooter } from './WaveFooter';
 import { WaveToolbar } from './WaveToolbar';
 
 const MAX_TREE_WIDTH = 800;
@@ -48,8 +49,9 @@ export function WaveWorkbench({
   sendLayoutRequest,
   onReload,
 }: WaveWorkbenchProps) {
-  const { run, signals, packets, supply, layout, notice, reload } = state;
-  const { tree, interfaces, streams, timescale } = run;
+  const { run, signals, packets, supply, layout, timeUnit, notice, reload } = state;
+  const { tree, interfaces, streams } = run;
+  const timescale = shownTimescale(run, timeUnit);
   const { hierarchy } = tree;
   const planGroups = useMemo(() => createGroupPlanner(tree, interfaces), [tree, interfaces]);
   const [view] = useState(() => new WaveView(run.endTime, flushSync));
@@ -102,10 +104,12 @@ export function WaveWorkbench({
   useLayoutEffect(() => {
     // A layout can add signals to the run on show.
     if (shownRun.current.id !== run.id) {
-      view.changeRun(run.endTime, stepRatio(shownRun.current.timescale, run.timescale));
+      // The choice now is for both: a new one alone does not move the view.
+      const before = shownTimescale(shownRun.current, timeUnit);
+      view.changeRun(run.endTime, stepRatio(before, timescale));
       shownRun.current = run;
     }
-  }, [view, run]);
+  }, [view, run, timeUnit, timescale]);
 
   const focusSearch = useCallback(() => {
     // Nothing in a hidden panel takes the focus.
@@ -286,7 +290,14 @@ export function WaveWorkbench({
             onAction={runAction}
             onView={showRows}
           />
-          <CursorReadout view={view} timescale={timescale} />
+          <WaveFooter
+            view={view}
+            timescale={timescale}
+            isTimescaleAssumed={run.isTimescaleAssumed}
+            isChosen={timeUnit !== undefined}
+            onChoose={(unit) => sendLayoutRequest({ type: 'chooseTimeUnit', unit })}
+            onLeave={() => gridRef.current?.focus({ preventScroll: true })}
+          />
         </div>
       </div>
     </div>

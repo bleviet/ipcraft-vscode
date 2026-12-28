@@ -1,11 +1,13 @@
 /**
- * A layout as the host has it: its file, and what is chosen for its streams. The choices in the
- * file count. Before them go those that the user has made since it was last saved or loaded.
+ * A layout as the host has it: its file, and what is chosen for its streams and for the length of
+ * its time steps. The choices in the file count. Before them go those that the user has made since
+ * it was last saved or loaded.
  */
 
 import type * as vscode from 'vscode';
 import type { FormatRef } from '../../services/packetFormat/streamFormats';
 import type { WaveStream } from '../../shared/messages/waveform';
+import type { LayoutTimeUnit } from '../../shared/waveLayout';
 
 /** `none`: the user wants no format. */
 export type FormatChoice = FormatRef | 'none';
@@ -15,6 +17,12 @@ export type StreamName = Pick<WaveStream, 'scope' | 'prefix'>;
 export interface StreamChoice extends StreamName {
   format?: FormatChoice;
   clock?: string;
+}
+
+/** All choices in a layout file. */
+export interface FileChoices {
+  streams: readonly StreamChoice[];
+  timeUnit?: LayoutTimeUnit;
 }
 
 /** What the user has chosen for a stream. `automatic` goes before a format in the file. */
@@ -58,17 +66,24 @@ function without(
 }
 
 export class LayoutUnit {
+  /** Where the layout is saved without a question. */
+  file: vscode.Uri | undefined;
   private inFile: Choices = new Map();
+  private timeUnitInFile: LayoutTimeUnit | undefined;
 
-  /** `chosen`: the choices since the layout was last saved or loaded. */
+  /** The choices since the layout was last saved or loaded. */
   constructor(
     public chosen: Choices = new Map(),
-    /** Where the layout is saved without a question. */
-    public file?: vscode.Uri
+    public chosenTimeUnit?: LayoutTimeUnit
   ) {}
 
+  /** For a waveform that does not name its time unit. */
+  get timeUnit(): LayoutTimeUnit | undefined {
+    return this.chosenTimeUnit ?? this.timeUnitInFile;
+  }
+
   /** Takes a file and the choices in it. */
-  useFile(file: vscode.Uri | undefined, streams: readonly StreamChoice[]): void {
+  useFile(file: vscode.Uri | undefined, { streams, timeUnit }: FileChoices): void {
     const inFile = new Map<string, UserChoice>();
     for (const { scope, prefix, ...choice } of streams) {
       const key = streamKey({ scope, prefix });
@@ -76,13 +91,16 @@ export class LayoutUnit {
     }
     this.file = file;
     this.inFile = inFile;
+    this.timeUnitInFile = timeUnit;
   }
 
   /** The layout of a file that the user loads while this one is on show. It stays as it is. */
-  loaded(file: vscode.Uri, streams: readonly StreamChoice[]): LayoutUnit {
+  loaded(file: vscode.Uri, choices: FileChoices): LayoutUnit {
     const unit = new LayoutUnit();
-    unit.useFile(file, streams);
+    unit.useFile(file, choices);
     unit.chosen = without(this.chosen, (key, part) => unit.inFile.get(key)?.[part] !== undefined);
+    // It says something about the waveform, so a layout that names none does not take it away.
+    unit.chosenTimeUnit = choices.timeUnit ? undefined : this.timeUnit;
     return unit;
   }
 
@@ -116,17 +134,20 @@ export class LayoutUnit {
    * All choices, for writing them into a file. `onWritten` makes it the file of this layout; what
    * the user has chosen since then stays.
    */
-  forFile(): { streams: StreamChoice[]; onWritten: (file: vscode.Uri) => void } {
-    const written = this.chosen;
-    const streams = this.all();
+  forFile(): { choices: FileChoices; onWritten: (file: vscode.Uri) => void } {
+    const { chosen: written, chosenTimeUnit: writtenTimeUnit } = this;
+    const choices: FileChoices = { streams: this.all(), timeUnit: this.timeUnit };
     return {
-      streams,
+      choices,
       onWritten: (file) => {
-        this.useFile(file, streams);
+        this.useFile(file, choices);
         this.chosen = without(
           this.chosen,
           (key, part, value) => written.get(key)?.[part] === value
         );
+        if (this.chosenTimeUnit === writtenTimeUnit) {
+          this.chosenTimeUnit = undefined;
+        }
       },
     };
   }

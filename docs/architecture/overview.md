@@ -143,7 +143,9 @@ These decisions keep large files usable:
   reload the old session goes on until the new one is open.
 - **A layout is one unit.** Rows, file, packet formats, and clocks of a layout change
   together, also when undo goes back over a load (`ShownLayout.ts`, `LayoutUnit.ts`).
-  The page owns the rows, the host the file and the choices for the streams.
+  The page owns the rows, the host the file, the choices for the streams, and the time step.
+- **The time step can be a guess.** GHW and VCD files may not name theirs. The reader says so
+  (`isTimescaleAssumed`), and the user can choose it. The choice changes labels only.
 
 ### The readers
 
@@ -163,6 +165,8 @@ use the same modules for what is not specific to a format:
   block when signals are loaded, so its file must not change while it is open.
 - **GHW numbers every bit.** A vector is a run of bits with the leftmost first, and a port
   connected to a part of a vector is a shorter run of the same bits.
+- **GHW has no field for its time step.** Only the units of the type `time` reveal it, and that
+  type is there only when a signal needs it.
 - **Incomplete files open as far as they go**, and an unusable file fails with a sentence
   for the user. A panic is always an error of ours.
 

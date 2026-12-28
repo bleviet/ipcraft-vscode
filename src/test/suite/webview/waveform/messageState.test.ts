@@ -50,6 +50,22 @@ describe('reduceWaveformMessage', () => {
   });
 });
 
+describe('the time unit', () => {
+  const unitOf = (state: WaveformState) => (state as OpenedState).timeUnit;
+
+  it('is the one that came last, with a run or alone', () => {
+    const chosen: WaveformAction = { type: 'timeUnit', unit: 'ps' };
+    expect(unitOf(reduce(opened))).toBeUndefined();
+    expect(unitOf(reduce(opened, chosen))).toBe('ps');
+    expect(unitOf(reduce(opened, chosen, { type: 'timeUnit' }))).toBeUndefined();
+    const next: WaveformAction = { ...opened, run: 2, isTimescaleAssumed: true, timeUnit: 'us' };
+    const state = reduce(opened, chosen, next) as OpenedState;
+    expect(state.timeUnit).toBe('us');
+    expect(state.run.isTimescaleAssumed).toBe(true);
+    expect((reduce(next, { ...opened, run: 3 }) as OpenedState).run.isTimescaleAssumed).toBeFalsy();
+  });
+});
+
 describe('reading the file again', () => {
   const reload: WaveformAction = { type: 'reload' };
   const failed: WaveformAction = { type: 'reloadFailed', message: 'empty' };

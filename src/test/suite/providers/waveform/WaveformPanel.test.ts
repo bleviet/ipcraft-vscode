@@ -132,6 +132,66 @@ describe('WaveformPanel', () => {
   const activeSessions = () =>
     mockSessions.filter((session) => session.dispose.mock.calls.length === 0);
 
+  describe('the time unit', () => {
+    const FILE = '/ws/run.wave.yml';
+    const withUnit = 'version: 1\ntimeUnit: ps\nrows: []\n';
+
+    it('is remembered, answered, and sent with each opening', async () => {
+      const workspace = mockWorkspaceFiles();
+      const { send, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      take();
+      await send({ type: 'chooseTimeUnit', unit: 'ns' });
+      expect(take()).toEqual([{ type: 'timeUnit', unit: 'ns' }]);
+      for (const type of ['reload', 'ready'] as const) {
+        await send({ type });
+        await succeed();
+        expect(take()).toEqual([{ ...opened(type === 'reload' ? 2 : 3), timeUnit: 'ns' }]);
+      }
+      const next = start(workspace);
+      await next.send({ type: 'ready' });
+      await next.succeed();
+      expect(next.take()).toEqual([{ ...opened(1), timeUnit: 'ns' }]);
+    });
+
+    it('comes from the layout file, goes into it, and changes with the layout', async () => {
+      const workspace = mockWorkspaceFiles();
+      workspace.files.set(FILE, withUnit);
+      const { send, succeed, take } = start(workspace);
+      await send({ type: 'ready' });
+      await succeed();
+      expect(take()).toEqual([{ ...opened(1), layout: [], timeUnit: 'ps' }]);
+
+      const other = '/ws/other.wave.yml';
+      workspace.files.set(other, withUnit.replace('ps', 'us'));
+      (vscode.window.showOpenDialog as jest.Mock).mockResolvedValue([workspace.uriOf(other)]);
+      await send({ type: 'loadLayout' });
+      expect(take()).toEqual([
+        { type: 'layout', load: 1, rows: [] },
+        { type: 'timeUnit', unit: 'us' },
+      ]);
+      await send({ type: 'showLayout', load: 0 });
+      expect(take()).toEqual([{ type: 'timeUnit', unit: 'ps' }]);
+      await send({ type: 'chooseTimeUnit', unit: 'ms' });
+      await send({ type: 'saveLayout', load: 0, rows: [], asNewFile: false });
+      expect(workspace.files.get(FILE)).toBe(withUnit.replace('ps', 'ms'));
+      expect(workspace.files.get(other)).toContain('timeUnit: us');
+    });
+
+    it('goes to the page also for a file that names its own, and with the word of the reader', async () => {
+      const workspace = mockWorkspaceFiles();
+      workspace.files.set(FILE, withUnit);
+      const { send, take } = start(workspace);
+      await send({ type: 'ready' });
+      mockSessions[0].opening.resolve({ ...waveform, isTimescaleAssumed: true });
+      await settled();
+      expect(take()).toEqual([
+        { ...opened(1), layout: [], timeUnit: 'ps', isTimescaleAssumed: true },
+      ]);
+    });
+  });
+
   describe('the signal layout', () => {
     const FILE = '/ws/run.wave.yml';
     const layout = [{ signal: 'tb.a' }];
@@ -218,7 +278,11 @@ describe('WaveformPanel', () => {
       take();
       (vscode.window.showOpenDialog as jest.Mock).mockResolvedValue([workspace.uriOf(FILE)]);
       await send({ type: 'loadLayout' });
-      expect(take()).toEqual([{ type: 'layout', load: 1, rows: layout }, 'choices']);
+      expect(take()).toEqual([
+        { type: 'layout', load: 1, rows: layout },
+        { type: 'timeUnit' },
+        'choices',
+      ]);
     });
 
     it('changes with the undo of a load, and tells the streams', async () => {
@@ -230,7 +294,7 @@ describe('WaveformPanel', () => {
       await send({ type: 'loadLayout' });
       take();
       await send({ type: 'showLayout', load: 0 });
-      expect(take()).toEqual(['choices']);
+      expect(take()).toEqual([{ type: 'timeUnit' }, 'choices']);
       await send({ type: 'showLayout', load: 2 });
       expect(take()).toEqual([]);
     });
@@ -245,7 +309,7 @@ describe('WaveformPanel', () => {
       expect(take()).toContainEqual({ type: 'error', message: 'broken' });
       (vscode.window.showOpenDialog as jest.Mock).mockResolvedValue([workspace.uriOf(FILE)]);
       await send({ type: 'loadLayout' });
-      expect(take()).toEqual([{ type: 'layout', load: 1, rows: layout }]);
+      expect(take()).toEqual([{ type: 'layout', load: 1, rows: layout }, { type: 'timeUnit' }]);
     });
 
     it('is not loaded before the page has a run', async () => {

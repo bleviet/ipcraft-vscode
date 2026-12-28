@@ -107,7 +107,8 @@ impl FstReader {
         }
         let overview = Overview {
             hierarchy,
-            timescale: Some(timescale(found.header.exponent)?),
+            timescale: timescale(found.header.exponent)?,
+            is_timescale_assumed: false,
             // Time may go on after the last change.
             end_time: found.header.end_time.max(last_time),
         };

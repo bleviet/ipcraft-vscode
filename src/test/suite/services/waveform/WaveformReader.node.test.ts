@@ -93,6 +93,24 @@ describe('WaveformReader', () => {
     expect(wave.vars.get('tb.u_stage.clk')!.signalId).toBe(wave.vars.get('tb.clk')!.signalId);
   });
 
+  it('says when the file does not name its time scale', () => {
+    const open = (filePath: string) => new WaveformReader(wasm, filePath).open();
+    const vcd = (timescale: string) =>
+      open(
+        write('timescale.vcd', `${timescale}$var wire 1 ! a $end\n$enddefinitions $end\n#0\n0!\n`)
+      );
+
+    for (const assumed of [vcd(''), vcd('$timescale $end\n')]) {
+      expect(assumed).toMatchObject({
+        timescale: { factor: 1, exponent: -9 },
+        isTimescaleAssumed: true,
+      });
+    }
+    // The usual one of the format, but the file says it.
+    expect(vcd('$timescale 1 ns $end\n')).not.toHaveProperty('isTimescaleAssumed');
+    expect(open(fixture('verilog.fst'))).not.toHaveProperty('isTimescaleAssumed');
+  });
+
   it('reads strings, signals without changes, and files without a timescale', () => {
     const wave = read(fixture('edge-cases.vcd'));
 

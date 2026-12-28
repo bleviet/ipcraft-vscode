@@ -830,18 +830,44 @@ body {
   background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder));
 }
 
-/* --- Cursor readout --- */
+/* --- Line below the waves --- */
+
+.wave-footer {
+  display: flex;
+  flex: none;
+  height: 26px;
+  white-space: nowrap;
+  border-top: 1px solid var(--wave-border);
+}
 
 .wave-readout {
   display: flex;
-  flex: none;
+  flex: 1 1 auto;
   align-items: center;
+  min-width: 0;
   gap: 24px;
-  height: 26px;
   padding: 0 8px;
   overflow: hidden;
-  white-space: nowrap;
-  border-top: 1px solid var(--wave-border);
+}
+
+/* Its name gives way to the times of the cursors, down to the list alone. */
+.wave-time-step {
+  display: flex;
+  flex: 0 9999 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 80px;
+  padding-right: 8px;
+}
+
+.wave-time-step > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wave-time-step .wave-select {
+  flex: none;
+  height: 20px;
 }
 
 .wave-readout-item {

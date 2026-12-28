@@ -2,8 +2,9 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { WaveformReader } from '../../../../services/waveform/WaveformReader';
 import type { WaveSignalData } from '../../../../shared/messages/waveform';
-import { fixture, hexValues, logicValues, read, times } from './readWaveform';
+import { fixture, hexValues, logicValues, read, times, wasm } from './readWaveform';
 
 describe('GHW files', () => {
   const nanoseconds = (signal: WaveSignalData) => times(signal).map((time) => time / 1e6);
@@ -36,6 +37,29 @@ describe('GHW files', () => {
     expect(hexValues(signal('ports.down_bit1.b'))).toEqual(['00', '01']);
     expect(nanoseconds(signal('ports.all_down.v'))).toEqual([0, 10, 20]);
     expect(hexValues(signal('ports.all_down.v'))).toEqual(['00', '01', '03']);
+  });
+
+  const open = (filePath: string) => new WaveformReader(wasm, filePath).open();
+
+  // `endTime` is in time steps: 10 ns in the first two.
+  it.each([
+    ['vhdl-time-ps.ghw', -12, 10_000],
+    ['vhdl-time-ns.ghw', -9, 10],
+    ['vhdl-types.ghw', -15, 26_000_000],
+  ])('takes the length of a time step from the type time: %s', (name, exponent, endTime) => {
+    const opened = open(fixture(name));
+    expect(opened).toMatchObject({ timescale: { factor: 1, exponent }, endTime });
+    expect(opened).not.toHaveProperty('isTimescaleAssumed');
+  });
+
+  it.each([
+    ['no signal of the type time', 'vhdl-ports.ghw'],
+    ['a type time of the design', 'vhdl-own-time.ghw'],
+  ])('assumes 1 fs with %s', (_, name) => {
+    expect(open(fixture(name))).toMatchObject({
+      timescale: { factor: 1, exponent: -15 },
+      isTimescaleAssumed: true,
+    });
   });
 
   describe('with many VHDL types', () => {

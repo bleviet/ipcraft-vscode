@@ -12,6 +12,8 @@ export interface WaveRun {
   /** The number that the host gave it. */
   id: number;
   timescale: WaveTimescale;
+  /** The file does not name its time unit; `timescale` is the usual one of its format. */
+  isTimescaleAssumed: boolean;
   /** Time of the last recorded change. */
   endTime: number;
   tree: SignalTree;
@@ -22,11 +24,11 @@ export interface WaveRun {
 
 /** The run of a message. Its scopes, variables and streams have the indices of the run before. */
 export function openRun(message: OpenedMessage, before?: WaveRun): WaveRun {
-  const { run: id, timescale, endTime, hierarchy } = message;
+  const { run: id, timescale, isTimescaleAssumed = false, endTime, hierarchy } = message;
   const tree = buildSignalTree(
     before ? nextHierarchy(before.tree.hierarchy, hierarchy) : hierarchy
   );
   const interfaces = findScopeInterfaces(tree);
   const streams = keepStreams(findStreams(tree, interfaces), before?.streams ?? []);
-  return { id, timescale, endTime, tree, interfaces, streams };
+  return { id, timescale, isTimescaleAssumed, endTime, tree, interfaces, streams };
 }

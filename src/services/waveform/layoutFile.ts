@@ -2,12 +2,13 @@
 
 import * as yaml from 'js-yaml';
 import { splitPacketFormatRef } from '../../shared/packetFormat';
-import type {
-  LayoutOrigin,
-  LayoutRadix,
-  LayoutRow,
-  LayoutStream,
-  WaveLayout,
+import {
+  LAYOUT_TIME_UNITS,
+  type LayoutOrigin,
+  type LayoutRadix,
+  type LayoutRow,
+  type LayoutStream,
+  type WaveLayout,
 } from '../../shared/waveLayout';
 
 const VERSION = 1;
@@ -45,7 +46,9 @@ class LayoutCheck {
     const streams = this.optional(value, 'streams', (list) =>
       this.list(list, (stream) => this.stream(stream))
     );
+    const timeUnit = this.optional(value, 'timeUnit', (v) => this.oneOf(LAYOUT_TIME_UNITS, v));
     return {
+      ...(timeUnit && { timeUnit }),
       rows: this.at('rows', () => this.rows(value.rows, false)),
       ...(streams && { streams }),
     };
@@ -68,7 +71,7 @@ class LayoutCheck {
     }
     const text = (key: string) => this.optional(row, key, (v) => this.text(v));
     const flag = (key: string) => this.optional(row, key, (v) => this.flag(v));
-    const radix = () => this.optional(row, 'radix', (v) => this.radix(v));
+    const radix = () => this.optional(row, 'radix', (v) => this.oneOf(RADIXES, v));
     const rowsBelow = (inSignal: boolean) =>
       this.optional(row, 'rows', (v) => this.rows(v, inSignal));
     switch (kind) {
@@ -135,9 +138,9 @@ class LayoutCheck {
       : this.fail('must be "none" or "<file>#<format>"');
   }
 
-  private radix(value: unknown): LayoutRadix {
+  private oneOf<T extends string>(values: readonly T[], value: unknown): T {
     return (
-      RADIXES.find((radix) => radix === value) ?? this.fail(`must be one of ${RADIXES.join(', ')}`)
+      values.find((each) => each === value) ?? this.fail(`must be one of ${values.join(', ')}`)
     );
   }
 

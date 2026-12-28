@@ -18,6 +18,11 @@ entry to the release notes.
 
 - **Waveform viewer.** Custom editor `ipcraft.waveformViewer` (`WaveformViewerProvider`, `priority: default`) for `*.vcd`, `*.ghw` and `*.fst`; see "Waveform viewer" in `docs/architecture/overview.md`. One `WaveformPanel` per editor owns a `WaveformSession`, whose worker thread (`dist/waveformWorker.js`) runs `WaveformReader` on `resources/waveform.wasm`. That file is built from the new Rust crate `wasm/waveform`, which has our own readers for the three formats and no dependencies, by `npm run build:waveform-wasm` and is checked in, so the extension build needs no Rust toolchain. The contract is `src/shared/messages/waveform.ts`; requests carry the `run` they were made for. The webview (`src/webview/waveform/`, bundle `dist/waveform.js`) paints on a canvas and keeps the time range outside React (`WaveView`). Packet formats reuse `src/shared/packetFormat`. Layouts are `*.wave.yml` files (`src/shared/waveLayout.ts`, `version: 1`). A changed file is reported and reloaded only on request (`fileWatch.ts`, `nextRun.ts`).
 - **Waveform viewer: packaging, samples and tools.** The compressed VSIX budget is 10 MiB (was 3.5 MiB). `THIRD_PARTY_NOTICES.md` covers the parts of the Rust standard library in `waveform.wasm`. `examples/waveforms` has bus traffic in all three formats and a script for a design with 175,000 signals. The docs screenshot script has a `waveform` harness, and `scripts/perf/waveform-viewer.spec.ts` measures frame times.
+- **Waveform viewer: time step of files that do not name it.** The GHW reader finds the unit in the table of the physical type `time`, which is in the file only when a signal needs it. Otherwise, and for a VCD without `$timescale`, `opened` has `isTimescaleAssumed` and the page shows a list of units. The host keeps the choice like the clocks of the streams (`LayoutUnit`, `ShownLayout`) and writes it as `timeUnit` into the layout.
+
+### Changed
+
+- **cocotb Makefile for GHDL.** `cocotb_makefile.j2` sets `COCOTB_HDL_TIMEPRECISION ?= 1fs` for the engine that writes GHW. Root cause of times 1,000 times too small: cocotb passes `--time-resolution=ps` to GHDL (mcode), and GHW has no field for the resolution.
 
 ## [1.8.0] - 2026-12-01
 

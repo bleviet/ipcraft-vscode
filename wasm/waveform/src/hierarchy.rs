@@ -71,8 +71,9 @@ pub struct Timescale {
 /// What a reader knows of a file after opening it.
 pub struct Overview {
     pub hierarchy: Hierarchy,
-    /// 1 ns if absent.
-    pub timescale: Option<Timescale>,
+    pub timescale: Timescale,
+    /// The file does not say its time scale; this is the usual one of the format.
+    pub is_timescale_assumed: bool,
     /// Time of the last recorded change.
     pub end_time: u64,
 }
@@ -364,13 +365,16 @@ impl Overview {
         // About what the fixed text and the numbers of an entry take.
         let size = hierarchy.names.len() + hierarchy.vars.len() * 72 + scopes.len() * 24;
         let mut out = Vec::with_capacity(size);
-        let Timescale { factor, exponent } =
-            self.timescale.unwrap_or(Timescale { factor: 1, exponent: -9 });
+        let Timescale { factor, exponent } = self.timescale;
         out.extend(b"{\"timescale\":{\"exponent\":");
         json::push_number(&mut out, exponent.into());
         out.extend(b",\"factor\":");
         json::push_number(&mut out, factor.into());
-        out.extend(b"},\"endTime\":");
+        out.push(b'}');
+        if self.is_timescale_assumed {
+            out.extend(b",\"isTimescaleAssumed\":true");
+        }
+        out.extend(b",\"endTime\":");
         json::push_number(&mut out, self.end_time as i64);
         out.extend(b",\"hierarchy\":{\"scopes\":[");
         for (index, &(scope, parent)) in scopes.iter().enumerate() {
@@ -511,7 +515,10 @@ mod tests {
                 enum_id: None,
             });
         }
-        let (json, signals) = Overview { hierarchy, timescale: None, end_time: 0 }.describe();
+        let timescale = Timescale { factor: 1, exponent: -9 };
+        let overview =
+            Overview { hierarchy, timescale, is_timescale_assumed: false, end_time: 0 };
+        let (json, signals) = overview.describe();
         let json = String::from_utf8(json).unwrap();
         let lists = json.split_once("\"scopes\":[").unwrap().1;
         let (scopes, vars) = lists.split_once("],\"vars\":[").unwrap();
@@ -593,10 +600,13 @@ mod tests {
         add(b"w", Shape::Bits(2), run.clone(), Some((0, 1)), None);
         add(b"r\"", Shape::Real, Parts::One(1), None, None);
         add(b"n", Shape::Bits(0), Parts::One(2), Some((4, 4)), None);
-        let timescale = Some(Timescale { factor: 10, exponent: -12 });
-        let (json, signals) = Overview { hierarchy, timescale, end_time: 1 << 53 }.describe();
+        let timescale = Timescale { factor: 10, exponent: -12 };
+        let overview =
+            Overview { hierarchy, timescale, is_timescale_assumed: true, end_time: 1 << 53 };
+        let (json, signals) = overview.describe();
         let expected = concat!(
-            r#"{"timescale":{"exponent":-12,"factor":10},"endTime":9007199254740992,"#,
+            r#"{"timescale":{"exponent":-12,"factor":10},"isTimescaleAssumed":true,"#,
+            r#""endTime":9007199254740992,"#,
             r#""hierarchy":{"scopes":[],"vars":["#,
             r#"{"name":"s","scope":-1,"signalId":0,"width":2,"enumId":0},"#,
             r#"{"name":"t","scope":-1,"signalId":0,"width":2,"enumId":0},"#,

@@ -4,6 +4,7 @@ import type { WaveHierarchy, WaveSignalData, WaveTimescale } from '../../shared/
 
 export interface OpenedWaveform {
   timescale: WaveTimescale;
+  isTimescaleAssumed?: true;
   endTime: number;
   hierarchy: WaveHierarchy;
 }

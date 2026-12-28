@@ -1,7 +1,7 @@
 /** Messages between the waveform viewer host (`WaveformViewerProvider`) and its webview. */
 
 import type { ResolvedFormat } from '../packetFormat/types';
-import type { LayoutRow } from '../waveLayout';
+import type { LayoutRow, LayoutTimeUnit } from '../waveLayout';
 
 /** Seconds per time step: `factor * 10^exponent`. Times are whole time steps, exact up to 2^53. */
 export interface WaveTimescale {
@@ -205,6 +205,10 @@ export type WaveformToWebviewMessage =
       run: number;
       fileName: string;
       timescale: WaveTimescale;
+      /** The file does not name its time unit: `timescale` is the usual one of its format. */
+      isTimescaleAssumed?: true;
+      /** The choice for the layout on show, also when the file names its time unit. */
+      timeUnit?: LayoutTimeUnit;
       /** Time of the last recorded change. */
       endTime: number;
       hierarchy: WaveHierarchy;
@@ -216,6 +220,11 @@ export type WaveformToWebviewMessage =
    * the loads of the panel, from 1.
    */
   | { type: 'layout'; load: number; rows: LayoutRow[] }
+  /**
+   * The choice for the layout on show is now this one. Answers `chooseTimeUnit`, and comes when
+   * another layout is on show, after a load, an undo or a redo.
+   */
+  | { type: 'timeUnit'; unit?: LayoutTimeUnit }
   | { type: 'signals'; signals: WaveSignalData[] }
   /**
    * The file differs from the run on show, or from the one that could not be opened, and has
@@ -244,10 +253,15 @@ export type WaveformToExtensionMessage =
   | { type: 'saveLayout'; load: number; rows: LayoutRow[]; asNewFile: boolean }
   /**
    * The rows on show are now those of `load`: after a `layout`, and when undo or redo went over a
-   * load. The host goes to the file, formats and clocks of these rows, and sends `packetFormats`
-   * and `clockPicked` for what differs.
+   * load. The host goes to the file, formats, clocks and time unit of these rows, and sends
+   * `timeUnit`, and `packetFormats` and `clockPicked` for what differs.
    */
   | { type: 'showLayout'; load: number }
+  /**
+   * How long a time step is, for a file that does not name its time unit. It belongs to the layout
+   * on show. Answered with `timeUnit`.
+   */
+  | { type: 'chooseTimeUnit'; unit: LayoutTimeUnit }
   /** The host asks for a file. Answered with `layout`, or not at all when the user dismisses it. */
   | { type: 'loadLayout' }
   | { type: 'loadSignals'; run: number; signalIds: number[] }

@@ -6,7 +6,7 @@ mod declarations;
 mod ids;
 mod input;
 
-use crate::hierarchy::{Overview, Signal};
+use crate::hierarchy::{Overview, Signal, Timescale};
 use crate::host::HostFile;
 use crate::parts;
 use crate::store::Store;
@@ -29,7 +29,8 @@ impl VcdReader {
         let (declared, store) = read(&mut input).map_err(|failure| input.describe(failure))?;
         let overview = Overview {
             hierarchy: declared.hierarchy,
-            timescale: declared.timescale,
+            is_timescale_assumed: declared.timescale.is_none(),
+            timescale: declared.timescale.unwrap_or(Timescale { factor: 1, exponent: -9 }),
             end_time: store.last_time().unwrap_or(0),
         };
         Ok((overview, Self { store }))

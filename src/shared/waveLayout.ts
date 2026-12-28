@@ -5,6 +5,9 @@
 
 export type LayoutRadix = 'hex' | 'binary' | 'unsigned' | 'signed' | 'ascii';
 
+export const LAYOUT_TIME_UNITS = ['fs', 'ps', 'ns', 'us', 'ms'] as const;
+export type LayoutTimeUnit = (typeof LAYOUT_TIME_UNITS)[number];
+
 export interface LayoutSignal {
   /** Names of the scopes from the root and of the variable, joined by dots, and the range if any. */
   signal: string;
@@ -72,6 +75,11 @@ export interface LayoutStream {
 }
 
 export interface WaveLayout {
+  /**
+   * The length of a time step in a waveform that does not name it. Only the host reads and writes
+   * it here; the page gets it with `opened` and `timeUnit`.
+   */
+  timeUnit?: LayoutTimeUnit;
   rows: LayoutRow[];
   /** Only the host reads and writes these. */
   streams?: LayoutStream[];

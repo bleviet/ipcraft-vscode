@@ -9,7 +9,7 @@ import { readLayout, writeLayout } from '../../services/waveform/layoutFile';
 import type { LayoutRow, WaveLayout } from '../../shared/waveLayout';
 import { Logger } from '../../utils/Logger';
 import { toChoice, toLayoutStream } from './layoutStreams';
-import type { LayoutUnit } from './LayoutUnit';
+import type { FileChoices, LayoutUnit } from './LayoutUnit';
 import { shorten, showError, showStatus, showWarning } from './notifications';
 import type { ShownLayout } from './ShownLayout';
 
@@ -21,7 +21,7 @@ export interface PanelLayoutOptions {
   hasRows: () => boolean;
   /** Shows the rows of a layout that the user has loaded, the `load`th of the panel. */
   show: (rows: LayoutRow[], load: number) => void;
-  /** Another layout is on show, with other choices for the streams. */
+  /** Another layout is on show, with other choices for the streams and the time unit. */
   onChoicesReplaced: () => void;
 }
 
@@ -44,8 +44,10 @@ const messageOf = (error: unknown): string =>
 const displayPath = (uri: vscode.Uri): string =>
   shorten(vscode.workspace.asRelativePath(uri, false), MAX_PATH);
 
-const choicesOf = ({ streams = [] }: WaveLayout, layout: vscode.Uri) =>
-  streams.map((stream) => toChoice(stream, layout));
+const choicesOf = ({ streams = [], timeUnit }: WaveLayout, layout: vscode.Uri): FileChoices => ({
+  streams: streams.map((stream) => toChoice(stream, layout)),
+  timeUnit,
+});
 
 /**
  * The layouts between which one page goes back and forth with undo and redo. A reloaded page has
@@ -104,7 +106,7 @@ export class PanelLayout {
   useForOpening(read: LayoutForOpening | undefined): LayoutRow[] | undefined {
     const { unit } = this.options.shown;
     // A broken one is still the file of the waveform; saving asks before it replaces it.
-    unit.useFile(read?.uri, []);
+    unit.useFile(read?.uri, { streams: [] });
     if (!read) {
       return undefined;
     }
@@ -183,10 +185,11 @@ export class PanelLayout {
     file: vscode.Uri,
     rows: LayoutRow[]
   ): Promise<void> {
-    const { streams: choices, onWritten } = unit.forFile();
-    const streams = choices.map((choice) => toLayoutStream(choice, file));
+    const { choices, onWritten } = unit.forFile();
+    const { timeUnit } = choices;
+    const streams = choices.streams.map((choice) => toLayoutStream(choice, file));
     await naming(file, async () => {
-      const text = writeLayout({ rows, ...(streams.length > 0 && { streams }) });
+      const text = writeLayout({ timeUnit, rows, ...(streams.length > 0 && { streams }) });
       const content = new TextEncoder().encode(text);
       await vscode.workspace.fs.writeFile(file, content);
       page.setKnown(file, content);

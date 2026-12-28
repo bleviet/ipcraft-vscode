@@ -2,7 +2,7 @@ import type {
   PacketToWebviewMessage,
   WaveformToWebviewMessage,
 } from '../../../shared/messages/waveform';
-import type { LayoutRow } from '../../../shared/waveLayout';
+import type { LayoutRow, LayoutTimeUnit } from '../../../shared/waveLayout';
 import { readLayout, type LoadedLayout } from './layoutEntries';
 import { NO_PACKETS, packetsOfNextRun, reducePacketMessage, type PacketState } from './packetState';
 import { withSignals, type SignalPages } from './signalPages';
@@ -32,6 +32,8 @@ export interface OpenedState {
    * come before the page has shown the rows.
    */
   layout?: LoadedLayout;
+  /** How long a time step is, as chosen for a file that does not name its time unit. */
+  timeUnit?: LayoutTimeUnit;
   /** The latest one. */
   notice?: Notice;
   /** The file is being read again. */
@@ -83,6 +85,7 @@ export function reduceWaveformMessage(
       packets: before ? packetsOfNextRun(before.packets) : NO_PACKETS,
       supply: 'open',
       layout: before?.layout,
+      timeUnit: message.timeUnit,
     };
     return message.layout && !before ? withLayoutRows(opened, 0, message.layout) : opened;
   }
@@ -96,6 +99,8 @@ export function reduceWaveformMessage(
       return state.reload ? { ...state, reload: { progress: message } } : state;
     case 'layout':
       return withLayoutRows(state, message.load, message.rows);
+    case 'timeUnit':
+      return { ...state, timeUnit: message.unit };
     case 'signals':
       return { ...state, signals: withSignals(state.signals, message.signals.map(indexStates)) };
     case 'fileChanged':

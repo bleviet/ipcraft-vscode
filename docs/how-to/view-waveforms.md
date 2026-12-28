@@ -12,7 +12,7 @@ waveform file and never changes it.
 | Signal panel, on the left | The modules and signals of the file, with a search box |
 | Name and value columns | The signals you added, and their values at the active cursor |
 | Waves | The signals over time, with the slider below them |
-| Bottom line | The times of both cursors, and the time and frequency between them |
+| Bottom line | The times of both cursors, the time and frequency between them, and the time step if the file does not name it |
 
 Every button of the toolbar names its key in the tooltip. All keys are listed in
 [Keyboard shortcuts](../reference/keyboard-shortcuts.md#waveform-viewer).
@@ -81,6 +81,24 @@ The bottom line shows both times, the time between them, and its frequency. A
 click near a change of the row under the pointer lands exactly on that change. Press
 `1` or `2` to choose the cursor that clicks and jumps move.
 
+### Set the time step of a GHW file
+
+A `.ghw` file counts time in steps and often does not say how long a step is. The bottom
+line then shows the list **Assumed time step**, and the viewer takes 1 fs, the default
+of GHDL. cocotb runs GHDL with 1 ps, so its times are 1,000 times too small: choose **1 ps**
+in the list. The viewer remembers the choice for this waveform, and a saved layout
+contains it.
+
+Makefiles that IPCraft generates for cocotb and GHDL simulate with steps of 1 fs, so
+their times are right with **1 fs**. For an older Makefile, add this line
+above its `include` line and simulate again:
+
+```make
+COCOTB_HDL_TIMEPRECISION ?= 1fs
+```
+
+If you chose **1 ps** for this waveform before, choose **1 fs** after the reload.
+
 ## Arrange the signals
 
 Signals of one module arrive as a group with the name of the module. In it, bus
@@ -139,7 +157,7 @@ could not tell the clock from its name.
 ## Save the arrangement
 
 A **layout** keeps the signals on show with their order, groups, dividers, number
-formats, and packet formats. It is the counterpart of a `wave.do` file in ModelSim.
+formats, packet formats, and a time step you have chosen. It is the counterpart of a `wave.do` file in ModelSim.
 
 - `Ctrl+S` saves it. The first time, the viewer suggests a file such as
   `sim.wave.yml` beside `sim.ghw`.
@@ -182,6 +200,7 @@ number formats, cursors, zoom, and undo steps stay as they are.
 |---|---|
 | The file opens as text or in another viewer | Right-click it, choose **Open With...**, then **IPCraft Waveform Viewer** |
 | A key does nothing | Click in the waves first; `R` and `F` need a signal of one bit |
+| All times are 1,000 times too small or too large | The `.ghw` file does not say how long its time steps are. [Set the time step](#set-the-time-step-of-a-ghw-file) |
 | A row says **Reload to show** | The `.fst` file has changed, so the old run can load no more signals. Reload |
 | A row says **Not in this run** | The file has no signal with this path. Remove the row, or load a file that has it |
 | Reading the file again fails | The simulation may still be running. Reload when it has ended; the old run stays until then |

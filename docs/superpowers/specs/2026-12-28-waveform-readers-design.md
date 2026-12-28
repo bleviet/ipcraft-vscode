@@ -13,7 +13,8 @@ crate go away. IPCraft then depends on nobody for a wrong value or a file that d
 - Opens large files faster, and with no more memory than today.
 - The viewer does not change: `src/shared/messages/waveform.ts` stays as it is.
 
-Not part of this work: the time unit of GHW (its own change), WLF, extended VCD (`$dumpports`).
+Not part of this work: the time unit of GHW
+([its own change](2026-12-28-waveform-time-unit-design.md)), WLF, extended VCD (`$dumpports`).
 
 ## Origin of the code
 

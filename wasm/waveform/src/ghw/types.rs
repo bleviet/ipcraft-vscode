@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use super::input::{Failure, Input};
 use super::names::Names;
+use super::time_step;
 use crate::hierarchy::{EnumId, Hierarchy, Shape};
 
 /// Keeps the recursion over the types of a damaged file within the stack.
@@ -116,6 +117,8 @@ struct Range {
 pub struct Types {
     /// The numbers in the file start at 1.
     types: Vec<Rc<Type>>,
+    /// What each type `time` says, see `time_step`.
+    step_exponents: Vec<i32>,
 }
 
 impl Types {
@@ -127,7 +130,7 @@ impl Types {
     ) -> Result<Self, Failure> {
         input.i32()?;
         let count = input.i32()?;
-        let mut types = Self { types: Vec::new() };
+        let mut types = Self::none();
         for _ in 0..count {
             let new = types.read_type(input, names, hierarchy)?;
             if new.depth > MAX_DEPTH {
@@ -142,7 +145,13 @@ impl Types {
     }
 
     pub fn none() -> Self {
-        Self { types: Vec::new() }
+        Self { types: Vec::new(), step_exponents: Vec::new() }
+    }
+
+    /// The length of a time step as a power of ten in seconds, if the types say it.
+    pub fn step_exponent(&self) -> Option<i32> {
+        let first = *self.step_exponents.first()?;
+        self.step_exponents.iter().all(|&exponent| exponent == first).then_some(first)
     }
 
     /// Reads the number of a type.
@@ -153,7 +162,7 @@ impl Types {
     }
 
     fn read_type(
-        &self,
+        &mut self,
         input: &mut Input,
         names: &Names,
         hierarchy: &mut Hierarchy,
@@ -166,10 +175,11 @@ impl Types {
             26 => Type::scalar(Coding::I64, None),
             27 => Type::scalar(Coding::F64, None),
             28 | 29 => {
+                let mut units = Vec::new();
                 for _ in 0..input.unsigned()? {
-                    names.read_number(input)?;
-                    input.signed()?;
+                    units.push((names.get(names.read_number(input)?), input.signed()?));
                 }
+                self.step_exponents.extend(time_step::exponent(names.get(name), &units));
                 Type::scalar(if kind == 28 { Coding::I32 } else { Coding::I64 }, None)
             }
             31 => {

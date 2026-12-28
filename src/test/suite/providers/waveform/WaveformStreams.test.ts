@@ -288,7 +288,9 @@ describe('WaveformStreams', () => {
     /** Loads a layout with these choices and returns the one before. */
     async function load(shown: ShownLayout, choices: StreamChoice[]) {
       const before = shown.unit;
-      await shown.show(before.loaded(vscode.Uri.file(path.join(root, 'b.wave.yml')), choices));
+      await shown.show(
+        before.loaded(vscode.Uri.file(path.join(root, 'b.wave.yml')), { streams: choices })
+      );
       return before;
     }
     const formatA = () => ({ file: path.join(root, 'x.pkt.yml'), name: 'a' });

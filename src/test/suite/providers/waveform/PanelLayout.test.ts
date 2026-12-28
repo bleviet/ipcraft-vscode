@@ -4,7 +4,7 @@ import * as vscode from 'vscode';
 import { PanelLayout } from '../../../../providers/waveform/PanelLayout';
 import { ShownLayout } from '../../../../providers/waveform/ShownLayout';
 import type { FormatChoice, StreamName } from '../../../../providers/waveform/LayoutUnit';
-import type { LayoutRow } from '../../../../shared/waveLayout';
+import { LAYOUT_TIME_UNITS, type LayoutRow } from '../../../../shared/waveLayout';
 import { mockWorkspaceFiles } from './workspaceFiles';
 
 const rowsA: LayoutRow[] = [{ signal: 'tb.a' }];
@@ -657,6 +657,10 @@ describe('PanelLayout', () => {
       it.each(Array.from({ length: 40 }, (_, seed) => seed))(
         'come back complete after any order of actions (%i)',
         async (seed) => {
+          const all = (of: Awaited<ReturnType<typeof open>>) => [
+            ...effective(of),
+            of.shown.unit.timeUnit,
+          ];
           // A small generator, so that each order can be repeated.
           let random = seed * 7919 + 1;
           const below = (count: number) => {
@@ -666,17 +670,17 @@ describe('PanelLayout', () => {
           const formats = ['none', 'automatic', { file: '/ws/f/a.pkt.yml', name: 'x' }] as const;
           const files = [OWN, B, C, X];
           ws.files.set(B, other);
-          ws.files.set(X, textOf('x'));
+          ws.files.set(X, `timeUnit: us\n${textOf('x')}`);
           let page = await open();
           let steps = [{ load: 0, rows: page.rows ?? [] }];
           let at = 0;
           /** What was in effect when a load was last on show. */
           let left = new Map<number, unknown>();
           const go = (to: number) => {
-            left.set(steps[at].load, effective(page));
+            left.set(steps[at].load, all(page));
             if (steps[to].load !== steps[at].load) {
               page.layout.showLoad(steps[to].load);
-              expect(effective(page)).toEqual(left.get(steps[to].load));
+              expect(all(page)).toEqual(left.get(steps[to].load));
             }
             at = to;
           };
@@ -687,7 +691,7 @@ describe('PanelLayout', () => {
           for (let i = 0; i < 40; i++) {
             const { load: shownLoad, rows } = steps[at];
             const target = below(2) ? video : audio;
-            switch (below(8)) {
+            switch (below(9)) {
               case 0:
                 push({ load: shownLoad, rows: [{ signal: `tb.edit${i}` }] });
                 break;
@@ -705,10 +709,13 @@ describe('PanelLayout', () => {
                 await page.choices.rememberFormat([target], formats[below(3)]);
                 break;
               case 4:
+                await page.shown.chooseTimeUnit(LAYOUT_TIME_UNITS[below(5)]);
+                break;
+              case 5:
                 await page.choices.rememberClock(target, `tb.clk${i}`);
                 break;
-              case 5: {
-                left.set(shownLoad, effective(page));
+              case 6: {
+                left.set(shownLoad, all(page));
                 await load(page.layout, files[below(4)]);
                 push(events[events.length - 2] as { load: number; rows: LayoutRow[] });
                 break;
@@ -720,14 +727,14 @@ describe('PanelLayout', () => {
                 if (asNewFile) {
                   pick(showSaveDialog, file);
                 }
-                const before = effective(page);
+                const before = all(page);
                 await page.layout.save(rows, asNewFile, shownLoad);
-                expect(effective(page)).toEqual(before);
+                expect(all(page)).toEqual(before);
                 others.delete(file);
                 others.forEach((text, name) => expect(ws.files.get(name)).toBe(text));
                 const next = await open();
                 expect(next.rows).toEqual(rows);
-                expect(effective(next)).toEqual(before);
+                expect(all(next)).toEqual(before);
                 if (below(4) === 0) {
                   page = next;
                   steps = [{ load: 0, rows }];
@@ -862,6 +869,97 @@ describe('PanelLayout', () => {
       await layout.load();
       expect(messages()[0]).toMatch(/x\.wave\.yml: line \d: unknown/);
       expect(messages()[0].length).toBeLessThan(400);
+    });
+  });
+
+  describe('the time unit', () => {
+    const FILE = '/ws/sim/run.wave.yml';
+    const STATE = 'ipcraft.waveform.timeUnit:sim/run.fst';
+    const withUnit = (unit: string) => textOf('a').replace('rows', `timeUnit: ${unit}\nrows`);
+    const unitOf = ({ shown }: Awaited<ReturnType<typeof open>>) => shown.unit.timeUnit;
+
+    it('is remembered until it is saved, and then comes from the file', async () => {
+      const page = await open();
+      expect(unitOf(page)).toBeUndefined();
+      await page.shown.chooseTimeUnit('ps');
+      expect(ws.state.get(STATE)).toBe('ps');
+      expect(ws.files.size).toBe(0);
+      expect(unitOf(await open())).toBe('ps');
+
+      pick(showSaveDialog, FILE);
+      await page.layout.save(rowsA, false, 0);
+      expect(ws.files.get(FILE)).toBe(withUnit('ps'));
+      expect(ws.state.has(STATE)).toBe(false);
+      expect(unitOf(page)).toBe('ps');
+      ws.files.set(FILE, withUnit('ns'));
+      expect(unitOf(await open())).toBe('ns');
+    });
+
+    it('of the user goes before that of the file until the next save', async () => {
+      ws.files.set(FILE, withUnit('ns'));
+      await (await open()).shown.chooseTimeUnit('ps');
+      const page = await open();
+      expect(unitOf(page)).toBe('ps');
+      await page.layout.save(rowsA, false, 0);
+      expect(ws.files.get(FILE)).toBe(withUnit('ps'));
+    });
+
+    it('chosen while the file is written stays', async () => {
+      const { layout, shown } = await open();
+      await shown.chooseTimeUnit('ps');
+      pick(showSaveDialog, FILE);
+      (vscode.workspace.fs.writeFile as jest.Mock).mockImplementationOnce(() =>
+        shown.chooseTimeUnit('ns')
+      );
+      await layout.save(rowsA, false, 0);
+      expect(shown.unit.timeUnit).toBe('ns');
+      expect(ws.state.get(STATE)).toBe('ns');
+    });
+
+    it.each([
+      ['names one', withUnit('us'), 'us', undefined],
+      ['names none', textOf('a'), 'ps', 'ps'],
+    ])('goes with a load of a file that %s, and back', async (_, text, loaded, state) => {
+      ws.files.set('/ws/b.wave.yml', text);
+      const page = await open();
+      await page.shown.chooseTimeUnit('ps');
+      pick(showOpenDialog, '/ws/b.wave.yml');
+      await page.layout.load();
+      expect(unitOf(page)).toBe(loaded);
+      expect(ws.state.get(STATE)).toBe(state);
+      await page.shown.chooseTimeUnit('ms');
+      page.layout.showLoad(0);
+      expect(unitOf(page)).toBe('ps');
+      expect(ws.state.get(STATE)).toBe('ps');
+      page.layout.showLoad(1);
+      expect(unitOf(page)).toBe('ms');
+    });
+
+    it('that was saved also stays when a file that names none is loaded', async () => {
+      ws.files.set(FILE, withUnit('ps'));
+      ws.files.set('/ws/b.wave.yml', textOf('a'));
+      const page = await open();
+      pick(showOpenDialog, '/ws/b.wave.yml');
+      await page.layout.load();
+      expect(unitOf(page)).toBe('ps');
+      expect(ws.state.get(STATE)).toBe('ps');
+      page.layout.showLoad(0);
+      expect(unitOf(page)).toBe('ps');
+      expect(ws.state.has(STATE)).toBe(false);
+    });
+
+    it('is there again after a reload of the page', async () => {
+      ws.files.set(FILE, withUnit('ns'));
+      const page = await open();
+      const reload = async () => {
+        page.layout.onPageReady();
+        page.layout.useForOpening(await page.layout.readForOpening());
+      };
+      await reload();
+      expect(unitOf(page)).toBe('ns');
+      await page.shown.chooseTimeUnit('ps');
+      await reload();
+      expect(unitOf(page)).toBe('ps');
     });
   });
 

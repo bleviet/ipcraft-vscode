@@ -161,6 +161,15 @@ describe('CocotbFramework', () => {
     expect(files['tb/Makefile']).not.toContain('COMPILE_ARGS += --std=08 -frelaxed');
   });
 
+  it('lets GHDL count in fs, as a GHW file does not name its time unit', () => {
+    const line = 'COCOTB_HDL_TIMEPRECISION ?= 1fs\n';
+    const mk = framework.generate(makeCtx(), new GhdlEngine())['tb/Makefile'];
+    // `?=`, and before cocotb sets its default.
+    expect(mk.split(line)[1]).toContain('/Makefile.sim');
+    const questa = framework.generate(makeCtx(), new QuestaEngine())['tb/Makefile'];
+    expect(questa).not.toContain('COCOTB_HDL_TIMEPRECISION');
+  });
+
   it('generates correct Makefile for Questa / ModelSim', () => {
     const files = framework.generate(makeCtx(), new QuestaEngine());
     const mk = files['tb/Makefile'];

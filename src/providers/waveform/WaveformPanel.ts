@@ -80,7 +80,10 @@ export class WaveformPanel implements vscode.Disposable {
       shown: this.shown,
       hasRows: () => this.hasRows,
       show: (rows, load) => this.post({ type: 'layout', load, rows }),
-      onChoicesReplaced: () => this.current?.streams?.onChoicesReplaced(),
+      onChoicesReplaced: () => {
+        this.postTimeUnit();
+        this.current?.streams?.onChoicesReplaced();
+      },
     });
     this.messages = webview.onDidReceiveMessage((message: WaveformToExtensionMessage) =>
       this.receive(message)
@@ -110,6 +113,12 @@ export class WaveformPanel implements vscode.Disposable {
         return;
       case 'showLayout':
         this.layout.showLoad(message.load);
+        return;
+      case 'chooseTimeUnit':
+        this.shown
+          .chooseTimeUnit(message.unit)
+          .catch((error) => this.logger.error('Failed to remember the time unit', error as Error));
+        this.postTimeUnit();
         return;
       case 'loadLayout':
         void this.layout.load();
@@ -188,7 +197,15 @@ export class WaveformPanel implements vscode.Disposable {
       const layout = reading && this.layout.useForOpening(read);
       run.state = 'open';
       this.show(run);
-      this.post({ type: 'opened', run: run.id, fileName, ...waveform, ...(layout && { layout }) });
+      const { timeUnit } = this.shown.unit;
+      this.post({
+        type: 'opened',
+        run: run.id,
+        fileName,
+        ...waveform,
+        ...(layout && { layout }),
+        ...(timeUnit && { timeUnit }),
+      });
       this.hasRows = true;
     } catch (error) {
       if (!isWanted()) {
@@ -285,6 +302,10 @@ export class WaveformPanel implements vscode.Disposable {
       run.streams?.dispose();
     }
     this.post({ type: 'error', message: messageOf(error) });
+  }
+
+  private postTimeUnit(): void {
+    this.post({ type: 'timeUnit', unit: this.shown.unit.timeUnit });
   }
 
   private post(message: WaveformToWebviewMessage): void {

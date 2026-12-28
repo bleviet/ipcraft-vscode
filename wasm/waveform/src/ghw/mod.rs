@@ -103,13 +103,20 @@
 //!
 //! For each signal that changes: the distance of its number to the one before (at first to 0), and
 //! the value. 0 ends the step. The signed distance to the next time follows, or -1 after the last
-//! step. Times have no unit in the file; they are fs unless GHDL ran with another resolution.
+//! step.
+//!
+//! How long a step is, the file says only by accident. It is 1 fs unless GHDL ran with the option
+//! `--time-resolution`. If a signal has the type `time` or `delay_length`, the units of the
+//! physical type `time` are in the file, and their values are time steps, rounded down: `fs` = 1,
+//! `ps` = 1000 and so on for 1 fs, `fs` = 0, `ps` = 1, `ns` = 1000 for 1 ps. A design can have a
+//! type `time` of its own; that of the package `standard` has all units from `fs` to `hr`.
 
 mod hierarchy;
 mod input;
 mod names;
 #[cfg(test)]
 mod tests;
+mod time_step;
 mod types;
 mod values;
 
@@ -147,7 +154,7 @@ fn read(file: HostFile) -> Result<(Overview, GhwReader), Failure> {
     let mut input = Input::new(file)?;
     read_header(&mut input)?;
     let mut hierarchy = Hierarchy::new(false);
-    let codings = read_declarations(&mut input, &mut hierarchy)?;
+    let (codings, step_exponent) = read_declarations(&mut input, &mut hierarchy)?;
     let values_start = input.position();
     let (mut store, cut_step) = values::read(&mut input, &codings, u64::MAX)?;
     if let Some(cut_step) = cut_step {
@@ -157,7 +164,8 @@ fn read(file: HostFile) -> Result<(Overview, GhwReader), Failure> {
     }
     let overview = Overview {
         hierarchy,
-        timescale: Some(Timescale { factor: 1, exponent: -15 }),
+        timescale: Timescale { factor: 1, exponent: step_exponent.unwrap_or(-15) },
+        is_timescale_assumed: step_exponent.is_none(),
         end_time: store.last_time().unwrap_or(0),
     };
     Ok((overview, GhwReader { store }))
@@ -179,11 +187,12 @@ fn read_header(input: &mut Input) -> Result<(), Failure> {
     }
 }
 
-/// Reads up to the end of the hierarchy. Returns the scalar signals of the file.
+/// Reads up to the end of the hierarchy. Returns the scalar signals of the file, and the length of
+/// a time step as a power of ten in seconds if the file says it.
 fn read_declarations(
     input: &mut Input,
     hierarchy: &mut Hierarchy,
-) -> Result<Vec<Coding>, Failure> {
+) -> Result<(Vec<Coding>, Option<i32>), Failure> {
     let mut names = Names::none();
     let mut types = Types::none();
     loop {
@@ -196,7 +205,10 @@ fn read_declarations(
                     input.unsigned()?;
                 }
             }
-            b"HIE\0" => return hierarchy::read(input, &names, &types, hierarchy),
+            b"HIE\0" => {
+                let codings = hierarchy::read(input, &names, &types, hierarchy)?;
+                return Ok((codings, types.step_exponent()));
+            }
             b"EOS\0" => {}
             b"DIR\0" | b"TAI\0" => {
                 let message = "The file has no signals: the simulator failed when it wrote them.";

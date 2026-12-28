@@ -5,6 +5,7 @@ import type { LayoutRow, WaveLayout } from '../../../../shared/waveLayout';
 const withRows = (rows: string) => `version: 1\nrows:\n${rows}`;
 
 const full: WaveLayout = {
+  timeUnit: 'ps',
   rows: [
     {
       group: 'u_video',
@@ -88,9 +89,11 @@ streams:
       const text = writeLayout({
         streams: [{ prefix: 'p', scope: 's' }],
         rows: [{ rows: [], collapsed: true, group: 'g' }],
+        timeUnit: 'us',
       });
       expect(text.match(/\w+(?=:)/g)).toEqual([
         'version',
+        'timeUnit',
         'rows',
         'group',
         'collapsed',
@@ -105,6 +108,7 @@ streams:
       const text = writeLayout({
         rows: [{ signal: 'a', radix: undefined, rows: undefined }],
         streams: undefined,
+        timeUnit: undefined,
       });
       expect(text).toBe('version: 1\nrows:\n  - signal: a\n');
     });
@@ -219,6 +223,8 @@ streams: [{ scope: tb, prefix: p, later: { a: 1 } }]`
       ['version: 2\nrows: nonsense', 'version 2 needs a newer version of IPCraft'],
       ['version: 0\nrows: []', 'version: must be 1'],
       ['version: "1"\nrows: []', 'version: must be 1'],
+      ['version: 1\ntimeUnit: s\nrows: []', 'timeUnit: must be one of fs, ps, ns, us, ms'],
+      ['version: 1\ntimeUnit: 1\nrows: []', 'timeUnit: must be one of'],
       ['version: 1', 'rows: is missing'],
       ['version: 1\nrows: a', 'rows: must be a list'],
       ['version: 1\nrows: []\nstreams: {}', 'streams: must be a list'],

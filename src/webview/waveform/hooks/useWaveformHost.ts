@@ -15,10 +15,10 @@ type WithoutRun<T> = T extends { run: number } ? Omit<T, 'run'> : never;
 /** A message about the run on show, whose number the connection adds. */
 export type RunRequest = WithoutRun<WaveformToExtensionMessage>;
 
-/** What the page tells and asks the host about the layout of the rows. */
+/** What the page tells and asks the host about the layout on show. */
 export type LayoutRequest = Extract<
   WaveformToExtensionMessage,
-  { type: 'saveLayout' | 'showLayout' | 'loadLayout' }
+  { type: 'saveLayout' | 'showLayout' | 'loadLayout' | 'chooseTimeUnit' }
 >;
 
 export interface WaveformHost {

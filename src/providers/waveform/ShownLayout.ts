@@ -7,6 +7,7 @@
 import * as vscode from 'vscode';
 import { formatKey } from '../../services/packetFormat/streamFormats';
 import { normalizePath, splitPacketFormatRef } from '../../shared/packetFormat';
+import type { LayoutTimeUnit } from '../../shared/waveLayout';
 import { LayoutUnit, type StreamName, type UserChoice } from './LayoutUnit';
 import { pathFromStored, storageKey, storedPath } from './waveformStorage';
 
@@ -22,6 +23,7 @@ interface StoredChoice {
 export class ShownLayout {
   private readonly fileKey: string;
   private readonly streamsKey: string;
+  private readonly timeUnitKey: string;
   private shown: LayoutUnit;
 
   constructor(
@@ -30,6 +32,7 @@ export class ShownLayout {
   ) {
     this.fileKey = storageKey('layout', waveform);
     this.streamsKey = storageKey('streams', waveform);
+    this.timeUnitKey = storageKey('timeUnit', waveform);
     this.shown = this.start();
   }
 
@@ -39,7 +42,10 @@ export class ShownLayout {
 
   /** Starts again from the workspace state, with a layout that has no file yet. */
   start(): LayoutUnit {
-    this.shown = new LayoutUnit(this.storedChoices());
+    this.shown = new LayoutUnit(
+      this.storedChoices(),
+      this.memento.get<LayoutTimeUnit>(this.timeUnitKey)
+    );
     return this.shown;
   }
 
@@ -54,6 +60,7 @@ export class ShownLayout {
       await Promise.all([
         this.memento.update(this.fileKey, unit.file && this.storedFile(unit.file)),
         this.storeChoices(unit),
+        this.memento.update(this.timeUnitKey, unit.chosenTimeUnit),
       ]);
     }
   }
@@ -68,6 +75,12 @@ export class ShownLayout {
     if (unit === this.shown) {
       await this.storeChoices(unit);
     }
+  }
+
+  /** For the layout on show. */
+  async chooseTimeUnit(timeUnit: LayoutTimeUnit): Promise<void> {
+    this.shown.chosenTimeUnit = timeUnit;
+    await this.memento.update(this.timeUnitKey, timeUnit);
   }
 
   /** The file of the layout that was last on show. */
