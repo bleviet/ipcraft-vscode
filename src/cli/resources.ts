@@ -8,7 +8,7 @@ import { resourcesToMarkdown } from './resourcesReport';
 export interface CliResourcesArgs {
   /** A `.bd`, `write_bd_tcl` `.tcl`, `.qsys` or qsys-script `.tcl` file. */
   design: string;
-  /** One hierarchical Vivado report, one Quartus `.map.rpt` / `.fit.rpt`, or several flat per-IP Vivado reports. */
+  /** One hierarchical Vivado report, one Quartus `.map.rpt` / `.syn.rpt` / `.fit.rpt`, or several flat per-IP Vivado reports. */
   reports: string[];
   /** A flat Vivado report or a Quartus `.fit.summary` for the device percentages. */
   capacity?: string;

@@ -43,8 +43,8 @@ Usage:
                                           Report the resource usage of each block of a system
                                           design (.bd, .tcl, .qsys) from a Vivado or Quartus
                                           utilization report: one hierarchical Vivado report,
-                                          one Quartus .map.rpt or .fit.rpt, or the flat per-IP
-                                          Vivado reports. Markdown by default
+                                          one Quartus .map.rpt, .syn.rpt or .fit.rpt, or the flat
+                                          per-IP Vivado reports. Markdown by default
   ipcraft vhdl-ls [--root <dir>] [--dry-run] [--force]
                                           Generate a root vhdl_ls.toml that maps every VHDL file
                                           under <dir> (default: current directory) to a library

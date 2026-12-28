@@ -112,6 +112,13 @@ describe('nodeResources', () => {
     expect(node?.shares).toBe('44.2 % design · 0.2 % device');
   });
 
+  it('shortens the logic cells of a device with logic elements to LE', () => {
+    const [, ...others] = quartusReport.metrics;
+    const metrics = [{ key: 'le', label: 'Logic Cells', primary: true }, ...others];
+    const node = nodeResources({ ...quartusReport, metrics }, '/bridge_0');
+    expect(node?.strip).toBe('50.4 LE · 137 Reg · 0 M10K · 0 DSP');
+  });
+
   it('says no block report, in words of no vendor, for a block the per-block stage lacks', () => {
     const node = nodeResources(oocReport, '/hier_0/axi_gpio_1');
     expect(node).toMatchObject({ notInReport: true, strip: 'no block report' });

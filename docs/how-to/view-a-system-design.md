@@ -381,17 +381,17 @@ shows its numbers on the blocks of the diagram. It does not run the tool.
 
 Reports of AMD 7-series and Zynq-7000 devices (Vivado 2019.1 and later), of AMD
 UltraScale and UltraScale+ devices, and of Intel devices with ALMs, such as
-Cyclone V, are read in full. The UltraScale and UltraScale+ support is tested
-with Vivado 2024.2 reports of Zynq UltraScale+ and Kintex UltraScale devices. On
-Intel devices with logic elements, such as MAX 10 and Cyclone IV, there is no
-logic count.
+Cyclone V, or with logic elements, such as MAX 10 and Cyclone IV, are read in
+full. The UltraScale and UltraScale+ support is tested with Vivado 2024.2 reports
+of Zynq UltraScale+ and Kintex UltraScale devices.
 
 While Resources is on:
 
 - A strip above each block shows four numbers: LUTs, FFs, BRAM tiles and DSPs for
-  Vivado, or ALMs, registers, M10K (or M20K) blocks and DSPs for Quartus. A second
-  line gives the block's share of the design and of the device for the first of
-  them, for example `514 LUT · 647 FF · 0 BRAM · 0 DSP` over
+  Vivado, or ALMs (logic cells, shown as `LE`, on devices with logic elements),
+  registers, M10K (or M9K, M20K) blocks and DSPs for Quartus. A second line gives
+  the block's share of the design and of the device for the first of them, for
+  example `514 LUT · 647 FF · 0 BRAM · 0 DSP` over
   `64.3 % design · 1.0 % device`.
   A thin bar under the block header shows its share of the level: of the design
   for a block at the top level, of the hierarchy block for a block inside one.
@@ -432,7 +432,8 @@ The viewer looks for reports next to the design file:
 - **Vivado project**: in the `.runs` folder of the `.xpr` that the design belongs
   to, the reports of `synth_1`, `impl_1` and the out-of-context runs of the IPs.
 - **Quartus project**: in the output folder of the `.qpf` (`PROJECT_OUTPUT_DIRECTORY`
-  of the `.qsf`, or the project folder), the `.map.rpt` and `.fit.rpt`.
+  of the `.qsf`, or the project folder), the `.map.rpt` (`.syn.rpt` with
+  Quartus Prime Pro) and `.fit.rpt`.
 
 For the blocks defined by an `.ip.yml` in your workspace (see [IP definitions
 from your workspace](#ip-definitions-from-your-workspace)), the list also offers
@@ -452,7 +453,7 @@ changes.
 | Stage | Vivado | Quartus |
 |---|---|---|
 | Per block | One report per IP from its out-of-context run (`<ip>_synth_1`), listed as **Per-IP OOC**; IPCraft builds; an attached build of one IP | IPCraft builds; an attached build of one IP |
-| Post-synthesis | A hierarchical report of `synth_1` | `<revision>.map.rpt` |
+| Post-synthesis | A hierarchical report of `synth_1` | `<revision>.map.rpt`, or `<revision>.syn.rpt` of Quartus Prime Pro |
 | Post-placement, post-route | A hierarchical report of `impl_1` | |
 | Fitter | | `<revision>.fit.rpt` |
 
@@ -535,8 +536,8 @@ diagram: the Platform Designer component of the block, the module of a Vivado
 module reference, or the name in the VLNV of a Vivado IP. Its numbers show on
 every block of that IP, the way the **IPCraft builds** do, and the list labels it
 with the IP, for example `Fitter, build of led_controller_avmm`. For Vivado this
-works with the flat report of the build. A Quartus `.map.rpt` and `.fit.rpt` both
-work.
+works with the flat report of the build. A Quartus `.map.rpt`, `.syn.rpt` or
+`.fit.rpt` works too.
 
 A report that cannot be used stays in the list, marked *not usable*, and says why
 when you select it: a Vivado report without `-hierarchical` has only the design

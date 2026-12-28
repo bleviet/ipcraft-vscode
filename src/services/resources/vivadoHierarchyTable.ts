@@ -1,13 +1,16 @@
 /**
  * Reader for the "Utilization by Hierarchy" table of `report_utilization
  * -hierarchical`. The tree is encoded in the Instance cell (two leading spaces
- * per level); a `(name)` row is the logic of its parent cell itself. Columns are
- * taken from the header row by text.
+ * per level). A `(name)` row is the logic of its parent cell itself when it has
+ * the parent's name, else a child block that Vivado lists only by its own logic.
+ * Cells read `48`, or `48(0.12%)` with `-hierarchical_percentages`. Columns are
+ * taken from the header row by text. The table ends at its closing border: more
+ * reports can follow in the same file (`-append`).
  */
 
 import type { ParsedTable, ReportNode } from './reportTree';
 
-const NON_NUMERIC_COLUMNS = ['Instance', 'Module'];
+const NON_NUMERIC_COLUMNS = ['Instance', 'Module', 'PR Attribute'];
 const SELF_ROW = /^\((.*)\)$/;
 
 function splitCells(line: string): string[] {
@@ -15,7 +18,12 @@ function splitCells(line: string): string[] {
 }
 
 function toNumber(cell: string): number {
-  const value = Number(cell.trim().replace(/,/g, ''));
+  const value = Number(
+    cell
+      .trim()
+      .replace(/\([\d.]+%\)$/, '')
+      .replace(/,/g, '')
+  );
   return Number.isNaN(value) ? 0 : value;
 }
 
@@ -26,8 +34,12 @@ function depthOf(cell: string): number {
 }
 
 export function parseVivadoHierarchy(text: string): ParsedTable {
-  const lines = text.split(/\r?\n/).filter((line) => line.trimStart().startsWith('|'));
+  const lines = text.split(/\r?\n/);
+  const isRow = (line: string) => line.trimStart().startsWith('|');
   const headerAt = lines.findIndex((line) => {
+    if (!isRow(line)) {
+      return false;
+    }
     const names = splitCells(line).map((cell) => cell.trim());
     return names.includes('Instance') && names.includes('Module');
   });
@@ -45,6 +57,12 @@ export function parseVivadoHierarchy(text: string): ParsedTable {
   let root: ReportNode | undefined;
   const stack: ReportNode[] = [];
   for (const line of lines.slice(headerAt + 1)) {
+    if (!isRow(line)) {
+      if (root) {
+        break;
+      }
+      continue;
+    }
     const cells = splitCells(line);
     const name = cells[instanceAt]?.trim();
     if (!name) {
@@ -52,18 +70,19 @@ export function parseVivadoHierarchy(text: string): ParsedTable {
     }
     const values = numericAt.map(({ index }) => toNumber(cells[index] ?? ''));
     const depth = depthOf(cells[instanceAt]);
-    const selfRow = SELF_ROW.test(name);
+    const ownLogicOf = SELF_ROW.exec(name)?.[1];
     const parent = stack[depth - 1];
-    if (selfRow) {
+    if (ownLogicOf !== undefined && (!parent || ownLogicOf === parent.name)) {
       if (parent) {
         parent.self = values;
       }
       continue;
     }
     const node: ReportNode = {
-      name,
+      name: ownLogicOf ?? name,
       module: cells[moduleAt]?.trim() || undefined,
       total: values,
+      ...(ownLogicOf !== undefined && { self: values }),
       children: [],
     };
     if (depth === 0) {

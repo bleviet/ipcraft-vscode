@@ -88,7 +88,7 @@ export const stageLabel = (vendor: ResourceVendor, stage: ResourceStage): string
 
 /** A refused file has no vendor; the file name is the best hint for the label. */
 export const guessVendor = (file: string): ResourceVendor =>
-  /\.(map|fit|sta)\.|\.summary$/.test(path.basename(file)) ? 'quartus' : 'vivado';
+  /\.(map|syn|fit|sta)\.|\.summary$/.test(path.basename(file)) ? 'quartus' : 'vivado';
 
 export interface ReadReport {
   file: string;

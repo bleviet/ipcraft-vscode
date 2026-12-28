@@ -1,8 +1,8 @@
 /**
  * Maps the texts of report files onto a design, for callers that have the files at hand (the
- * command line): one hierarchical Vivado report, one Quartus `.map.rpt` / `.fit.rpt`, several
- * flat per-IP Vivado reports, or reports of one IP core built on its own. Files are recognized by
- * content, never by name. Pure: texts in, {@link ResourceReport} out; anything unusable throws a {@link ReportInputError}.
+ * command line): one hierarchical Vivado report, one Quartus `.map.rpt` / `.syn.rpt` / `.fit.rpt`,
+ * several flat per-IP Vivado reports, or reports of one IP core built on its own. Files are recognized
+ * by content, never by name. Pure: texts in, {@link ResourceReport} out; anything unusable throws a {@link ReportInputError}.
  */
 
 import type { ResourceReport } from '../../domain/resourceUsage';

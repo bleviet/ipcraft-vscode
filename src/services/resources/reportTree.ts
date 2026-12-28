@@ -4,9 +4,9 @@
  */
 
 export interface ReportNode {
-  /** Vivado: the Instance cell. Quartus: the instance part of `entity:instance`. */
+  /** Vivado: the Instance cell. Quartus: the instance part of `entity:instance`, or the plain instance name (Pro). */
   name: string;
-  /** Vivado: the Module cell. Quartus: the entity of `entity:instance`. */
+  /** Vivado: the Module cell. Quartus: the entity of `entity:instance`, or the Entity Name cell (Pro). */
   module?: string;
   /** One value per {@link ParsedTable.columns} entry. */
   total: number[];

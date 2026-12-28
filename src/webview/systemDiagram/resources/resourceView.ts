@@ -49,6 +49,7 @@ const SHORT_LABELS: Record<string, string> = {
   dsp: 'DSP',
   alm: 'ALM',
   alut: 'ALUT',
+  le: 'LE',
   reg: 'Reg',
   memBits: 'Mem bits',
 };

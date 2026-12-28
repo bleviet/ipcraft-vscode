@@ -2,7 +2,9 @@
  * Resource vocabulary: turns the numeric columns of a parsed report table into
  * {@link ResourceMetric}s (the four primary metrics of the vendor first, then
  * every other column as written) and projects a row's values onto them. Columns
- * are found by header text, never by position. Also reads device capacity.
+ * are found by header text, never by position; a figure whose column has another
+ * name in some device families or versions takes the first name present. Also
+ * reads device capacity.
  */
 
 import type { ResourceMetric, ResourceStage, ResourceVendor } from '../../domain/resourceUsage';
@@ -23,46 +25,64 @@ export interface MetricLayout {
 interface PrimarySpec {
   key: string;
   label: string;
-  /** Header text and weight of each column that adds up to the metric. */
-  columns: Array<[name: string, weight: number]>;
+  /** The columns that add up to the metric: the header texts (the first one present is read) and the weight. */
+  columns: Array<[names: string[], weight: number]>;
 }
+
+const single = (key: string, label: string, names: string[]): PrimarySpec => ({
+  key,
+  label,
+  columns: [[names, 1]],
+});
 
 /** The Vivado primaries; `key` also names the figure's row labels in a flat report. */
 const VIVADO_PRIMARY: Array<PrimarySpec & { key: VivadoPrimaryKey }> = [
-  { key: 'lut', label: 'LUTs', columns: [['Total LUTs', 1]] },
-  { key: 'ff', label: 'FFs', columns: [['FFs', 1]] },
+  { key: 'lut', label: 'LUTs', columns: [[['Total LUTs'], 1]] },
+  { key: 'ff', label: 'FFs', columns: [[['FFs'], 1]] },
   {
     key: 'bram',
     label: 'BRAM',
     columns: [
-      ['RAMB36', 1],
-      ['RAMB18', 0.5],
+      [['RAMB36'], 1],
+      [['RAMB18'], 0.5],
     ],
   },
-  { key: 'dsp', label: 'DSPs', columns: [['DSP Blocks', 1]] },
+  { key: 'dsp', label: 'DSPs', columns: [[['DSP Blocks', 'DSP48 Blocks'], 1]] },
 ];
 
 function quartusPrimary(stage: ResourceStage, columns: string[]): PrimarySpec[] {
-  const registers: PrimarySpec = {
-    key: 'reg',
-    label: 'Registers',
-    columns: [['Dedicated Logic Registers', 1]],
-  };
-  const dsp: PrimarySpec = { key: 'dsp', label: 'DSP Blocks', columns: [['DSP Blocks', 1]] };
+  /** The first figure that has a column in this report: device families name them differently. */
+  const firstPresent = (...specs: PrimarySpec[]): PrimarySpec[] =>
+    specs
+      .filter((spec) => spec.columns.some(([names]) => names.some((n) => columns.includes(n))))
+      .slice(0, 1);
+  const registers = single('reg', 'Registers', ['Dedicated Logic Registers', 'LC Registers']);
+  const logicCells = single('le', 'Logic Cells', ['Logic Cells']);
+  const dsp = firstPresent(
+    single('dsp', 'DSP Blocks', ['DSP Blocks', 'DSP Blocks needed [=A-B]']),
+    single('dsp', 'DSP Elements', ['DSP Elements', 'DSP 18-bit Elements'])
+  );
   if (stage === 'fit') {
     const ram = columns.find((name) => /^M\d+Ks$/.test(name));
     return [
-      { key: 'alm', label: 'ALMs', columns: [['ALMs needed [=A-B+C]', 1]] },
+      ...firstPresent(
+        single('alm', 'ALMs', ['ALMs needed [=A-B+C]', 'ALMs']),
+        logicCells,
+        single('alut', 'ALUTs', ['LC Combinationals'])
+      ),
       registers,
-      ...(ram ? [{ key: 'ram', label: ram, columns: [[ram, 1]] as PrimarySpec['columns'] }] : []),
-      dsp,
+      ...(ram ? [single('ram', ram, [ram])] : []),
+      ...dsp,
     ];
   }
   return [
-    { key: 'alut', label: 'ALUTs', columns: [['Combinational ALUTs', 1]] },
+    ...firstPresent(
+      single('alut', 'ALUTs', ['Combinational ALUTs', 'LC Combinationals']),
+      logicCells
+    ),
     registers,
-    { key: 'memBits', label: 'Block Memory Bits', columns: [['Block Memory Bits', 1]] },
-    dsp,
+    single('memBits', 'Block Memory Bits', ['Block Memory Bits', 'Memory Bits']),
+    ...dsp,
   ];
 }
 
@@ -89,17 +109,20 @@ export function readVivadoFlat(text: string): { used: number[]; capacity: Capaci
   return { used, capacity };
 }
 
-/** Capacity from a Quartus `.fit.summary`; registers have none. */
+/** Capacity from a Quartus `.fit.summary`; registers have none. The DSP row depends on the device family. */
 export function readQuartusCapacity(summary: string): CapacityTable {
   const capacity: CapacityTable = {};
   for (const [key, label] of [
     ['alm', 'Logic utilization \\(in ALMs\\)'],
+    ['le', 'Total logic elements'],
     ['ram', 'Total RAM Blocks'],
     ['dsp', 'Total DSP Blocks'],
+    ['dsp', 'Embedded Multiplier 9-bit elements'],
+    ['dsp', 'DSP block 18-bit elements'],
   ]) {
     const m = new RegExp(`^${label}\\s*:\\s*[\\d,]+\\s*/\\s*([\\d,]+)`, 'm').exec(summary);
     if (m) {
-      capacity[key] = Number(m[1].replace(/,/g, ''));
+      capacity[key] ??= Number(m[1].replace(/,/g, ''));
     }
   }
   return capacity;
@@ -118,7 +141,10 @@ export function buildMetricLayout(
   const used = new Set<number>();
   for (const spec of specs) {
     const parts = spec.columns
-      .map(([name, weight]) => ({ index: columns.indexOf(name), weight }))
+      .map(([names, weight]) => ({
+        index: columns.indexOf(names.find((name) => columns.includes(name)) ?? ''),
+        weight,
+      }))
       .filter(({ index }) => index >= 0);
     if (parts.length === 0) {
       continue;
