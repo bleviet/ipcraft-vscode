@@ -92,7 +92,7 @@ describe('generateVhdlLsConfig behaviour', () => {
         'fileSets:\n  - files:\n      - path: link/lib/evil.vhd\n      - path: ..foo/ok.vhd\n',
       'a/..foo/ok.vhd': 'entity ok is\nend entity;\n',
     });
-    fs.symlinkSync(outside, path.join(root, 'a', 'link'), 'dir');
+    fs.symlinkSync(outside, path.join(root, 'a', 'link'), 'junction');
     const result = written(await run(root));
     expect(result.summary.skippedEntries).toBe(1);
     expect(result.text).not.toContain('evil.vhd');

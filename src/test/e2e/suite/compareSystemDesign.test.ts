@@ -109,7 +109,7 @@ suite('Compare a system design (real git extension, tabs and quick pick)', funct
       .execFileSync('git', args, {
         cwd: root,
         encoding: 'utf8',
-        env: { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' },
+        env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
       })
       .trim();
 
@@ -117,7 +117,11 @@ suite('Compare a system design (real git extension, tabs and quick pick)', funct
     if (!hasGit()) {
       this.skip();
     }
-    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ipcraft-e2e-compare-')));
+    // runTests.ts deletes this folder when VS Code has ended. On Windows it cannot be deleted
+    // before, as VS Code watches the repository.
+    const temp = process.env.IPCRAFT_E2E_USER_DATA_DIR ?? os.tmpdir();
+    // Git and VS Code use the long form of a path like C:\Users\RUNNER~1.
+    root = fs.realpathSync.native(fs.mkdtempSync(path.join(temp, 'ipcraft-e2e-compare-')));
     git('init', '-q');
     git('checkout', '-q', '-b', 'main');
     git('config', 'user.email', 'e2e@example.com');
@@ -163,9 +167,6 @@ suite('Compare a system design (real git extension, tabs and quick pick)', funct
   suiteTeardown(async () => {
     await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-    if (root) {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
   });
 
   test('lists HEAD, branches and tags of the repository', async () => {
@@ -205,7 +206,10 @@ suite('Compare a system design (real git extension, tabs and quick pick)', funct
   test('reads a file that was renamed since the revision under its old path', async () => {
     const renamed = vscode.Uri.file(path.join(root, 'renamed.bd'));
     // Workspace-relative, as the other labels; the test window has no folder, so the path is absolute.
-    const oldPath = vscode.workspace.asRelativePath(path.join(root, 'to_rename.bd'), false);
+    const oldPath = vscode.workspace.asRelativePath(
+      vscode.Uri.file(path.join(root, 'to_rename.bd')),
+      false
+    );
     assert.deepStrictEqual(await readRevision(repo, 'HEAD~1', renamed), {
       text: BASE,
       renamedFrom: oldPath,

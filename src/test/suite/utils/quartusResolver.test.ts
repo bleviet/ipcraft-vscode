@@ -8,12 +8,13 @@ import {
 } from '../../../utils/quartusResolver';
 import * as detectQuartusVersion from '../../../utils/detectQuartusVersion';
 
+const EXE = process.platform === 'win32' ? 'quartus_sh.exe' : 'quartus_sh';
+
 function makeFakeQuartusDir(): { root: string } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ipcraft-quartus-test-'));
   const binDir = path.join(root, 'quartus', 'bin');
   fs.mkdirSync(binDir, { recursive: true });
-  const exe = process.platform === 'win32' ? 'quartus_sh.exe' : 'quartus_sh';
-  fs.writeFileSync(path.join(binDir, exe), '');
+  fs.writeFileSync(path.join(binDir, EXE), '');
   return { root };
 }
 
@@ -34,14 +35,10 @@ describe('quartusResolver', () => {
   });
 
   describe('findInInstallDir', () => {
-    it('finds quartus_sh in the well-known Linux subdirectory', () => {
+    it('finds quartus_sh in a well-known subdirectory', () => {
       const { root } = makeFakeQuartusDir();
       cleanupDirs.push(root);
-      if (process.platform !== 'win32') {
-        expect(findInInstallDir('quartus_sh', root)).toBe(
-          path.join(root, 'quartus', 'bin', 'quartus_sh')
-        );
-      }
+      expect(findInInstallDir('quartus_sh', root)).toBe(path.join(root, 'quartus', 'bin', EXE));
     });
 
     it('returns null when nothing is found', () => {
@@ -63,15 +60,7 @@ describe('quartusResolver', () => {
       const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ipcraft-quartus-test-'));
       const versionDir = path.join(parent, '24.1');
       fs.mkdirSync(path.join(versionDir, 'quartus', 'bin'), { recursive: true });
-      fs.writeFileSync(
-        path.join(
-          versionDir,
-          'quartus',
-          'bin',
-          process.platform === 'win32' ? 'quartus_sh.exe' : 'quartus_sh'
-        ),
-        ''
-      );
+      fs.writeFileSync(path.join(versionDir, 'quartus', 'bin', EXE), '');
       cleanupDirs.push(parent);
       jest.spyOn(detectQuartusVersion, 'detectQuartusVersionAt').mockReturnValue(undefined);
 
@@ -94,9 +83,7 @@ describe('quartusResolver', () => {
         .mockReturnValueOnce('24.1');
 
       const cfg = makeCfg({ 'quartus.installDirs': [root1, root2] });
-      expect(getQuartusTool(cfg, 'quartus_sh')).toBe(
-        path.join(root2, 'quartus', 'bin', 'quartus_sh')
-      );
+      expect(getQuartusTool(cfg, 'quartus_sh')).toBe(path.join(root2, 'quartus', 'bin', EXE));
     });
 
     it('picks the requested preferredVersion when configured', () => {
@@ -110,7 +97,7 @@ describe('quartusResolver', () => {
 
       const cfg = makeCfg({ 'quartus.installDirs': [root1, root2] });
       expect(getQuartusTool(cfg, 'quartus_sh', '23.1')).toBe(
-        path.join(root1, 'quartus', 'bin', 'quartus_sh')
+        path.join(root1, 'quartus', 'bin', EXE)
       );
     });
 
@@ -118,9 +105,7 @@ describe('quartusResolver', () => {
       const { root } = makeFakeQuartusDir();
       cleanupDirs.push(root);
       const cfg = makeCfg({ 'quartus.installDirs': [], 'quartus.installDir': root });
-      expect(getQuartusTool(cfg, 'quartus_sh')).toBe(
-        path.join(root, 'quartus', 'bin', 'quartus_sh')
-      );
+      expect(getQuartusTool(cfg, 'quartus_sh')).toBe(path.join(root, 'quartus', 'bin', EXE));
     });
   });
 });

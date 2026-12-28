@@ -638,9 +638,10 @@ test.describe('the list of keys', () => {
     });
     expect(layout.width).toBe(860);
     expect(layout.height).toBeLessThanOrEqual(720);
-    // One line each but for the longest, in two columns.
+    // One line each, or two for a few long ones (how many depends on the font), in two columns.
     expect(Math.min(...layout.rowHeights)).toBeGreaterThanOrEqual(28);
-    expect(layout.rowHeights.filter((height) => height > 32)).toHaveLength(1);
+    expect(Math.max(...layout.rowHeights)).toBeLessThan(50);
+    expect(layout.rowHeights.filter((height) => height > 32).length).toBeLessThanOrEqual(4);
     expect(layout.ends).toBe(2);
     expect(layout.capHeights).toBe(1);
     expect(layout.isWide).toBe(true);

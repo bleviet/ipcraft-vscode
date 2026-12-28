@@ -2,6 +2,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import type { ResourceRoots } from '../services/ResourceRoots';
 import { listAll } from '../services/toolchains/registry';
+import { normalizeEol } from '../services/vhdlLsConfig/ownership';
 import { buildCliScaffolder, buildGenerateOptions, formatGenerationError } from './generate';
 import { planRegisterSets } from './registerSetPolicy';
 import type { CliGenerateArgs } from './generate';
@@ -113,7 +114,8 @@ export async function runCliVerify(
       staleFiles.add(relPath);
       continue;
     }
-    if (onDiskContent !== freshContent) {
+    // Git for Windows checks out committed files with CRLF by default.
+    if (normalizeEol(onDiskContent) !== normalizeEol(freshContent)) {
       staleFiles.add(relPath);
     }
   }

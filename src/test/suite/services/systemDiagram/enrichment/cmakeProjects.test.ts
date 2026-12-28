@@ -1,6 +1,7 @@
+import * as path from 'path';
 import { vivadoProjectDesigns } from '../../../../../services/systemDiagram/enrichment/cmakeProjects';
 
-const FILE = '/fpga/vek385/CMakeLists.txt';
+const FILE = path.resolve('/fpga/vek385/CMakeLists.txt');
 
 describe('vivadoProjectDesigns', () => {
   it('resolves relative items, including ../, against the CMake folder', () => {
@@ -12,9 +13,9 @@ describe('vivadoProjectDesigns', () => {
 )`;
     expect(vivadoProjectDesigns(text, FILE)).toEqual([
       [
-        '/fpga/vek385/src/tcl/rm_aie_test.tcl',
-        '/fpga/common/src/tcl/base_partition.tcl',
-        '/fpga/vek385/src/tcl/top.tcl',
+        path.resolve('/fpga/vek385/src/tcl/rm_aie_test.tcl'),
+        path.resolve('/fpga/common/src/tcl/base_partition.tcl'),
+        path.resolve('/fpga/vek385/src/tcl/top.tcl'),
       ],
     ]);
   });
@@ -22,7 +23,7 @@ describe('vivadoProjectDesigns', () => {
   it('expands the folder variables and drops other variables', () => {
     const text = `add_vivado_project(p DESIGN "\${CMAKE_CURRENT_LIST_DIR}/a.tcl;\${CMAKE_CURRENT_SOURCE_DIR}/b.tcl;\${OTHER}/c.tcl" TOP t)`;
     expect(vivadoProjectDesigns(text, FILE)).toEqual([
-      ['/fpga/vek385/a.tcl', '/fpga/vek385/b.tcl'],
+      [path.resolve('/fpga/vek385/a.tcl'), path.resolve('/fpga/vek385/b.tcl')],
     ]);
   });
 
@@ -30,8 +31,8 @@ describe('vivadoProjectDesigns', () => {
     const text = `add_vivado_project(a DESIGN x.tcl)
 add_vivado_project(b DESIGN y.tcl z.tcl TOP t)`;
     expect(vivadoProjectDesigns(text, FILE)).toEqual([
-      ['/fpga/vek385/x.tcl'],
-      ['/fpga/vek385/y.tcl', '/fpga/vek385/z.tcl'],
+      [path.resolve('/fpga/vek385/x.tcl')],
+      [path.resolve('/fpga/vek385/y.tcl'), path.resolve('/fpga/vek385/z.tcl')],
     ]);
   });
 
@@ -41,7 +42,7 @@ add_vivado_project(a
   # DESIGN hidden.tcl
   DESIGN yes.tcl # trailing
 )`;
-    expect(vivadoProjectDesigns(text, FILE)).toEqual([['/fpga/vek385/yes.tcl']]);
+    expect(vivadoProjectDesigns(text, FILE)).toEqual([[path.resolve('/fpga/vek385/yes.tcl')]]);
   });
 
   it('is empty without a call', () => {

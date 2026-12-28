@@ -118,7 +118,7 @@ function renderProposal(
   const vendor = vendorFiles.get(name);
   let files: string[];
   if (vendor) {
-    files = vendor.files;
+    files = vendor.files.map((f) => f.replace(/\\/g, '/'));
     lines.push(`# Path from ${vendor.setting} (${vendor.version}):`);
   } else if (candidates.length > 0) {
     files = candidates;

@@ -265,13 +265,16 @@ describe('QuartusToolchain', () => {
       mockRunProcess.mockResolvedValue({ success: true });
       const ok = await tc.createProject('my_ip', '/ip', makeCfg(), outputChannel);
       expect(ok).toBe(true);
-      expect(mockMkdir).toHaveBeenCalledWith(expect.stringContaining('altera/build'), {
-        recursive: true,
-      });
+      expect(mockMkdir).toHaveBeenCalledWith(
+        expect.stringContaining(path.join('altera', 'build')),
+        {
+          recursive: true,
+        }
+      );
       expect(mockRunProcess).toHaveBeenCalledWith(
         '/opt/quartus/bin/quartus_sh',
         ['-t', expect.stringContaining('my_ip_project.tcl')],
-        expect.objectContaining({ cwd: expect.stringContaining('altera/build') })
+        expect.objectContaining({ cwd: expect.stringContaining(path.join('altera', 'build')) })
       );
     });
 
@@ -291,6 +294,26 @@ describe('QuartusToolchain', () => {
         'quartus_sh',
         ['-t', expect.stringContaining('my_ip_project.tcl')],
         expect.objectContaining({ docker: { image: 'example/quartus:23.1', mountBase: '/ip' } })
+      );
+    });
+
+    it.each([
+      ['the drive root when only that holds every source', '../shared/x.vhd', path.resolve('/')],
+      ['the IP folder when a source is on another drive', 'Z:/shared/x.vhd', path.resolve('/ip')],
+    ])('mounts %s', async (_case, sourcePath, mountBase) => {
+      mockFileExists.mockResolvedValue(true);
+      mockRunProcess.mockResolvedValue({ success: true });
+      (fsPromises.readFile as jest.Mock).mockResolvedValue(
+        `fileSets:\n  - files:\n      - path: ${sourcePath}\n        type: vhdl\n`
+      );
+      const cfg = makeCfg({ 'quartus.runner': 'docker', 'quartus.dockerImage': 'quartus:23.1' });
+
+      await tc.createProject('my_ip', path.resolve('/ip'), cfg, outputChannel);
+
+      expect(mockRunProcess).toHaveBeenCalledWith(
+        'quartus_sh',
+        expect.any(Array),
+        expect.objectContaining({ docker: { image: 'quartus:23.1', mountBase } })
       );
     });
 

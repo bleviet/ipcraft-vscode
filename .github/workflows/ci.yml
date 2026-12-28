@@ -163,6 +163,52 @@ jobs:
           VSIX_PATH: artifacts/ipcraft-vscode.vsix
         run: xvfb-run -a npm run test:e2e
 
+  windows:
+    name: Windows
+    needs: package-extension
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run compile
+
+      - name: Build E2E tests
+        run: npm run compile-tests
+
+      - name: Test clean CLI package installation
+        run: npm run test:cli-package
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Download checked release artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: ipcraft-vscode-vsix
+          path: artifacts
+
+      - name: Extension smoke tests (minimum VS Code)
+        env:
+          VSCODE_TEST_VERSION: 1.80.0
+          VSIX_PATH: artifacts/ipcraft-vscode.vsix
+        run: npm run test:e2e
+
+      - name: Extension smoke tests (stable VS Code)
+        env:
+          VSCODE_TEST_VERSION: stable
+          VSIX_PATH: artifacts/ipcraft-vscode.vsix
+        run: npm run test:e2e
+
   hdl-integration:
     runs-on: ubuntu-latest
     steps:

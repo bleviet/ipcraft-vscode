@@ -7,6 +7,7 @@ import { parseQuartusReports } from '../ReportParser';
 import { runProcess } from '../BuildRunner';
 import { findInInstallDir, getQuartusTool } from '../../utils/quartusResolver';
 import { fileExists } from '../../utils/fsHelpers';
+import { commonAncestor } from '../packaging/pathMapping';
 import { writeSidecar } from './toolchainVersionDetector';
 import { QUARTUS_OUTPUT_SUBDIR, quartusBuildDir } from './buildPaths';
 import { BUS_REGISTRY } from '../../generator/buses/builtin';
@@ -209,28 +210,11 @@ export function quartusDeviceFamily(device: string): string {
 }
 
 /**
- * Returns the longest common ancestor directory of all entries in `dirs`.
- * Used to determine the Docker mount base that covers all referenced files.
- */
-function commonAncestorDir(dirs: string[]): string {
-  if (dirs.length === 0) {
-    return path.sep;
-  }
-  const parts = dirs.map((d) => path.normalize(d).split(path.sep));
-  const first = parts[0];
-  let i = 0;
-  while (i < first.length && parts.every((p) => p[i] === first[i])) {
-    i++;
-  }
-  return first.slice(0, i).join(path.sep) || path.sep;
-}
-
-/**
  * Reads the .ip.yml to find all referenced fileset directories and computes
  * the common ancestor of ipDir and those directories.  This is the minimum
  * host path that must be mounted as /work so Docker Quartus can reach every
  * referenced RTL file, even when they live outside ipDir (e.g. shared libs).
- * Falls back to ipDir when the YAML cannot be read.
+ * Falls back to ipDir when the YAML cannot be read or a file is on another drive.
  */
 async function computeMountBase(name: string, ipDir: string): Promise<string> {
   for (const ext of ['ip.yml', 'ip.yaml']) {
@@ -241,14 +225,11 @@ async function computeMountBase(name: string, ipDir: string): Promise<string> {
       type FileSetEntry = { files?: Array<{ path?: string; type?: string }> };
       const fileSets = (data?.fileSets as FileSetEntry[] | undefined) ?? [];
       const HDL_TYPES = new Set(['vhdl', 'systemverilog']);
-      const dirs = [
-        ipDir,
-        ...fileSets
-          .flatMap((fs) => fs.files ?? [])
-          .filter((f) => HDL_TYPES.has(f.type ?? '') && f.path)
-          .map((f) => path.dirname(path.resolve(ipDir, f.path!))),
-      ];
-      return commonAncestorDir(dirs);
+      const dirs = fileSets
+        .flatMap((fs) => fs.files ?? [])
+        .filter((f) => HDL_TYPES.has(f.type ?? '') && f.path)
+        .map((f) => path.dirname(path.resolve(ipDir, f.path!)));
+      return commonAncestor(ipDir, dirs);
     } catch {
       // try next extension or fall through to default
     }

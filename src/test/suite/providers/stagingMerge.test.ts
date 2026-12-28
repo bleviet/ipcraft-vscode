@@ -1,3 +1,4 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import * as StagingContentProvider from '../../../providers/StagingContentProvider';
 import { WebviewStagingBridge } from '../../../providers/WebviewStagingBridge';
@@ -249,7 +250,7 @@ describe('mergeStagedFile baseline update on merge completion', () => {
 
     saveListener?.(doc('/out/rtl/core.vhd'));
 
-    expect(writeBaselinesMock).toHaveBeenCalledWith('/out', [
+    expect(writeBaselinesMock).toHaveBeenCalledWith(path.resolve('/out'), [
       { relativePath: 'rtl/core.vhd', content: 'generated:rtl/core.vhd' },
     ]);
     expect(saveDispose).toHaveBeenCalled();

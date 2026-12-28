@@ -217,7 +217,7 @@ describe('memory map YAML round-trip stays schema-clean', () => {
 
     expect(validate(YamlService.parse(out))).toBe(true);
     // New register appended after the DMA array (2 * stride 32 = 0x40).
-    expect(out).toMatch(/name: reg1\n\s+offset: 64/);
+    expect(out).toMatch(/name: reg1\r?\n\s+offset: 64/);
 
     // Header comment, hex spellings, indented-sequence style and the whole
     // untouched CORE_REGS block must be byte-identical.
@@ -235,6 +235,13 @@ describe('memory map YAML round-trip stays schema-clean', () => {
     // No-op edit returns the identical string.
     const noop = YamlService.applyPathEdits(src, [{ path: [0, 'name'], value: 'CSR' }]);
     expect(noop).toBe(src);
+  });
+
+  it('gives a CRLF file the same edit as an LF file, with CRLF on every line', () => {
+    const lf = fs.readFileSync(axiFile, 'utf8').replace(/\r\n/g, '\n');
+    const toCrlf = (text: string) => text.replace(/\n/g, '\r\n');
+
+    expect(uiAddRegisterOutline(toCrlf(lf), 1)).toBe(toCrlf(uiAddRegisterOutline(lf, 1)));
   });
 
   it('preserves parent stride when it already accommodates the expanded template', () => {

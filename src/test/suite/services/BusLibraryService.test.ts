@@ -26,7 +26,7 @@ function dirent(name: string, kind: 'file' | 'dir'): unknown {
 
 type LoggerMock = Pick<Logger, 'info' | 'error'>;
 
-const MOCK_DIR = '/ext/dist/resources/bus_definitions';
+const MOCK_DIR = path.normalize('/ext/dist/resources/bus_definitions');
 const SCHEMA_PATH = path.resolve(
   __dirname,
   '../../../../ipcraft-spec/schemas/bus_definition.schema.json'
@@ -143,7 +143,7 @@ describe('BusLibraryService', () => {
     const service = new BusLibraryService(logger as Logger, MOCK_DIR, SCHEMA_PATH);
 
     await expect(service.loadDefaultLibrary()).rejects.toThrow(
-      `Failed to read bus definition from ${MOCK_DIR}/axi4_lite.yml: permission denied`
+      `Failed to read bus definition from ${path.join(MOCK_DIR, 'axi4_lite.yml')}: permission denied`
     );
     expect(logger.error).toHaveBeenCalledWith('Failed to read bus definition file: axi4_lite.yml');
   });
@@ -155,7 +155,7 @@ describe('BusLibraryService', () => {
     const service = new BusLibraryService(logger as Logger, MOCK_DIR, SCHEMA_PATH);
 
     await expect(service.loadDefaultLibrary()).rejects.toThrow(
-      `Failed to parse bus definition from ${MOCK_DIR}/axi4_lite.yml`
+      `Failed to parse bus definition from ${path.join(MOCK_DIR, 'axi4_lite.yml')}`
     );
     expect(logger.error).toHaveBeenCalledWith('Failed to parse bus definition file: axi4_lite.yml');
   });
@@ -295,9 +295,7 @@ describe('BusLibraryService normalized contract loading', () => {
 
     const service = new BusLibraryService(logger as Logger, MOCK_DIR, SCHEMA_PATH);
 
-    await expect(service.loadDefaultLibrary()).rejects.toThrow(
-      /\/ext\/dist\/resources\/bus_definitions\/bad\.yml/
-    );
+    await expect(service.loadDefaultLibrary()).rejects.toThrow(path.join(MOCK_DIR, 'bad.yml'));
   });
 
   it('excludes malformed configured definitions and records their source path', async () => {
@@ -312,7 +310,7 @@ describe('BusLibraryService normalized contract loading', () => {
     expect(result.diagnostics).toEqual([
       expect.objectContaining({
         code: 'BUS_DEF_SCHEMA_INVALID',
-        sourceFile: '/workspace/buses/bad.yml',
+        sourceFile: path.join('/workspace/buses', 'bad.yml'),
       }),
     ]);
   });
@@ -332,7 +330,7 @@ describe('BusLibraryService normalized contract loading', () => {
       expect.objectContaining({
         code: 'BUS_DEF_UNKNOWN_PORT_ROLE',
         severity: 'warning',
-        sourceFile: '/workspace/buses/custom.yml',
+        sourceFile: path.join('/workspace/buses', 'custom.yml'),
       }),
     ]);
   });
@@ -442,7 +440,7 @@ describe('BusLibraryService normalized contract loading', () => {
 
 describe('BusLibraryService.scanDirectory (via user paths)', () => {
   let logger: Pick<Logger, 'info' | 'warn'>;
-  const USER_DIR = '/home/user/.config/ipcraft/vivado/bus_definitions';
+  const USER_DIR = path.normalize('/home/user/.config/ipcraft/vivado/bus_definitions');
 
   beforeEach(() => {
     logger = { info: jest.fn(), warn: jest.fn() };
@@ -460,13 +458,13 @@ describe('BusLibraryService.scanDirectory (via user paths)', () => {
     const result = await service.loadFromUserPaths([USER_DIR]);
 
     expect(result.sources.map((source) => source.sourceFile)).toEqual([
-      `${USER_DIR}/axi.yml`,
-      `${USER_DIR}/avalon.yaml`,
+      path.join(USER_DIR, 'axi.yml'),
+      path.join(USER_DIR, 'avalon.yaml'),
     ]);
     expect(result.diagnostics).toEqual([]);
     expect(mockReaddir).toHaveBeenCalledWith(USER_DIR, { withFileTypes: true });
-    expect(mockFsReadFile).toHaveBeenCalledWith(`${USER_DIR}/axi.yml`, 'utf8');
-    expect(mockFsReadFile).toHaveBeenCalledWith(`${USER_DIR}/avalon.yaml`, 'utf8');
+    expect(mockFsReadFile).toHaveBeenCalledWith(path.join(USER_DIR, 'axi.yml'), 'utf8');
+    expect(mockFsReadFile).toHaveBeenCalledWith(path.join(USER_DIR, 'avalon.yaml'), 'utf8');
   });
 
   it('recurses into subdirectories and skips .ip.yml/.mm.yml and non-busdef files', async () => {
@@ -480,16 +478,16 @@ describe('BusLibraryService.scanDirectory (via user paths)', () => {
           dirent('notes.txt', 'file'),
         ];
       }
-      if (dir === `${USER_DIR}/nested`) {
+      if (dir === path.join(USER_DIR, 'nested')) {
         return [dirent('deep.yml', 'file')];
       }
       return [];
     });
     mockFsReadFile.mockImplementation(async (filePath: string) => {
-      if (filePath === `${USER_DIR}/nested/deep.yml`) {
+      if (filePath === path.join(USER_DIR, 'nested/deep.yml')) {
         return completeDefinition('DEEP_BUS', 'deep', 'clk');
       }
-      if (filePath === `${USER_DIR}/top.yml`) {
+      if (filePath === path.join(USER_DIR, 'top.yml')) {
         // Not a bus definition record — must be ignored, not merged.
         return 'someScalar: 42';
       }
@@ -502,9 +500,9 @@ describe('BusLibraryService.scanDirectory (via user paths)', () => {
     expect(result.sources).toHaveLength(1);
     expect(result.sources[0].definitions.DEEP_BUS.ports[0].name).toBe('clk');
     // .ip.yml, .mm.yml and .txt are never read.
-    expect(mockFsReadFile).not.toHaveBeenCalledWith(`${USER_DIR}/core.ip.yml`, 'utf8');
-    expect(mockFsReadFile).not.toHaveBeenCalledWith(`${USER_DIR}/map.mm.yml`, 'utf8');
-    expect(mockFsReadFile).not.toHaveBeenCalledWith(`${USER_DIR}/notes.txt`, 'utf8');
+    expect(mockFsReadFile).not.toHaveBeenCalledWith(path.join(USER_DIR, 'core.ip.yml'), 'utf8');
+    expect(mockFsReadFile).not.toHaveBeenCalledWith(path.join(USER_DIR, 'map.mm.yml'), 'utf8');
+    expect(mockFsReadFile).not.toHaveBeenCalledWith(path.join(USER_DIR, 'notes.txt'), 'utf8');
   });
 
   it('warns and returns empty when the directory cannot be read', async () => {
@@ -522,7 +520,7 @@ describe('BusLibraryService.scanDirectory (via user paths)', () => {
   it('skips a single unreadable file and warns rather than throwing', async () => {
     mockReaddir.mockResolvedValue([dirent('good.yml', 'file'), dirent('bad.yml', 'file')]);
     mockFsReadFile.mockImplementation(async (filePath: string) => {
-      if (filePath === `${USER_DIR}/bad.yml`) {
+      if (filePath === path.join(USER_DIR, 'bad.yml')) {
         throw new Error('permission denied');
       }
       return completeDefinition('GOOD_BUS', 'good', 'valid');
@@ -534,10 +532,10 @@ describe('BusLibraryService.scanDirectory (via user paths)', () => {
     expect(result.sources).toHaveLength(1);
     expect(result.sources[0].definitions.GOOD_BUS.ports[0].name).toBe('valid');
     expect(result.diagnostics).toEqual([
-      expect.objectContaining({ sourceFile: `${USER_DIR}/bad.yml` }),
+      expect.objectContaining({ sourceFile: path.join(USER_DIR, 'bad.yml') }),
     ]);
     expect(logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining(`Skipping bus definition file '${USER_DIR}/bad.yml'`)
+      expect.stringContaining(`Skipping bus definition file '${path.join(USER_DIR, 'bad.yml')}'`)
     );
   });
 

@@ -1,0 +1,2 @@
+# Text files have LF line endings on every system, as tests and templates expect.
+* text=auto eol=lf

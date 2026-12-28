@@ -173,6 +173,21 @@ describe('appendProposals', () => {
     expect(text).not.toContain('# exclude');
   });
 
+  it('writes the vendor files of a Windows install with forward slashes', () => {
+    const vendor = {
+      files: ['C:\\Xilinx\\2024.2\\unisim_VCOMP.vhd'],
+      setting: 'ipcraft.vivado.installDirs',
+      version: '2024.2',
+    };
+    const text = appendProposals(
+      '',
+      [missing({ name: 'unisim' })],
+      new Set(),
+      new Map([['unisim', vendor]])
+    );
+    expect(text).toContain("# files = ['C:/Xilinx/2024.2/unisim_VCOMP.vhd']");
+  });
+
   it('prefers vendor install files and names their setting', () => {
     const text = appendProposals('', [missing({ name: 'unisim' })], new Set(), UNISIM_FILES);
     expect(text).toContain('# Path from ipcraft.vivado.installDirs (2024.2):');

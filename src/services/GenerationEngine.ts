@@ -16,6 +16,7 @@ import { readBaseline, writeBaselines } from '../generator/generationBaseline';
 import { WebviewStagingBridge } from '../providers/WebviewStagingBridge';
 import { getGeneratedArtifactsEmitter } from './GeneratedArtifactsEmitter';
 import { CONFIG_KEY_IPCRAFT_GENERATE } from '../utils/configKeys';
+import { relativePosixPath } from '../utils/fsHelpers';
 import type { IpcraftIssue } from '../shared/issues';
 import { ensureRegisterSetsReleased } from './versioning/RegisterSetReleaseService';
 
@@ -344,7 +345,7 @@ async function updateFileSetsInYaml(
     const doc = YAML.parseDocument(document.getText());
     const yamlRelativeFiles = writtenFiles.map((file) => {
       const absolutePath = path.join(outputBaseDir, file);
-      return path.relative(baseDir, absolutePath);
+      return relativePosixPath(baseDir, absolutePath);
     });
 
     const currentData = doc.toJSON() as Record<string, unknown>;

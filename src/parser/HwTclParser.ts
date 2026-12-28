@@ -7,6 +7,7 @@ import {
   reconcileObservedBusPorts,
   type NormalizedBusLibrary,
 } from '../shared/busContracts';
+import { relativePosixPath } from '../utils/fsHelpers';
 import { resolveVendor } from '../utils/resolveVendor';
 import { titleCaseIdentifier } from '../utils/titleCase';
 import { BUS_VLNV } from '../shared/busVlnv';
@@ -238,7 +239,9 @@ function normalizeFilesetFilePath(line: string, baseDir: string): string {
   if (path.isAbsolute(filePath)) {
     return line;
   }
-  return line.replace(m[0], `PATH ${path.resolve(baseDir, filePath)}`);
+  // In Tcl a "\" starts an escape and a space ends an unquoted word.
+  const absPath = path.resolve(baseDir, filePath).replace(/\\/g, '/');
+  return line.replace(m[0], () => `PATH "${absPath}"`);
 }
 
 export async function flattenTclContent(
@@ -772,7 +775,7 @@ export function parseHwTclContent(
     seenMappedNames.add(mappedName);
 
     const files = fsData.files.map((f) => ({
-      path: path.relative(outputDir, path.resolve(tclDir, f.filePath)),
+      path: relativePosixPath(outputDir, path.resolve(tclDir, f.filePath)),
       type: FILE_TYPE_MAP[f.lang] ?? 'unknown',
       managed: false,
     }));

@@ -9,6 +9,7 @@ import {
   parseParameterValue,
 } from './VhdlParser';
 import { IP_CORE_FORMAT_VERSION } from '../shared/ipCoreFormat';
+import { relativePosixPath } from '../utils/fsHelpers';
 import { parse as parseWidthExpr, stripRedundantOuterParens } from '../shared/widthExprAst';
 
 interface VerilogParsedParameter extends ParsedParameter {
@@ -134,7 +135,7 @@ export async function parseVerilogFile(
     });
   }
 
-  const relPath = path.relative(outputDir, filePath);
+  const relPath = relativePosixPath(outputDir, filePath);
   yamlData.fileSets = [
     {
       name: 'RTL_Sources',

@@ -22,11 +22,13 @@ describe('handleGenerateRequest register-set versioning', () => {
   const postMessage = jest.fn();
   let generateAll: jest.Mock;
 
+  const updateDocument = jest.fn();
+
   const run = (): Promise<void> =>
     handleGenerateRequest({
       logger: { info: jest.fn(), error: jest.fn() } as unknown as Logger,
       resourceRoots: { templatesDir: '/templates' } as ResourceRoots,
-      documentManager: {} as DocumentManager,
+      documentManager: { updateDocument } as unknown as DocumentManager,
       document,
       webview: { postMessage } as unknown as vscode.Webview,
       message: {},
@@ -63,5 +65,19 @@ describe('handleGenerateRequest register-set versioning', () => {
 
     expect(generateAll).toHaveBeenCalledTimes(1);
     expect(generateAll).toHaveBeenCalledWith('/proj/core.ip.yml', '/out', expect.anything());
+  });
+
+  it('records the generated files in fileSets with forward slashes', async () => {
+    (ensureRegisterSetsReleased as jest.Mock).mockResolvedValue({ proceed: true });
+    generateAll.mockResolvedValue({ success: true, files: { 'rtl/core.vhd': 'x' } });
+    updateDocument.mockResolvedValue({ type: 'applied' });
+    (document.getText as jest.Mock).mockReturnValue('vlnv: {}\n');
+
+    await run();
+
+    expect(updateDocument).toHaveBeenCalledWith(
+      document,
+      expect.stringContaining('path: ../out/rtl/core.vhd\n')
+    );
   });
 });

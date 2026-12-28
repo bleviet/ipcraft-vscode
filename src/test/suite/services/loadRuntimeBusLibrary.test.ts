@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.isolateModules needs synchronous require */
+import * as path from 'path';
 import type * as VscodeType from 'vscode';
 import type { ResourceRoots } from '../../../services/ResourceRoots';
 import type { LoadedBusDefinitionSources } from '../../../services/BusLibraryService';
@@ -178,7 +179,7 @@ describe('loadRuntimeBusLibrary caching', () => {
       await m.runtime.loadRuntimeBusLibrary(roots, uri);
       expect(create).toHaveBeenCalledTimes(1);
       const pattern = create.mock.calls[0][0] as { base: { fsPath: string }; pattern: string };
-      expect(pattern.base.fsPath).toBe('/shared/buses');
+      expect(pattern.base.fsPath).toBe(path.resolve('/shared/buses'));
       expect(pattern.pattern).toBe('**/*.{yml,yaml}');
 
       changeHandlers[0]();

@@ -42,6 +42,16 @@ describe('planIpPackage', () => {
     expect(plan.warnings).toEqual([]);
   });
 
+  it('packages a path saved with the separator of the OS with forward slashes', async () => {
+    const ip = await put(
+      'ip/a.ip.yml',
+      `${vlnv('a')}fileSets:\n  - files:\n      - path: ${path.join('rtl', 'a.vhd')}\n`
+    );
+    await put('ip/rtl/a.vhd', 'entity a;');
+    const { entries } = await planIpPackage(ip);
+    expect(text(entries, 'a.ip.yml')).toContain('path: rtl/a.vhd\n');
+  });
+
   it('moves an external fileset file under deps/ and preserves comments and hex', async () => {
     const ip = await put(
       'ip/a.ip.yml',
@@ -224,17 +234,17 @@ describe('planIpPackage edge cases', () => {
     const ip = await put('ip/a.ip.yml', `${vlnv('a')}useBusLibrary: ../lib\n`);
     await put('real/y.yml', 'y');
     await put('lib/x.yml', 'x');
-    await fs.symlink(path.join(tmp, 'real'), path.join(tmp, 'lib/linked'));
+    await fs.symlink(path.join(tmp, 'real'), path.join(tmp, 'lib/linked'), 'junction');
     expect(text((await planIpPackage(ip)).entries, 'deps/lib/linked/y.yml')).toBe('y');
-    await fs.symlink(path.join(tmp, 'nowhere'), path.join(tmp, 'lib/broken'));
+    await fs.symlink(path.join(tmp, 'nowhere'), path.join(tmp, 'lib/broken'), 'junction');
     await expect(planIpPackage(ip)).rejects.toThrow(/Not found: .*broken/);
   });
 
   it('copies two links to the same folder instead of flagging a loop', async () => {
     const ip = await put('ip/a.ip.yml', `${vlnv('a')}useBusLibrary: ../lib\n`);
     await put('lib/s/f.yml', 'f');
-    await fs.symlink(path.join(tmp, 'lib/s'), path.join(tmp, 'lib/k1'));
-    await fs.symlink(path.join(tmp, 'lib/s'), path.join(tmp, 'lib/k2'));
+    await fs.symlink(path.join(tmp, 'lib/s'), path.join(tmp, 'lib/k1'), 'junction');
+    await fs.symlink(path.join(tmp, 'lib/s'), path.join(tmp, 'lib/k2'), 'junction');
     const { entries } = await planIpPackage(ip);
     expect(text(entries, 'deps/lib/k1/f.yml')).toBe('f');
     expect(text(entries, 'deps/lib/k2/f.yml')).toBe('f');
@@ -243,8 +253,8 @@ describe('planIpPackage edge cases', () => {
   it('fails fast and clearly on symlink loops in a bus library', async () => {
     const ip = await put('ip/a.ip.yml', `${vlnv('a')}useBusLibrary: ../lib\n`);
     await put('lib/x.yml', 'x');
-    await fs.symlink(path.join(tmp, 'lib'), path.join(tmp, 'lib/loop1'));
-    await fs.symlink(path.join(tmp, 'lib'), path.join(tmp, 'lib/loop2'));
+    await fs.symlink(path.join(tmp, 'lib'), path.join(tmp, 'lib/loop1'), 'junction');
+    await fs.symlink(path.join(tmp, 'lib'), path.join(tmp, 'lib/loop2'), 'junction');
     const started = Date.now();
     const err = (await planIpPackage(ip).catch((e: Error) => e)) as Error;
     expect(Date.now() - started).toBeLessThan(5000);

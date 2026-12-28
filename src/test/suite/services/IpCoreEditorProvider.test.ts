@@ -165,6 +165,19 @@ describe('IpCoreEditorProvider export image wiring', () => {
     expect(posted).toContainEqual({ type: 'exportOptions', options: stored });
   });
 
+  it('sends the chosen files relative to the document with forward slashes', async () => {
+    const { posted, send } = setup();
+    (vscode.window.showOpenDialog as jest.Mock).mockResolvedValue([
+      { fsPath: path.normalize('/ws/maps/regs.mm.yml') },
+    ]);
+    await send({ type: 'selectFiles' });
+    expect(posted).toContainEqual({
+      type: 'filesSelected',
+      files: ['maps/regs.mm.yml'],
+      memoryMapNames: {},
+    });
+  });
+
   it('routes exportImage to the host with the bus library the editor resolved', async () => {
     const { send, exportIpCore, library, document } = setup();
     const message = { type: 'exportImage', options: DEFAULT_EXPORT_OPTIONS, view: {} };

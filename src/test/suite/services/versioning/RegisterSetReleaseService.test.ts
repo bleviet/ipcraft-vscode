@@ -1,3 +1,4 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { ensureRegisterSetsReleased } from '../../../../services/versioning/RegisterSetReleaseService';
 import { buildMapReleases } from '../../../../services/versioning/releaseFiles';
@@ -27,8 +28,8 @@ jest.mock('fs/promises', () => ({
   },
 }));
 
-const IP = '/proj/core.ip.yml';
-const MM = '/proj/regs.mm.yml';
+const IP = path.resolve('/proj/core.ip.yml');
+const MM = path.resolve('/proj/regs.mm.yml');
 
 const core = (version: string, memoryMaps = 'memoryMaps:\n  import: regs.mm.yml\n'): string =>
   `# core\napiVersion: '1.3'\nvlnv:\n  vendor: acme\n  library: lib\n  name: core\n  version: ${version}\n  versionScheme: major.minor.patch\n${memoryMaps}`;
@@ -415,7 +416,7 @@ describe('ensureRegisterSetsReleased', () => {
       '        resetValue: $version\n',
       `        resetValue: $version\n${EXTRA}`
     );
-    const second = '/proj/second.mm.yml';
+    const second = path.resolve('/proj/second.mm.yml');
     install({
       [IP]: core('1.4.2', 'memoryMaps:\n  - import: regs.mm.yml\n  - import: second.mm.yml\n'),
       [MM]: changed,
@@ -433,7 +434,7 @@ describe('ensureRegisterSetsReleased', () => {
       '        resetValue: $version\n',
       `        resetValue: $version\n${EXTRA}`
     );
-    const second = '/proj/second.mm.yml';
+    const second = path.resolve('/proj/second.mm.yml');
     install({
       [IP]: core('1.4.1', 'memoryMaps:\n  - import: regs.mm.yml\n  - import: second.mm.yml\n'),
       [MM]: changed,
@@ -480,7 +481,7 @@ describe('ensureRegisterSetsReleased', () => {
     });
 
     it('names every dirty versioned map in the one modal', async () => {
-      const second = '/proj/second.mm.yml';
+      const second = path.resolve('/proj/second.mm.yml');
       install(
         {
           [IP]: core('1.4.1', 'memoryMaps:\n  - import: regs.mm.yml\n  - import: second.mm.yml\n'),
@@ -588,7 +589,9 @@ describe('ensureRegisterSetsReleased', () => {
 
       expect(showError()).toHaveBeenCalledWith(
         expect.stringMatching(
-          /^Register-set versioning failed: .*rejected the edit of \/proj\/regs\.mm\.yml\. core\.ip\.yml was changed to version 1\.5\.0 and is unsaved\.$/
+          new RegExp(
+            `^Register-set versioning failed: .*rejected the edit of ${MM.replace(/[\\.]/g, '\\$&')}\\. core\\.ip\\.yml was changed to version 1\\.5\\.0 and is unsaved\\.$`
+          )
         )
       );
       expect(store.save).not.toHaveBeenCalled();
@@ -768,7 +771,7 @@ describe('ensureRegisterSetsReleased', () => {
         {
           [IP]: core('1.4.1', 'memoryMaps:\n  - import: regs.mm.yml\n  - import: other.mm.yml\n'),
           [MM]: 'name: PLAIN\naddressBlocks: []\n',
-          '/proj/other.mm.yml': map().replace('CSR_MAP', 'OTHER_MAP'),
+          [path.resolve('/proj/other.mm.yml')]: map().replace('CSR_MAP', 'OTHER_MAP'),
         },
         { dirty: [MM], disk: { [MM]: gated(map()) } }
       );
@@ -779,7 +782,7 @@ describe('ensureRegisterSetsReleased', () => {
     });
 
     it('after saving that map, the gate and the plan see the saved text', async () => {
-      const other = '/proj/other.mm.yml';
+      const other = path.resolve('/proj/other.mm.yml');
       const store = install(
         {
           [IP]: core('1.4.1', 'memoryMaps:\n  - import: regs.mm.yml\n  - import: other.mm.yml\n'),
@@ -798,7 +801,7 @@ describe('ensureRegisterSetsReleased', () => {
     });
 
     it('after saving, a gate error that is only in the saved text blocks every history write', async () => {
-      const other = '/proj/other.mm.yml';
+      const other = path.resolve('/proj/other.mm.yml');
       const store = install(
         {
           [IP]: core('1.4.1', 'memoryMaps:\n  - import: regs.mm.yml\n  - import: other.mm.yml\n'),
