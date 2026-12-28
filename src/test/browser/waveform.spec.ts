@@ -1237,7 +1237,7 @@ test('labels many rows with two letters, and does not scroll', async ({ page }) 
   await page.keyboard.press(last[0]);
   await expect(labels(page)).toHaveText(partners);
   await expect(labelStatus(page)).toContainText('second letter');
-  // Inside a group there is room beside the names.
+  // There is room beside the names.
   const { x, y, width } = (await labels(page).last().boundingBox())!;
   const nameBoxes = await page
     .locator('.wave-signal-name')
@@ -1644,9 +1644,9 @@ test('shows the channels of a bus interface as groups inside the module', async 
     (await waves(page).getByText(text, { exact: true }).boundingBox())!.x -
     (await waves(page).boundingBox())!.x;
   expect(await left('u_axi4')).toBe(24);
-  expect(await left('aclk')).toBe(24);
+  expect(await left('aclk')).toBe(40);
   expect(await left('Write address')).toBe(40);
-  expect(await left('m_axi_awaddr')).toBe(40);
+  expect(await left('m_axi_awaddr')).toBe(56);
 
   await row(page, 'Write address').click();
   await expect(selectedRows(page)).toHaveCount(4);

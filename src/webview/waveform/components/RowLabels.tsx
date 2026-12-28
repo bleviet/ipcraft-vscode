@@ -28,8 +28,6 @@ export function RowLabels({ shown, nameWidth }: RowLabelsProps) {
           <span
             key={key}
             className="wave-label"
-            // One letter without padding fits in front of a name outside any group.
-            data-tight={nameStart < 12}
             style={{
               top: HEADER_HEIGHT + index * ROW_HEIGHT,
               // Right before the name, or over its start where the column has no room for that.

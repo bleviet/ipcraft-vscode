@@ -42,5 +42,5 @@ export async function drag(page: Page, from: Locator, to: [number, number]): Pro
 export const TOP = 0.2;
 export const BOTTOM = 0.8;
 /** The first level of names, and the one in a group. */
-export const OUTSIDE = 8;
-export const INSIDE = 24;
+export const OUTSIDE = 24;
+export const INSIDE = 40;

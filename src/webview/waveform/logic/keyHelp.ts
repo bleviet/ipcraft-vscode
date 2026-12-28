@@ -44,6 +44,7 @@ export const KEY_HELP: readonly KeyHelpSection[] = [
     ['Move through time', mouse('Wheel', 'Shift'), mouse('Middle drag')],
     ['Move through time, on the ruler or slider', mouse('Wheel')],
     ['Scroll the rows', mouse('Wheel')],
+    ['Go to the start of a group by its pinned header', mouse('Click')],
     ['Move rows by their name or value', mouse('Drag')],
     ['Rename a group or divider', mouse('Double-click')],
     ['Open the menu of a row or signal', mouse('Right-click')],

@@ -4,6 +4,8 @@ import { paintWaves } from '../canvas/paintWaves';
 import { useCursorDrag } from '../hooks/useCursorDrag';
 import { usePanDrag } from '../hooks/usePanDrag';
 import { usePalette } from '../hooks/usePalette';
+import type { PinnedGroups } from '../logic/pinnedGroups';
+import { HEADER_HEIGHT } from '../logic/rowGeometry';
 import { stepsPerPixel } from '../logic/viewport';
 import { wavePointAt, type WavePoint } from '../logic/wavePoint';
 import type { WaveRows } from '../logic/waveRows';
@@ -17,6 +19,8 @@ interface WavePaneProps {
   scrollerRef: React.RefObject<HTMLDivElement>;
   view: WaveView;
   rows: WaveRows;
+  /** The headers to keep in view. */
+  pinnedGroups: PinnedGroups;
   timescale: WaveTimescale;
   /** Shows in the place of the waves while there are no rows. */
   emptyWaves: React.ReactNode;
@@ -34,6 +38,7 @@ export function WavePane({
   scrollerRef,
   view,
   rows,
+  pinnedGroups,
   timescale,
   emptyWaves,
   onPress,
@@ -45,7 +50,9 @@ export function WavePane({
   const pointOf = (event: React.MouseEvent<HTMLElement>): WavePoint => {
     const { left, top } = event.currentTarget.getBoundingClientRect();
     const { viewport, width } = view;
-    const shown = { rows, scrollTop: scrollerRef.current?.scrollTop ?? 0, viewport, width };
+    const scrollTop = scrollerRef.current?.scrollTop ?? 0;
+    const pinned = pinnedGroups.at(scrollTop, event.currentTarget.clientHeight - HEADER_HEIGHT);
+    const shown = { rows, pinned, scrollTop, viewport, width };
     return wavePointAt(shown, event.clientX - left, event.clientY - top);
   };
   const cursorDrag = useCursorDrag({ view, pointOf, onPress });
@@ -62,20 +69,23 @@ export function WavePane({
       const canvas = canvasRef.current;
       const pane = paneRef.current;
       if (waves && canvas && pane && palette) {
+        const scrollTop = scrollerRef.current?.scrollTop ?? 0;
+        const height = pane.clientHeight;
         const scene = {
           rows,
+          pinned: pinnedGroups.at(scrollTop, height - HEADER_HEIGHT),
           timescale,
           viewport: view.viewport,
-          scrollTop: scrollerRef.current?.scrollTop ?? 0,
+          scrollTop,
           width: view.width,
-          height: pane.clientHeight,
+          height,
         };
         paintWaves(canvas, scene, palette, window.devicePixelRatio);
       }
     });
     view.repaint();
     return removePainter;
-  }, [view, rows, timescale, palette, paneRef, scrollerRef]);
+  }, [view, rows, pinnedGroups, timescale, palette, paneRef, scrollerRef]);
 
   useEffect(() => {
     const pane = paneRef.current;

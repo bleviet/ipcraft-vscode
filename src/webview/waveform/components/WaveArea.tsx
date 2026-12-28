@@ -1,4 +1,11 @@
-import React, { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import type { WaveTimescale } from '../../../shared/messages/waveform';
 import type { MenuPosition } from '../../shared/hooks/useClampedMenuPosition';
@@ -12,16 +19,14 @@ import { MIN_COLUMN_WIDTH, type ColumnWidths } from '../logic/columnWidths';
 import type { Place } from '../logic/moveEntries';
 import type { RunHierarchy } from '../logic/nextRun';
 import { movedText } from '../logic/movedText';
+import { createPinnedGroups, NO_PINNED_GROUPS, rowsInView } from '../logic/pinnedGroups';
 import {
   HEADER_HEIGHT,
-  isRowInView,
   nameIndent,
   ROW_HEIGHT,
   scrollToRow,
-  visibleRows,
   type RowRange,
 } from '../logic/rowGeometry';
-import { collapsedState } from '../logic/rowEntries';
 import { activeEntry, type RowList, type RowListAction } from '../logic/rowList';
 import { isLabelsKey, isMenuKey, waveKeyAction, type WaveAction } from '../logic/waveKeys';
 import type { WavePoint } from '../logic/wavePoint';
@@ -100,19 +105,21 @@ export function WaveArea({
   const { renaming, reveal } = list;
   const latest = useRef({ list, rows });
   latest.current = { list, rows };
+  const groups = useMemo(() => createPinnedGroups(list.rows), [list.rows]);
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     if (scroller && reveal.first !== -1) {
       const viewHeight = scroller.clientHeight - HEADER_HEIGHT;
       const { first, last } = reveal;
-      const top = scrollToRow(first, scroller.scrollTop, viewHeight, ROW_HEIGHT, last);
+      const scrollTo = (from: number, row: number, end: number): number =>
+        scrollToRow(row, from, viewHeight, ROW_HEIGHT, end, groups.coverAbove(row, viewHeight));
+      const top = scrollTo(scroller.scrollTop, first, last);
       // The headers above the active row may leave it no place.
-      scroller.scrollTop = scrollToRow(rows.active, top, viewHeight, ROW_HEIGHT);
+      scroller.scrollTop = scrollTo(top, rows.active, rows.active);
     }
   }, [reveal]);
 
-  useHeldScroll(scrollerRef, list);
   useWaveWheel({ areaRef, scrollerRef, paneRef, view });
 
   const focusGrid = useCallback(() => gridRef.current?.focus({ preventScroll: true }), [gridRef]);
@@ -132,26 +139,19 @@ export function WaveArea({
   // The drag is here, so that the panel and the toolbar do not render with each move of it.
   useImperativeHandle(pressSignalsRef, () => drag.onPressSignals, [drag.onPressSignals]);
 
-  const rowsInView = (): number[] => {
+  // Nothing may cover the places to drop at.
+  const pinnedGroups = drag.shown ? NO_PINNED_GROUPS : groups;
+  useHeldScroll(scrollerRef, list, pinnedGroups);
+
+  const findRowsInView = (): number[] => {
     const { scrollTop, clientHeight } = scrollerRef.current!;
-    const viewHeight = clientHeight - HEADER_HEIGHT;
-    const { first, end } = visibleRows(scrollTop, viewHeight, ROW_HEIGHT, rows.count);
-    const inView: number[] = [];
-    for (let index = first; index < end; index++) {
-      if (isRowInView(index, scrollTop, viewHeight, ROW_HEIGHT)) {
-        inView.push(index);
-      }
-    }
-    return inView;
+    return rowsInView(groups, scrollTop, clientHeight - HEADER_HEIGHT, rows.count);
   };
 
   const showLabels = (): void =>
     labels.show(
-      rowsInView().map((index) => {
-        const { entry, depth } = rows.rowAt(index);
-        // After an arrow a name stands above those of the rows below it.
-        const nameStart = nameIndent(collapsedState(entry) === undefined ? depth : depth + 1);
-        return { key: list.keys[index], index, nameStart };
+      findRowsInView().map((index) => {
+        return { key: list.keys[index], index, nameStart: nameIndent(rows.rowAt(index).depth) };
       })
     );
 
@@ -204,7 +204,7 @@ export function WaveArea({
     } else if (action) {
       event.preventDefault();
       // The user must see what goes, or would not know that there is something to undo.
-      const isUnseen = action.type === 'remove' && !rowsInView().some(rows.isSelected);
+      const isUnseen = action.type === 'remove' && !findRowsInView().some(rows.isSelected);
       onAction(isUnseen ? { type: 'reveal' } : action);
     } else if (event.key === ' ') {
       // Held down: the browser would scroll the rows.
@@ -245,6 +245,7 @@ export function WaveArea({
               view={view}
               entries={list.entries}
               rows={rows}
+              pinnedGroups={pinnedGroups}
               renaming={renaming === null ? -1 : list.keys.indexOf(renaming)}
               nameWidth={nameWidth}
               valueWidth={valueWidth}
@@ -263,6 +264,7 @@ export function WaveArea({
               scrollerRef={scrollerRef}
               view={view}
               rows={rows}
+              pinnedGroups={pinnedGroups}
               timescale={timescale}
               emptyWaves={emptyWaves}
               onPress={onPress}
