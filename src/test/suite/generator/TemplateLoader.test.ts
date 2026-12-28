@@ -258,6 +258,72 @@ describe('TemplateLoader', () => {
     }
   );
 
+  it('tcl_quoted filter always double-quotes and escapes Tcl metacharacters', () => {
+    const quoted = (value: unknown) => loader.renderString('{{ value | tcl_quoted }}', { value });
+
+    expect(quoted('word')).toBe('"word"');
+    expect(quoted('two words')).toBe('"two words"');
+    expect(quoted('say "hi" $x [exit 1] a\\b')).toBe('"say \\"hi\\" \\$x \\[exit 1] a\\\\b"');
+    expect(quoted('ends in \\')).toBe('"ends in \\\\"');
+    expect(quoted('')).toBe('""');
+    expect(quoted(null)).toBe('""');
+    expect(quoted(undefined)).toBe('""');
+  });
+
+  describe('altera_hw_tcl module properties', () => {
+    const SPECIAL = 'The "fast" core $x [exit 1] C:\\ip';
+    const SPECIAL_TCL = '"The \\"fast\\" core \\$x \\[exit 1] C:\\\\ip"';
+
+    function moduleProperty(property: string, context: Record<string, unknown>): string {
+      const result = loader.render('altera_hw_tcl.j2', { entity_name: 'my_core', ...context });
+      const prefix = `set_module_property ${property} `;
+      const lines = result.split('\n').filter((line) => line.startsWith(prefix));
+      expect(lines).toHaveLength(1);
+      return lines[0].slice(prefix.length);
+    }
+
+    it.each([
+      ['DESCRIPTION', { description: SPECIAL }],
+      ['AUTHOR', { author: SPECIAL, vendor: 'acme' }],
+      ['AUTHOR', { author: '', vendor: SPECIAL }],
+      ['DISPLAY_NAME', { display_name: SPECIAL }],
+    ])('escapes Tcl-special characters in %s (%j)', (property, context) => {
+      expect(moduleProperty(property, context)).toBe(SPECIAL_TCL);
+    });
+
+    it.each([
+      [
+        'DESCRIPTION',
+        { description: "It's plain; {text} #1, 50%" },
+        `"It's plain; {text} #1, 50%"`,
+      ],
+      ['DESCRIPTION', { description: 'Word' }, '"Word"'],
+      ['DESCRIPTION', {}, '""'],
+      ['DESCRIPTION', { description: null }, '""'],
+      ['AUTHOR', { author: 'Jane', vendor: 'acme' }, '"Jane"'],
+      ['AUTHOR', { author: '', vendor: 'acme' }, '"acme"'],
+      ['AUTHOR', {}, '""'],
+      ['DISPLAY_NAME', { display_name: 'Core' }, '"Core"'],
+      ['DISPLAY_NAME', {}, '"My Core"'],
+    ])('keeps plain text and defaults of %s unchanged (%j)', (property, context, expected) => {
+      expect(moduleProperty(property, context)).toBe(expected);
+    });
+
+    it('is read back as the original text by the _hw.tcl importer', () => {
+      const generated = loader.render('altera_hw_tcl.j2', {
+        entity_name: 'my_core',
+        description: SPECIAL,
+        author: SPECIAL,
+      });
+      const imported = yaml.load(
+        parseHwTclContent(generated, '/tmp/my_core_hw.tcl', {
+          busLibrary: builtinBusLibrary(),
+        }).yamlText
+      );
+      expect(imported).toMatchObject({ description: SPECIAL, vlnv: { vendor: SPECIAL } });
+    });
+  });
+
   describe('altera_hw_tcl parameter GUI', () => {
     function renderParameters(ipCore: Record<string, unknown>): string {
       const generics = buildGenerics(normalizeIpCoreData(ipCore));

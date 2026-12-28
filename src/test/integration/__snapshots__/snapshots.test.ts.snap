@@ -37424,7 +37424,7 @@ package require qsys
 # -----------------------------------------------------------------------------
 # Module Properties
 # -----------------------------------------------------------------------------
-set_module_property DESCRIPTION "Sixteen-channel ADC front end with banked per-channel registers. The CHANNEL array has sixteen instances but occupies one 16-byte address window: software writes a channel number to CHANNEL_SEL.INDEX and then accesses that channel's registers in the window. See "Create a banked register array" in docs/memory_map_spec.md.
+set_module_property DESCRIPTION "Sixteen-channel ADC front end with banked per-channel registers. The CHANNEL array has sixteen instances but occupies one 16-byte address window: software writes a channel number to CHANNEL_SEL.INDEX and then accesses that channel's registers in the window. See \\"Create a banked register array\\" in docs/memory_map_spec.md.
 "
 set_module_property NAME banked_channels
 set_module_property VERSION 1.0.0
@@ -37550,7 +37550,7 @@ package require qsys
 # -----------------------------------------------------------------------------
 # Module Properties
 # -----------------------------------------------------------------------------
-set_module_property DESCRIPTION "Sixteen-channel ADC front end with banked per-channel registers. The CHANNEL array has sixteen instances but occupies one 16-byte address window: software writes a channel number to CHANNEL_SEL.INDEX and then accesses that channel's registers in the window. See "Create a banked register array" in docs/memory_map_spec.md.
+set_module_property DESCRIPTION "Sixteen-channel ADC front end with banked per-channel registers. The CHANNEL array has sixteen instances but occupies one 16-byte address window: software writes a channel number to CHANNEL_SEL.INDEX and then accesses that channel's registers in the window. See \\"Create a banked register array\\" in docs/memory_map_spec.md.
 "
 set_module_property NAME banked_channels
 set_module_property VERSION 1.0.0

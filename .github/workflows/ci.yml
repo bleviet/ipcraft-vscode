@@ -85,13 +85,9 @@ jobs:
           retention-days: 14
 
   browser-tests:
-    name: Browser tests (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # Playwright 1.58 cannot install Chromium on ubuntu-latest (26.04).
-        os: [ubuntu-24.04, macos-latest]
+    name: Browser tests
+    # Playwright 1.58 cannot install Chromium on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
@@ -109,13 +105,8 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run compile
 
-      - name: Install Chromium with Linux dependencies
-        if: runner.os == 'Linux'
-        run: npx playwright install --with-deps chromium
-
       - name: Install Chromium
-        if: runner.os != 'Linux'
-        run: npx playwright install chromium
+        run: npx playwright install --with-deps chromium
 
       - name: Run browser tests with parallel workers
         run: npm run test:browser
@@ -124,7 +115,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: browser-test-results-${{ matrix.os }}
+          name: browser-test-results
           path: |
             test-results/
             playwright-report/

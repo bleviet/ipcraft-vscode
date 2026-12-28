@@ -158,6 +158,13 @@ export class TemplateLoader {
       return `"${toTclQuotedString(text)}"`;
     });
 
+    // Formats free text as a Tcl word that is always double-quoted and escaped (unlike `tcl_word`,
+    // which leaves plain tokens bare).
+    this.env.addFilter(
+      'tcl_quoted',
+      (value: unknown) => `"${toTclQuotedString(String(value ?? ''))}"`
+    );
+
     // Repeats `char` `count` times (clamped to >= 0). Used to build VHDL
     // zero-pad bit-string literals inline, e.g. "0" | repeat(2) -> "00".
     this.env.addFilter('repeat', (char: unknown, count: unknown) => {

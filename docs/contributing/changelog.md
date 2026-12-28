@@ -24,6 +24,10 @@ entry to the release notes.
 
 - **cocotb Makefile for GHDL.** `cocotb_makefile.j2` sets `COCOTB_HDL_TIMEPRECISION ?= 1fs` for the engine that writes GHW. Root cause of times 1,000 times too small: cocotb passes `--time-resolution=ps` to GHDL (mcode), and GHW has no field for the resolution.
 
+### Fixed
+
+- **Unescaped free text in `_hw.tcl`.** Root cause: `altera_hw_tcl.j2` wrote `description`, `author` (or `vendor`) and `display_name` as they are between double quotes, so a `"` ended the Tcl word (`banked_channels` failed the Quartus stub validation), and Tcl would have substituted `$name` and run `[command]`. The new template filter `tcl_quoted` (`TemplateLoader.ts`, beside `tcl_word`) always quotes and escapes with `toTclQuotedString`; text without `\`, `"`, `$` or `[` renders as before. Tests: `TemplateLoader.test.ts`.
+
 ## [1.8.0] - 2026-12-01
 
 ### Added

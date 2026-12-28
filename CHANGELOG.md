@@ -16,6 +16,10 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 
 - **Generated cocotb Makefiles run GHDL with time steps of 1 fs.** cocotb uses 1 ps by default, but a `.ghw` waveform does not always say so, and viewers such as GTKWave then show times 1,000 times too small. To keep 1 ps, run `make COCOTB_HDL_TIMEPRECISION=1ps`. For a Makefile you already have, add `COCOTB_HDL_TIMEPRECISION ?= 1fs` above its `include` line.
 
+### Fixed
+
+- **Platform Designer `_hw.tcl` with special characters in the description or author.** Double quotes, `$`, `[` and backslashes in the description, the author, the vendor or the display name of an IP core now produce valid Tcl, so Platform Designer can load the component. Before, a description with double quotes stopped it with "extra characters after close-quote".
+
 ## [1.8.0] - 2026-12-01
 
 ### Added
