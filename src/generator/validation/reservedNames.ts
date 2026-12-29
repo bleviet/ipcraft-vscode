@@ -5,7 +5,7 @@
  * Fields and scalar registers get the suffix `_reg` instead (`vhdlIdent`, `svIdent`), which is an
  * error only if the new name is already taken. Pure; IpCoreScaffolder reports the result.
  */
-import { hdlLanguageFromPath } from '../../utils/compilationOrder';
+import { isHdlFileOf } from '../../utils/compilationOrder';
 import { hdlIdent, isReservedWord, svIdent, vhdlIdent } from '../templateFilters';
 import type { HdlLanguage } from '../types';
 
@@ -107,11 +107,7 @@ export function checkHdlNames(
   language: HdlLanguage,
   generatedPaths: readonly string[]
 ): string | undefined {
-  const generatesLanguage = generatedPaths.some((generatedPath) => {
-    const fileLanguage = hdlLanguageFromPath(generatedPath);
-    return fileLanguage !== undefined && (fileLanguage === 'vhdl') === (language === 'vhdl');
-  });
-  if (!generatesLanguage) {
+  if (!generatedPaths.some((generatedPath) => isHdlFileOf(generatedPath, language))) {
     return undefined;
   }
   const names = interfaceNames(context);

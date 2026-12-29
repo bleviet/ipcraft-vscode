@@ -40,6 +40,7 @@ import {
   CONTRACT_VERSION,
   checkPackApiVersion,
   checkPackRequirements,
+  packLanguageWarning,
 } from './contract';
 import type { TemplateContext } from './contract';
 import { BUS_REGISTRY } from './buses/builtin';
@@ -94,6 +95,19 @@ export async function applyExecutableMode(fullPath: string, logger: Logger): Pro
 const SIM_PREFIXES = ['tb/', 'sim/', 'simulation/', 'testbench/', 'test/'];
 const isSimulationPath = (p: string): boolean =>
   SIM_PREFIXES.some((prefix) => p.startsWith(prefix));
+
+/** The rendered target of a rule, or the target as it is written if it cannot be rendered. */
+function renderTarget(
+  loader: TemplateLoader,
+  target: string,
+  context: Record<string, unknown>
+): string {
+  try {
+    return loader.renderString(target, context);
+  } catch {
+    return target;
+  }
+}
 
 export class IpCoreScaffolder {
   private readonly logger: Logger;
@@ -253,6 +267,15 @@ export class IpCoreScaffolder {
           };
 
       if (includeVhdl) {
+        const ruleTargets = pack.files.map((rule) => renderTarget(packLoader, rule.target, rtlCtx));
+        const languageWarning = packLanguageWarning(
+          pack,
+          ruleTargets.filter((target) => !isSimulationPath(target)),
+          hdlLanguage
+        );
+        if (languageWarning) {
+          warnings.push(languageWarning);
+        }
         for (const rule of pack.files) {
           if (!packLoader.evaluateCondition(rule.condition, rtlCtx)) {
             continue;

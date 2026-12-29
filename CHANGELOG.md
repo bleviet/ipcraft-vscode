@@ -22,6 +22,7 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 ### Changed
 
 - **Generated cocotb Makefiles run GHDL with time steps of 1 fs.** cocotb uses 1 ps by default, but a `.ghw` waveform does not always say so, and viewers such as GTKWave then show times 1,000 times too small. To keep 1 ps, run `make COCOTB_HDL_TIMEPRECISION=1ps`. For a Makefile you already have, add `COCOTB_HDL_TIMEPRECISION ?= 1fs` above its `include` line.
+- **Warning when a scaffold pack has no HDL for the chosen language.** Generating SystemVerilog with a pack that has only VHDL templates (or the other way round) reported success, although the core got no HDL in that language. VS Code, `ipcraft generate` and `ipcraft verify` now show a warning that names the pack and the language. To get an error instead, list the languages of the pack in `requirements.hdlLanguages` of its `scaffold.yml`.
 
 ### Fixed
 

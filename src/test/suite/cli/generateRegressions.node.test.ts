@@ -387,3 +387,109 @@ describe('bug 4: packs of the workspace on the command line', () => {
     expect(result.files).toContain('rtl/dut.vhd');
   });
 });
+
+describe('bug 5: a pack without HDL for the selected language', () => {
+  it('gives a warning that names the pack and the language', async () => {
+    const pack = writeWorkspacePack('team', VHDL_ONLY);
+    const result = await generate(writeCore({}), 'systemverilog', pack);
+    expect(result.success).toBe(true);
+    const warnings = (result.warnings ?? []).join('\n');
+    expect(warnings).toMatch(/\bteam\b/);
+    expect(warnings).toMatch(/systemverilog/i);
+    expect(warnings).toContain('requirements.hdlLanguages');
+  });
+
+  it('guard: no such warning if the pack has HDL for the language', async () => {
+    const pack = writeWorkspacePack('team', VHDL_ONLY);
+    const result = await generate(writeCore({}), 'vhdl', pack);
+    expect((result.warnings ?? []).join('\n')).not.toContain('requirements.hdlLanguages');
+  });
+
+  it('verify gives the warning, too', async () => {
+    writeWorkspacePack('team', VHDL_ONLY);
+    const ipYamlPath = writeCore({ scaffoldPack: 'team' });
+    const generatedDir = path.dirname(ipYamlPath);
+    const check = await runCliVerify(
+      { ipYamlPath, generatedDir, targets: [], hdlLanguage: 'systemverilog' },
+      roots
+    );
+    expect((check.warnings ?? []).join('\n')).toContain('requirements.hdlLanguages');
+  });
+
+  it('a testbench of the pack in the selected language is not HDL of the core', async () => {
+    const testbench = VHDL_ONLY.replace('rtl/{{ name }}.vhd', 'tb/{{ name }}_tb.sv');
+    const pack = writeWorkspacePack('team', VHDL_ONLY + testbench);
+    const result = await generate(writeCore({}), 'systemverilog', pack);
+    expect((result.warnings ?? []).join('\n')).toContain('requirements.hdlLanguages');
+  });
+
+  const rule = (target: string, condition = 'true') =>
+    `  - source: "top.vhdl.j2"\n    target: "${target}"\n    condition: "${condition}"\n`;
+
+  it.each([
+    ['has no HDL at all', rule('docs/{{ name }}.md')],
+    [
+      'takes the extension from the language',
+      rule("rtl/{{ name }}.{{ 'sv' if is_systemverilog else 'vhd' }}"),
+    ],
+    [
+      'has HDL for the language that this core does not need',
+      VHDL_ONLY + rule('rtl/{{ name }}_regs.sv', 'has_memory_mapped_slave'),
+    ],
+    [
+      'has a target that cannot be rendered in a rule that is not used',
+      VHDL_ONLY + rule('rtl/{{ name | unknown_filter }}.sv', 'has_memory_mapped_slave'),
+    ],
+  ])('guard: no warning if the pack %s', async (_case, files) => {
+    const pack = writeWorkspacePack('team', files);
+    const result = await generate(writeCore({}), 'systemverilog', pack);
+    expect(result.error).toBeUndefined();
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('guard: no warning if the only HDL file belongs to the user (managed: false)', async () => {
+    const pack = writeWorkspacePack('team', VHDL_ONLY);
+    const ipYamlPath = writeCore({});
+    fs.appendFileSync(
+      ipYamlPath,
+      'fileSets: [{ name: RTL, files: [{ path: rtl/dut.vhd, type: vhdl, managed: false }] }]\n'
+    );
+    const result = await generate(ipYamlPath, 'vhdl', pack);
+    expect(result.files).not.toContain('rtl/dut.vhd');
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('guard: no warning if the run does not generate HDL', async () => {
+    const pack = writeWorkspacePack('team', VHDL_ONLY);
+    const logger = new Logger('test');
+    const scaffolder = new IpCoreScaffolder(
+      logger,
+      new TemplateLoader(logger, roots.templatesDir),
+      roots
+    );
+    const ipYamlPath = writeCore({});
+    const result = await scaffolder.generateAll(ipYamlPath, outDir(ipYamlPath), {
+      scaffoldPack: pack,
+      hdlLanguage: 'systemverilog',
+      includeVhdl: false,
+      targets: ['quartus'],
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.warnings).toEqual([]);
+  });
+
+  it.each(
+    fs
+      .readdirSync(roots.builtinPacksDir)
+      .flatMap((pack) =>
+        LANGS.flatMap((lang) =>
+          [true, false].map((slave): [string, Lang, boolean] => [pack, lang, slave])
+        )
+      )
+  )('guard: no warning for %s, %s, with a slave: %s', async (pack, lang, slave) => {
+    const register = slave ? { name: 'CTRL', field: 'ENABLE' } : undefined;
+    const result = await generate(writeCore({ register }), lang, pack);
+    expect(result.error).toBeUndefined();
+    expect((result.warnings ?? []).join('\n')).not.toContain('requirements.hdlLanguages');
+  });
+});

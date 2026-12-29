@@ -1,3 +1,4 @@
+import { hdlLanguageFromPath, isHdlFileOf } from '../../utils/compilationOrder';
 import type { HdlLanguage, ScaffoldPack } from '../types';
 
 export interface PackRequirementsInput {
@@ -63,6 +64,29 @@ export function checkPackRequirements(pack: ScaffoldPack, input: PackRequirement
         reasons.map((reason) => `  - ${reason}`).join('\n')
     );
   }
+}
+
+/**
+ * A warning for a pack that has rules for HDL files, but none in `language`, or undefined.
+ * `targets` are the rendered targets of all its rules without the simulation files. The files a run
+ * writes do not tell this: a rule may not apply to the core, or its file may belong to the user.
+ */
+export function packLanguageWarning(
+  pack: ScaffoldPack,
+  targets: readonly string[],
+  language: HdlLanguage
+): string | undefined {
+  if (
+    !targets.some((target) => hdlLanguageFromPath(target) !== undefined) ||
+    targets.some((target) => isHdlFileOf(target, language))
+  ) {
+    return undefined;
+  }
+  return (
+    `Scaffold pack '${pack.name}' has HDL templates, but none for '${language}', so the core gets ` +
+    `no HDL in this language. Choose another HDL language or another pack. A pack that lists its ` +
+    `languages in requirements.hdlLanguages of its scaffold.yml stops with an error instead.`
+  );
 }
 
 function formatList(values: string[]): string {

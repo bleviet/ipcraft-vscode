@@ -1,4 +1,4 @@
-import { checkPackRequirements } from '../../../generator/contract';
+import { checkPackRequirements, packLanguageWarning } from '../../../generator/contract';
 import type { ScaffoldPack, ScaffoldPackRequirements } from '../../../generator/types';
 
 function makePack(requirements?: ScaffoldPackRequirements): ScaffoldPack {
@@ -92,5 +92,30 @@ describe('checkPackRequirements', () => {
     expect(error?.message).toContain('requires HDL language');
     expect(error?.message).toContain('requires bus type');
     expect(error?.message).toContain('requires no memory-mapped slave interface');
+  });
+});
+
+describe('packLanguageWarning', () => {
+  it.each([
+    ['systemverilog', ['rtl/dut.vhd', 'docs/dut.md']],
+    ['systemverilog', ['rtl/dut.VHDL']],
+    ['vhdl', ['rtl/dut.sv']],
+    ['vhdl', ['rtl/dut.v', 'rtl/dut.vh']],
+  ] as const)('warns when %s is generated and the pack has only %j', (language, targets) => {
+    const warning = packLanguageWarning(makePack(), targets, language);
+    expect(warning).toContain("'avalon-pack'");
+    expect(warning).toContain(`'${language}'`);
+    expect(warning).toContain('requirements.hdlLanguages');
+  });
+
+  it.each([
+    ['systemverilog', ['rtl/dut.vhd', 'rtl/dut.sv']],
+    ['systemverilog', ['rtl/dut.v']],
+    ['systemverilog', ['rtl/dut.vhd', 'rtl/dut.svh']],
+    ['vhdl', ['rtl/dut.sv', 'rtl/dut.vhdl']],
+    ['vhdl', ['docs/dut.md', 'sw/dut.h', 'Makefile']],
+    ['vhdl', []],
+  ] as const)('gives no warning for %s and a pack with %j', (language, targets) => {
+    expect(packLanguageWarning(makePack(), targets, language)).toBeUndefined();
   });
 });

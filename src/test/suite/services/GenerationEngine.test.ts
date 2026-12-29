@@ -294,6 +294,29 @@ describe('runGenerator (issue #195)', () => {
     expect(showStaging).not.toHaveBeenCalled();
   });
 
+  it('shows the warnings of a run without files, which has no staging view', async () => {
+    generateAll.mockResolvedValue({
+      success: true,
+      ipCoreName: 'preview_endian',
+      generatedContents: {},
+      warnings: ['The pack has no HDL for this language.'],
+    });
+    const showStaging = jest.spyOn(StagingPanel, 'show');
+    const showWarning = jest.spyOn(vscode.window, 'showWarningMessage');
+
+    await runGenerator(
+      {} as ResourceRoots,
+      {} as vscode.ExtensionContext,
+      { fsPath: ipCorePath } as vscode.Uri,
+      tmpDir,
+      { targets: [], silent: true },
+      'Generating HDL...'
+    );
+
+    expect(showStaging).not.toHaveBeenCalled();
+    expect(showWarning).toHaveBeenCalledWith('The pack has no HDL for this language.');
+  });
+
   describe('generation baseline and staging actions (issue #236)', () => {
     const baselinePath = (rel: string) => path.join(tmpDir, '.ipcraft', 'baseline', rel);
     const run = (updateYaml = false) =>

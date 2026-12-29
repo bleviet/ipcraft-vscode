@@ -24,6 +24,7 @@ entry to the release notes.
 
 - **VS Code 1.100 is the minimum (was 1.80).** `engines.vscode`, `@types/vscode` and the smoke tests in CI and in the release workflow use 1.100.0. The extension host then has Node 20 instead of Node 16. The own SHA-256 stays, because it has to be synchronous and also runs in the webview, and so does the cast for `TabInputTextMerge`, which the typings of 1.100 do not have either.
 - **cocotb Makefile for GHDL.** `cocotb_makefile.j2` sets `COCOTB_HDL_TIMEPRECISION ?= 1fs` for the engine that writes GHW. Root cause of times 1,000 times too small: cocotb passes `--time-resolution=ps` to GHDL (mcode), and GHW has no field for the resolution.
+- **Warning for a scaffold pack without HDL for the selected language.** `packLanguageWarning` (`contract/requirements.ts`) compares the targets of all rules of the pack with the language, not the written files, because a rule may not apply to a core or its file may be `managed: false`. `IpCoreScaffolder.generateAll` adds it to `GenerateResult.warnings` when `includeVhdl` is set. `runGenerator` (`GenerationEngine.ts`) shows the warnings as notifications when a run has no files, because there is no staging view then. The language comparison is shared with `checkHdlNames` (`isHdlFileOf`, `utils/compilationOrder.ts`). Tests: `packRequirements.test.ts`, `GenerationEngine.test.ts`, `generateRegressions.node.test.ts` ("bug 5").
 
 ### Fixed
 
