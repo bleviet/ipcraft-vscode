@@ -30,7 +30,14 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import { spawnSync, SpawnSyncReturns } from 'child_process';
-import { generateFixtures, alteraFixtures, hwTclFiles, Fixture, FIXTURE_BASE } from './generator';
+import {
+  generateFixtures,
+  alteraFixtures,
+  hwTclFiles,
+  withAxiProtectionPorts,
+  Fixture,
+  FIXTURE_BASE,
+} from './generator';
 import { guardTier2 } from './tier';
 
 const REPO_ROOT = path.resolve(__dirname, '../../..');
@@ -214,7 +221,7 @@ it('all Altera _hw.tcl files pass Platform Designer stub validation', () => {
   }
 });
 
-it('all Altera _hw.tcl files pass Platform Designer BFM testbench validation', () => {
+it('all Altera _hw.tcl files pass Platform Designer BFM testbench validation', async () => {
   if (guardQuartusToolset()) {
     return;
   }
@@ -239,7 +246,16 @@ it('all Altera _hw.tcl files pass Platform Designer BFM testbench validation', (
     }
   }
 
-  const tclPaths = alteras.flatMap((f) => hwTclFiles(f)).map((p) => p.replace(REPO_ROOT, '/work'));
+  // Platform Designer rejects many AXI4 interfaces without AWPROT and ARPROT. The generator
+  // warns about these cores; with the ports it recommends they have to pass.
+  const needsPorts = (f: Fixture) => f.warnings.some((warning) => warning.includes('AWPROT'));
+  const fixtures = await Promise.all(
+    alteras.map(async (f) => (needsPorts(f) ? withAxiProtectionPorts(f) : f))
+  );
+  expect(alteras.filter(needsPorts).length).toBeGreaterThan(0);
+  expect(fixtures.filter(needsPorts)).toEqual([]);
+
+  const tclPaths = fixtures.flatMap((f) => hwTclFiles(f)).map((p) => p.replace(REPO_ROOT, '/work'));
 
   if (tclPaths.length === 0) {
     throw new Error('Altera fixtures exist but hwTclFiles() returned nothing');
@@ -252,6 +268,9 @@ it('all Altera _hw.tcl files pass Platform Designer BFM testbench validation', (
       '--rm',
       '--user',
       `${process.getuid!()}:${process.getgid!()}`,
+      // In the image only the group root can read the AXI4 and AXI4-Stream BFMs (mentor_vip_ae).
+      '--group-add',
+      '0',
       '-v',
       `${REPO_ROOT}:/work`,
       '-v',

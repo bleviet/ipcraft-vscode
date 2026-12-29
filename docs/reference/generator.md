@@ -96,6 +96,25 @@ settings. Commands may ask for a missing part or device.
 Project creation is a separate choice. For example, Vivado packaging can be
 generated without creating an out-of-context synthesis project.
 
+Platform Designer requires some AXI signals that are optional in IPCraft, and
+stops with `Missing required signal(s): awprot, arprot` without them:
+
+| Interface | Signals | Quartus 21.1.1 | Quartus 25.1 |
+|---|---|---|---|
+| AXI4-Lite slave | `AWPROT`, `ARPROT` | Required | Optional |
+| AXI4-Lite master | `AWPROT`, `ARPROT` | Required | Required |
+| AXI4 master | `AWPROT`, `ARPROT`, `WLAST` | Required | Required |
+
+IPCraft shows a warning when it generates a `_hw.tcl` without them. Add the
+signals to the interface in the `.ip.yml` and generate the core again:
+
+```yaml
+useOptionalPorts: [AWPROT, ARPROT]
+```
+
+The signals are then ports of the top level, too. The generated register
+interface does not use them.
+
 ## Bus selection
 
 The generator uses the memory-mapped interface linked through `memoryMapRef`.

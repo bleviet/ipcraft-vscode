@@ -637,3 +637,40 @@ describe('bug 6: SystemVerilog fields named like a method, which Quartus rejects
     expect((await generate(meterCore('FIRST_REG'), 'vhdl')).error).toBeUndefined();
   });
 });
+
+describe('AXI4-Lite in older versions of Platform Designer, which need AWPROT and ARPROT', () => {
+  const axi = (optionalPorts = '') => `
+  - name: s_axi
+    type: ipcraft:busif:axi4_lite:1.0
+    mode: slave
+    physicalPrefix: s_axi_
+    associatedClock: clk
+    associatedReset: rst${optionalPorts}`;
+  const withPorts = axi('\n    useOptionalPorts: [AWPROT, ARPROT]');
+  const warningsFor = async (interfaces: string, targets: string[]) => {
+    const ipYamlPath = writeCore({ interfaces });
+    const result = await runCliGenerate(
+      {
+        ipYamlPath,
+        outDir: outDir(ipYamlPath),
+        targets,
+        hdlLanguage: 'vhdl',
+        scaffoldPack: 'builtin-ipcraft',
+      },
+      roots
+    );
+    expect(result.error).toBeUndefined();
+    return result.warnings ?? [];
+  };
+
+  it('warns with the line to add, and is silent when the line is there', async () => {
+    expect(await warningsFor(axi(), ['quartus'])).toEqual([
+      expect.stringContaining('s_axi: useOptionalPorts: [AWPROT, ARPROT]'),
+    ]);
+    expect(await warningsFor(withPorts, ['quartus'])).toEqual([]);
+  });
+
+  it('is silent without the Quartus target', async () => {
+    expect(await warningsFor(axi(), ['vivado'])).toEqual([]);
+  });
+});

@@ -33,6 +33,8 @@ import { checkHdlNames } from './validation/reservedNames';
 import { buildVersionTemplateContext, ipCoreVersionInfo } from './versionContext';
 import { IpCoreSchemaValidationError, loadIpCoreData } from './loadIpCore';
 import { sortByCompilationOrder, hdlLanguageFromPath } from '../utils/compilationOrder';
+import { platformDesignerPortWarnings } from '../services/toolchains/platformDesignerPorts';
+import { mapBusTypeToAltera } from '../services/toolchains/QuartusToolchain';
 import { getToolchain } from '../services/toolchains/registry';
 import { generateTestbenchFiles, DEFAULT_FRAMEWORK, DEFAULT_ENGINE } from './testbench';
 import {
@@ -391,6 +393,13 @@ export class IpCoreScaffolder {
         }
         const isVivado = targetId === 'vivado';
         const isQuartus = targetId === 'quartus';
+        if (isQuartus) {
+          warnings.push(
+            ...platformDesignerPortWarnings(context.expanded_bus_interfaces ?? [], (type) =>
+              mapBusTypeToAltera(type, this.busLibrary!)
+            )
+          );
+        }
         const includeProject =
           (isVivado && (options.includeVivadoProject ?? false)) ||
           (isQuartus && (options.includeQuartusProject ?? false));
