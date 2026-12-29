@@ -1,7 +1,8 @@
 {# Names of registers in the SystemVerilog aggregate structs, shared by pkg.sv.j2, register_file.sv.j2 #}
 {# and core.sv.j2. A type register of a register array (reg.array) is a member of an array of its #}
 {# element struct (group array: reg.array.member is the register inside the element) or an array of #}
-{# its own struct (flat array). Names of arrays and of their members go through hdl_ident. -#}
+{# its own struct (flat array). Names of arrays and of their members go through hdl_ident, #}
+{# names of scalar registers through sv_ident. -#}
 {# ref: path of register reg in the aggregate root (regs, regs_in, regs_out); suffix selects the _pulse, #}
 {# _clear or _val member, idx the instance of an array register -#}
 {% macro ref(root, reg, suffix, idx) -%}
@@ -10,7 +11,7 @@
 {%- elif reg.array -%}
 {{ root }}.{{ (reg.name | lower ~ suffix) | hdl_ident }}[{{ idx }}]
 {%- else -%}
-{{ root }}.{{ reg.name | lower }}{{ suffix }}
+{{ root }}.{{ (reg.name | lower ~ suffix) | sv_ident }}
 {%- endif -%}
 {%- endmacro %}
 {# decl: member declaration of register reg in an aggregate struct or in the element struct of its array -#}
@@ -20,6 +21,6 @@
 {%- elif reg.array -%}
 {{ reg.name | lower }}{{ suffix }}_t [C_ARR_{{ reg.array.name | upper }}_COUNT-1:0] {{ (reg.name | lower ~ suffix) | hdl_ident }};
 {%- else -%}
-{{ reg.name | lower }}{{ suffix }}_t {{ reg.name | lower }}{{ suffix }};
+{{ reg.name | lower }}{{ suffix }}_t {{ (reg.name | lower ~ suffix) | sv_ident }};
 {%- endif -%}
 {%- endmacro %}

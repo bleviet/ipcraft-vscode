@@ -83,9 +83,9 @@ package {{ entity_name }}_pkg;
   typedef struct packed {
 {% for field in rec_fields %}
 {% if field.width == 1 %}
-    logic        {{ field.name | lower }};  // bit {{ field.offset }}
+    logic        {{ field.name | lower | sv_ident }};  // bit {{ field.offset }}
 {% else %}
-    logic [{{ field.width - 1 }}:0] {{ field.name | lower }};  // bits {{ field.offset + field.width - 1 }}:{{ field.offset }}
+    logic [{{ field.width - 1 }}:0] {{ field.name | lower | sv_ident }};  // bits {{ field.offset + field.width - 1 }}:{{ field.offset }}
 {% endif %}
 {% endfor %}
   } {{ reg.name | lower }}_t;
@@ -96,9 +96,9 @@ package {{ entity_name }}_pkg;
     slv = '0;
 {% for field in rec_fields %}
 {% if field.width == 1 %}
-    slv[{{ field.offset }}] = reg_in.{{ field.name | lower }};
+    slv[{{ field.offset }}] = reg_in.{{ field.name | lower | sv_ident }};
 {% else %}
-    slv[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = reg_in.{{ field.name | lower }};
+    slv[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = reg_in.{{ field.name | lower | sv_ident }};
 {% endif %}
 {% endfor %}
     return slv;
@@ -109,9 +109,9 @@ package {{ entity_name }}_pkg;
     {{ reg.name | lower }}_t reg_out;
 {% for field in rec_fields %}
 {% if field.width == 1 %}
-    reg_out.{{ field.name | lower }} = slv[{{ field.offset }}];
+    reg_out.{{ field.name | lower | sv_ident }} = slv[{{ field.offset }}];
 {% else %}
-    reg_out.{{ field.name | lower }} = slv[{{ field.offset + field.width - 1 }}:{{ field.offset }}];
+    reg_out.{{ field.name | lower | sv_ident }} = slv[{{ field.offset + field.width - 1 }}:{{ field.offset }}];
 {% endif %}
 {% endfor %}
     return reg_out;
@@ -174,9 +174,9 @@ package {{ entity_name }}_pkg;
   typedef struct packed {
 {% for field in reg.val_fields %}
 {% if field.width == 1 %}
-    logic        {{ field.name | lower }};  // hardware-driven, read-only in {{ reg.name }}
+    logic        {{ field.name | lower | sv_ident }};  // hardware-driven, read-only in {{ reg.name }}
 {% else %}
-    logic [{{ field.width - 1 }}:0] {{ field.name | lower }};  // hardware-driven, read-only in {{ reg.name }}
+    logic [{{ field.width - 1 }}:0] {{ field.name | lower | sv_ident }};  // hardware-driven, read-only in {{ reg.name }}
 {% endif %}
 {% endfor %}
   } {{ reg.name | lower }}_val_t;

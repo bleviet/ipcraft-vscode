@@ -130,6 +130,23 @@ A wrapper of your own that sets `G_REG_WRITE => true` must hold `wr_addr`,
 `wr_data` and `wr_strb` stable until the register write and must account for
 the extra cycle.
 
+## Reserved words
+
+Names from the YAML that are reserved words of the generated language (VHDL-2008
+or SystemVerilog-2017) are handled by what they name:
+
+| Name | Result |
+|---|---|
+| Field, or register outside an indexed or banked array | Gets the suffix `_reg` in the HDL: field `INPUT` is `regs_in.ctrl.input_reg` in SystemVerilog, and stays `input` in VHDL, where it is not reserved |
+| Array and the registers inside it, when generated with array types | Gets the suffix `_reg` for a word of either language (see [Register arrays](#register-arrays)) |
+| Core, clock, reset, port, parameter | Generation stops with an error that has all such names, because they are the interface of the core |
+
+Names with a prefix or suffix, such as `input_pulse` or `C_REG_SELECT_ADDR`, are
+valid and stay. Documentation, vendor files and tests keep the names of the YAML.
+Generation also stops when a new name is already taken, for example with the
+fields `INPUT` and `INPUT_REG` in one register. The names are checked only when
+the run generates HDL files, so hand-written HDL can still be packaged.
+
 ## Register arrays
 
 A register array (`count` greater than 1) is a group of registers or a single
@@ -220,6 +237,7 @@ condition compares the selector field with `k`.
 
 A register inside a group array whose name is a reserved word of VHDL or
 SystemVerilog, such as `PARAMETER`, becomes the record member `parameter_reg`.
+Its fields follow the rule for fields in [Reserved words](#reserved-words).
 
 An array is indexed only when the indexed shape describes the same address map
 as the flat one. It stays unrolled, with the flat names (`CHANNEL_0_GAIN`, ...)

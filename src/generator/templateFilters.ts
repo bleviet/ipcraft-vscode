@@ -3,6 +3,7 @@
  * templates. Kept free of any nunjucks/Environment dependency so each filter
  * can be unit tested directly; TemplateLoader registers them.
  */
+import type { HdlLanguage } from './types';
 
 /**
  * Split an identifier into its constituent words, handling camelCase,
@@ -97,7 +98,7 @@ export function latexescape(value: unknown): string {
   return str.replace(/[\\&%$#_{}~^]/g, (ch) => LATEX_ESCAPES[ch] ?? ch);
 }
 
-const VHDL_RESERVED_WORDS =
+const VHDL_WORD_LIST =
   'abs access after alias all and architecture array assert assume assume_guarantee attribute ' +
   'begin block body buffer bus case component configuration constant context cover default ' +
   'disconnect downto else elsif end entity exit fairness file for force function generate ' +
@@ -108,7 +109,7 @@ const VHDL_RESERVED_WORDS =
   'sra srl strong subtype then to transport type unaffected units until use variable vmode ' +
   'vprop vunit wait when while with xnor xor';
 
-const SYSTEMVERILOG_RESERVED_WORDS =
+const SYSTEMVERILOG_WORD_LIST =
   'accept_on alias always always_comb always_ff always_latch and assert assign assume automatic ' +
   'before begin bind bins binsof bit break buf bufif0 bufif1 byte case casex casez cell chandle ' +
   'checker class clocking cmos config const constraint context continue cover covergroup ' +
@@ -132,10 +133,17 @@ const SYSTEMVERILOG_RESERVED_WORDS =
   'use uwire var vectored virtual void wait wait_order wand weak weak0 weak1 while wildcard ' +
   'wire with within wor xnor xor';
 
-/** Reserved in VHDL-2008 or SystemVerilog-2017, lower case: one mapping serves both languages. */
-const HDL_RESERVED_WORDS = new Set(
-  `${VHDL_RESERVED_WORDS} ${SYSTEMVERILOG_RESERVED_WORDS}`.split(' ')
-);
+/** Reserved in VHDL-2008, lower case. */
+const VHDL_RESERVED_WORDS = new Set(VHDL_WORD_LIST.split(' '));
+/** Reserved in SystemVerilog-2017, lower case. */
+const SYSTEMVERILOG_RESERVED_WORDS = new Set(SYSTEMVERILOG_WORD_LIST.split(' '));
+
+/** VHDL ignores case; the keywords of SystemVerilog are lower case only, so `INPUT` is a valid name. */
+export function isReservedWord(name: string, language: HdlLanguage): boolean {
+  return language === 'vhdl'
+    ? VHDL_RESERVED_WORDS.has(name.toLowerCase())
+    : SYSTEMVERILOG_RESERVED_WORDS.has(name);
+}
 
 /**
  * A name usable as a record or struct member, signal or parameter name in VHDL and in
@@ -144,7 +152,22 @@ const HDL_RESERVED_WORDS = new Set(
  */
 export function hdlIdent(value: unknown): string {
   const name = String(value ?? '');
-  return HDL_RESERVED_WORDS.has(name.toLowerCase()) ? `${name}_reg` : name;
+  const word = name.toLowerCase();
+  return VHDL_RESERVED_WORDS.has(word) || SYSTEMVERILOG_RESERVED_WORDS.has(word)
+    ? `${name}_reg`
+    : name;
+}
+
+/** Like `hdlIdent`, but only for the words reserved in VHDL, e.g. "SIGNAL" -> "SIGNAL_reg". */
+export function vhdlIdent(value: unknown): string {
+  const name = String(value ?? '');
+  return isReservedWord(name, 'vhdl') ? `${name}_reg` : name;
+}
+
+/** Like `hdlIdent`, but only for the words reserved in SystemVerilog, e.g. "input" -> "input_reg". */
+export function svIdent(value: unknown): string {
+  const name = String(value ?? '');
+  return isReservedWord(name, 'systemverilog') ? `${name}_reg` : name;
 }
 
 /**

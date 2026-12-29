@@ -24,6 +24,7 @@ import {
   vendorVersionWarning,
 } from './validation/versionDiagnostics';
 import { checkSelectorsForGeneration } from './validation/selectorDiagnostics';
+import { checkHdlNames } from './validation/reservedNames';
 import { buildVersionTemplateContext, ipCoreVersionInfo } from './versionContext';
 import { IpCoreSchemaValidationError, loadIpCoreData } from './loadIpCore';
 import { sortByCompilationOrder, hdlLanguageFromPath } from '../utils/compilationOrder';
@@ -267,6 +268,10 @@ export class IpCoreScaffolder {
             executableTargets.add(relativePath);
           }
         }
+      }
+      const nameError = checkHdlNames(rtlCtx, hdlLanguage, Object.keys(files));
+      if (nameError) {
+        return { success: false, error: nameError };
       }
 
       // ── Testbench ──────────────────────────────────────────────────────────

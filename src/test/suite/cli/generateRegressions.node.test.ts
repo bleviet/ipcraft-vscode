@@ -6,6 +6,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { runCliGenerate, type CliGenerateResult } from '../../../cli/generate';
+import { IpCoreScaffolder } from '../../../generator/IpCoreScaffolder';
+import { TemplateLoader } from '../../../generator/TemplateLoader';
 import { BusLibraryService } from '../../../services/BusLibraryService';
 import { devResourceRoots } from '../../../services/ResourceRoots';
 import { Logger } from '../../../utils/Logger';
@@ -16,6 +18,7 @@ jest.mock('../../../services/BusLibraryService', () => ({ BusLibraryService: jes
 
 type Lang = 'vhdl' | 'systemverilog';
 const LANGS: Lang[] = ['vhdl', 'systemverilog'];
+const EXT = { vhdl: 'vhd', systemverilog: 'sv' } as const;
 const roots = devResourceRoots(path.resolve(__dirname, '../../../..'));
 
 let workspace: string;
@@ -133,6 +136,109 @@ async function generated(options: CoreOptions, lang: Lang, file: string): Promis
   expect(result.error).toBeUndefined();
   return fs.readFileSync(path.join(outDir(ipYamlPath), file), 'utf8');
 }
+
+/** The names of the members of all records (VHDL) or structs (SystemVerilog) of a package. */
+function memberNames(source: string, lang: Lang): string[] {
+  const block =
+    lang === 'vhdl'
+      ? /\brecord\b([\s\S]*?)\bend record\b/gi
+      : /\bstruct packed \{([\s\S]*?)\n\s*\}/g;
+  const member = lang === 'vhdl' ? /^\s*(\w+)\s*:/gm : /^\s*\w+(?:\s*\[[^\]]*\])*\s+(\w+)\s*;/gm;
+  return [...source.matchAll(block)].flatMap((b) =>
+    [...b[1].matchAll(member)].map((m) => m[1].toLowerCase())
+  );
+}
+
+describe('bug 1: reserved words as names of fields and registers', () => {
+  // Words of one language and of both, as in image_enhance, cam_frame_writer and hdmi_preview.
+  it.each<[Lang, string]>([
+    ['systemverilog', 'INPUT'],
+    ['systemverilog', 'INT'],
+    ['systemverilog', 'OR'],
+    ['vhdl', 'SIGNAL'],
+    ['vhdl', 'OR'],
+  ])('%s: a field named %s gets a valid name', async (lang, field) => {
+    const register = { name: 'CTRL', field };
+    const pkg = await generated({ register }, lang, `rtl/dut_pkg.${EXT[lang]}`);
+    const names = memberNames(pkg, lang);
+    expect(names).toContain('ctrl');
+    expect(names).not.toContain(field.toLowerCase());
+  });
+
+  it.each<[Lang, string]>([
+    ['vhdl', 'SELECT'],
+    ['systemverilog', 'LOGIC'],
+  ])('%s: a register named %s gets a valid name', async (lang, name) => {
+    const register = { name, field: 'EN' };
+    const pkg = await generated({ register }, lang, `rtl/dut_pkg.${EXT[lang]}`);
+    const names = memberNames(pkg, lang);
+    expect(names).toContain('en');
+    expect(names).not.toContain(name.toLowerCase());
+  });
+
+  it.each<[Lang, string]>([
+    ['vhdl', 'INPUT'],
+    ['systemverilog', 'SIGNAL'],
+  ])(
+    'guard: %s keeps a field named %s, reserved only in the other language',
+    async (lang, field) => {
+      const register = { name: 'CTRL', field };
+      const pkg = await generated({ register }, lang, `rtl/dut_pkg.${EXT[lang]}`);
+      expect(memberNames(pkg, lang)).toContain(field.toLowerCase());
+    }
+  );
+});
+
+describe('bug 1: reserved words in the interface of the core', () => {
+  it.each<[Lang, string, string, CoreOptions]>([
+    ['vhdl', 'port', 'signal', { ports: '{ name: signal, direction: in, width: 1 }' }],
+    ['systemverilog', 'port', 'input', { ports: '{ name: input, direction: in, width: 1 }' }],
+    ['vhdl', 'clock', 'wait', { clock: 'wait' }],
+    ['systemverilog', 'clock', 'wait', { clock: 'wait' }],
+    [
+      'vhdl',
+      'parameter',
+      'BUFFER',
+      { parameters: '{ name: BUFFER, dataType: integer, value: 4 }' },
+    ],
+    ['vhdl', 'core', 'register', { name: 'register' }],
+  ])('%s: a %s named %s is an error that names it', async (lang, _kind, word, options) => {
+    const result = await generate(writeCore(options), lang);
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(new RegExp(`\\b${word}\\b`, 'i'));
+    expect(result.error).toMatch(/reserved/i);
+  });
+
+  it('a port of a conduit without a prefix is an error, too', async () => {
+    const interfaces = `
+  - name: tx
+    type: ipcraft:busif:conduit:1.0
+    mode: conduit
+    conduitPorts:
+      - { name: signal, direction: out, width: 1 }`;
+    const result = await generate(writeCore({ interfaces }), 'vhdl');
+    expect(result.error).toMatch(/port 'signal' is a reserved word/);
+  });
+
+  it('guard: packaging without HDL files is not checked', async () => {
+    const scaffolder = new IpCoreScaffolder(
+      new Logger('test'),
+      new TemplateLoader(new Logger('test'), roots.templatesDir),
+      roots
+    );
+    const ipYamlPath = writeCore({ ports: '{ name: signal, direction: in, width: 1 }' });
+    const options = { targets: ['quartus'], includeVhdl: false, dryRun: true };
+    const result = await scaffolder.generateAll(ipYamlPath, outDir(ipYamlPath), options);
+    expect(result.error).toBeUndefined();
+    expect(Object.keys(result.generatedContents ?? {})).toContain('altera/dut_hw.tcl');
+  });
+
+  it('guard: a port reserved only in the other language is accepted', async () => {
+    const ports = '{ name: input, direction: in, width: 1 }';
+    const result = await generate(writeCore({ ports }), 'vhdl');
+    expect(result.success).toBe(true);
+  });
+});
 
 describe('bug 2: address units of Platform Designer', () => {
   it.each(LANGS)('%s: a master with byte addresses has SYMBOLS', async (lang) => {

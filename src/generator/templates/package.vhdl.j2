@@ -79,9 +79,9 @@ package {{ entity_name }}_pkg is
   type t_reg_{{ reg.name | lower }} is record
 {% for field in rec_fields %}
 {% if field.width == 1 %}
-    {{ field.name | lower }} : std_logic;  -- bit {{ field.offset }}
+    {{ field.name | lower | vhdl_ident }} : std_logic;  -- bit {{ field.offset }}
 {% else %}
-    {{ field.name | lower }} : std_logic_vector({{ field.width - 1 }} downto 0);  -- bits {{ field.offset + field.width - 1 }}:{{ field.offset }}
+    {{ field.name | lower | vhdl_ident }} : std_logic_vector({{ field.width - 1 }} downto 0);  -- bits {{ field.offset + field.width - 1 }}:{{ field.offset }}
 {% endif %}
 {% endfor %}
   end record;
@@ -89,9 +89,9 @@ package {{ entity_name }}_pkg is
   constant C_REG_{{ reg.name | upper }}_RESET : t_reg_{{ reg.name | lower }} := (
 {% for field in rec_fields %}
 {% if field.width == 1 %}
-    {{ field.name | lower }} => '{{ field.reset_value | default(0) }}'{{ "," if not loop.last else "" }}
+    {{ field.name | lower | vhdl_ident }} => '{{ field.reset_value | default(0) }}'{{ "," if not loop.last else "" }}
 {% else %}
-    {{ field.name | lower }} => {{ "(others => '0')" if not field.reset_value else "\"" ~ (field.reset_value | bin(field.width)) ~ "\"" }}{{ "," if not loop.last else "" }}
+    {{ field.name | lower | vhdl_ident }} => {{ "(others => '0')" if not field.reset_value else "\"" ~ (field.reset_value | bin(field.width)) ~ "\"" }}{{ "," if not loop.last else "" }}
 {% endif %}
 {% endfor %}
   );
@@ -185,9 +185,9 @@ package {{ entity_name }}_pkg is
   type t_reg_{{ reg.name | lower }}_val is record
 {% for field in reg.val_fields %}
 {% if field.width == 1 %}
-    {{ field.name | lower }} : std_logic;  -- hardware-driven, read-only in {{ reg.name }}
+    {{ field.name | lower | vhdl_ident }} : std_logic;  -- hardware-driven, read-only in {{ reg.name }}
 {% else %}
-    {{ field.name | lower }} : std_logic_vector({{ field.width - 1 }} downto 0);  -- hardware-driven, read-only in {{ reg.name }}
+    {{ field.name | lower | vhdl_ident }} : std_logic_vector({{ field.width - 1 }} downto 0);  -- hardware-driven, read-only in {{ reg.name }}
 {% endif %}
 {% endfor %}
   end record;
@@ -195,9 +195,9 @@ package {{ entity_name }}_pkg is
   constant C_REG_{{ reg.name | upper }}_VAL_RESET : t_reg_{{ reg.name | lower }}_val := (
 {% for field in reg.val_fields %}
 {% if field.width == 1 %}
-    {{ field.name | lower }} => '{{ field.reset_value | default(0) }}'{{ "," if not loop.last else "" }}
+    {{ field.name | lower | vhdl_ident }} => '{{ field.reset_value | default(0) }}'{{ "," if not loop.last else "" }}
 {% else %}
-    {{ field.name | lower }} => {{ "(others => '0')" if not field.reset_value else "\"" ~ (field.reset_value | bin(field.width)) ~ "\"" }}{{ "," if not loop.last else "" }}
+    {{ field.name | lower | vhdl_ident }} => {{ "(others => '0')" if not field.reset_value else "\"" ~ (field.reset_value | bin(field.width)) ~ "\"" }}{{ "," if not loop.last else "" }}
 {% endif %}
 {% endfor %}
   );
@@ -224,7 +224,7 @@ package {{ entity_name }}_pkg is
 {% endif %}
 {% set base_name = (reg.array.member | lower if is_group else reg.name | lower) ~ suffix %}
 {% set _ = out.push({
-  'm': base_name | hdl_ident if reg.array else base_name,
+  'm': base_name | hdl_ident if reg.array else base_name | vhdl_ident,
   't': ("t_reg_" ~ reg.name | lower ~ suffix ~ "_array") if is_flat_array else rtype,
   'r': ("(others => " ~ rreset ~ ")") if is_flat_array else rreset,
   'c': comment
@@ -366,9 +366,9 @@ package body {{ entity_name }}_pkg is
   begin
 {% for field in rec_fields %}
 {% if field.width == 1 %}
-    slv({{ field.offset }}) := reg.{{ field.name | lower }};
+    slv({{ field.offset }}) := reg.{{ field.name | lower | vhdl_ident }};
 {% else %}
-    slv({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := reg.{{ field.name | lower }};
+    slv({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := reg.{{ field.name | lower | vhdl_ident }};
 {% endif %}
 {% endfor %}
     return slv;
@@ -379,9 +379,9 @@ package body {{ entity_name }}_pkg is
   begin
 {% for field in rec_fields %}
 {% if field.width == 1 %}
-    reg.{{ field.name | lower }} := slv({{ field.offset }});
+    reg.{{ field.name | lower | vhdl_ident }} := slv({{ field.offset }});
 {% else %}
-    reg.{{ field.name | lower }} := slv({{ field.offset + field.width - 1 }} downto {{ field.offset }});
+    reg.{{ field.name | lower | vhdl_ident }} := slv({{ field.offset + field.width - 1 }} downto {{ field.offset }});
 {% endif %}
 {% endfor %}
     return reg;

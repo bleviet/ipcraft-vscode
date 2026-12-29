@@ -7,6 +7,8 @@ import {
   ljust,
   latexescape,
   hdlIdent,
+  vhdlIdent,
+  svIdent,
   indentLines,
 } from '../../../generator/templateFilters';
 
@@ -120,6 +122,20 @@ describe('templateFilters', () => {
     it('leaves other names unchanged', () => {
       expect(hdlIdent('gain')).toBe('gain');
       expect(hdlIdent('parameter_x')).toBe('parameter_x');
+    });
+  });
+
+  describe('vhdlIdent and svIdent', () => {
+    it('suffix the words of their own language only', () => {
+      expect([vhdlIdent('signal'), svIdent('signal')]).toEqual(['signal_reg', 'signal']);
+      expect([vhdlIdent('input'), svIdent('input')]).toEqual(['input', 'input_reg']);
+      expect([vhdlIdent('or'), svIdent('or')]).toEqual(['or_reg', 'or_reg']);
+      expect([vhdlIdent('gain'), svIdent('gain')]).toEqual(['gain', 'gain']);
+    });
+
+    it('ignore the case in VHDL only: SystemVerilog keywords are lower case', () => {
+      expect(vhdlIdent('Signal')).toBe('Signal_reg');
+      expect(svIdent('INPUT')).toBe('INPUT');
     });
   });
 

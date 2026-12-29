@@ -17,7 +17,7 @@
 {%- elif reg.array -%}
 {{ root }}.{{ (reg.name | lower ~ suffix) | hdl_ident }}({{ idx }})
 {%- else -%}
-{{ root }}.{{ reg.name | lower }}{{ suffix }}
+{{ root }}.{{ (reg.name | lower ~ suffix) | vhdl_ident }}
 {%- endif -%}
 {%- endmacro %}
 {# wsel: the CPU writes register reg (instance idx of an array element register) -#}
@@ -25,9 +25,9 @@
 {# sel_u: the selector field of a banked array as an unsigned value -#}
 {% macro sel_u(sel) -%}
 {%- if sel.width == 1 -%}
-unsigned'("" & regs.{{ sel.register | lower }}.{{ sel.field | lower }})
+unsigned'("" & regs.{{ sel.register | lower | vhdl_ident }}.{{ sel.field | lower | vhdl_ident }})
 {%- else -%}
-unsigned(regs.{{ sel.register | lower }}.{{ sel.field | lower }})
+unsigned(regs.{{ sel.register | lower | vhdl_ident }}.{{ sel.field | lower | vhdl_ident }})
 {%- endif -%}
 {%- endmacro %}
 --------------------------------------------------------------------------------
@@ -203,7 +203,7 @@ begin
 {% if reg.array %}
   g_{{ reg.name | lower }}_{{ cf.name | lower }}_cos : for k in 0 to C_ARR_{{ reg.array.name | upper }}_COUNT-1 generate
 {% endif %}
-  {{ ind }}{{ reg.name | lower }}_{{ cf.name | lower }}_cos{{ at }} <= '1' when {{ ref('regs_in', reg, '_val', 'k') }}.{{ cf.monitored_field.name | lower }} /= {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow{{ at }} else '0';
+  {{ ind }}{{ reg.name | lower }}_{{ cf.name | lower }}_cos{{ at }} <= '1' when {{ ref('regs_in', reg, '_val', 'k') }}.{{ cf.monitored_field.name | lower | vhdl_ident }} /= {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow{{ at }} else '0';
 {% if reg.array %}
   end generate;
 {% endif %}
@@ -323,7 +323,7 @@ begin
         for k in 0 to C_ARR_{{ reg.array.name | upper }}_COUNT-1 loop
 {% endif %}
 {% for cf in reg.cos_fields %}
-        {{ ind }}{{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow{{ at }} <= {{ ref('regs_in', reg, '_val', 'k') }}.{{ cf.monitored_field.name | lower }};
+        {{ ind }}{{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow{{ at }} <= {{ ref('regs_in', reg, '_val', 'k') }}.{{ cf.monitored_field.name | lower | vhdl_ident }};
 {% endfor %}
 {% if reg.array %}
         end loop;
@@ -343,18 +343,18 @@ begin
 {% for field in ext_flds %}
 {% if field.width == 1 %}
         {{ ind }}if {{ ref('regs_in', reg, '_pulse', 'k') }}.{{ field.name | lower }}_pulse = '1' then
-        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }} <= '1';
+        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower | vhdl_ident }} <= '1';
         {{ ind }}elsif {{ wsel(reg, 'k') }}
         {{ ind }}      and wr_strb_i({{ (field.offset / 8) | int }}) = '1' and wr_data_i({{ field.offset }}) = '1' then
-        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }} <= '0';
+        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower | vhdl_ident }} <= '0';
         {{ ind }}end if;
 {% else %}
         {{ ind }}for i in 0 to {{ field.width - 1 }} loop
         {{ ind }}  if {{ ref('regs_in', reg, '_pulse', 'k') }}.{{ field.name | lower }}_pulse(i) = '1' then
-        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }}(i) <= '1';
+        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower | vhdl_ident }}(i) <= '1';
         {{ ind }}  elsif {{ wsel(reg, 'k') }}
         {{ ind }}        and wr_strb_i(({{ field.offset }} + i) / 8) = '1' and wr_data_i({{ field.offset }} + i) = '1' then
-        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }}(i) <= '0';
+        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower | vhdl_ident }}(i) <= '0';
         {{ ind }}  end if;
         {{ ind }}end loop;
 {% endif %}
@@ -377,18 +377,18 @@ begin
 {% for field in sc_flds %}
 {% if field.width == 1 %}
         {{ ind }}if {{ ref('regs_in', reg, '_clear', 'k') }}.{{ field.name | lower }}_clear = '1' then
-        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }} <= '0';
+        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower | vhdl_ident }} <= '0';
         {{ ind }}elsif {{ wsel(reg, 'k') }}
         {{ ind }}      and wr_strb_i({{ (field.offset / 8) | int }}) = '1' and wr_data_i({{ field.offset }}) = '1' then
-        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }} <= '1';
+        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower | vhdl_ident }} <= '1';
         {{ ind }}end if;
 {% else %}
         {{ ind }}for i in 0 to {{ field.width - 1 }} loop
         {{ ind }}  if {{ ref('regs_in', reg, '_clear', 'k') }}.{{ field.name | lower }}_clear(i) = '1' then
-        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }}(i) <= '0';
+        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower | vhdl_ident }}(i) <= '0';
         {{ ind }}  elsif {{ wsel(reg, 'k') }}
         {{ ind }}        and wr_strb_i(({{ field.offset }} + i) / 8) = '1' and wr_data_i({{ field.offset }} + i) = '1' then
-        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower }}(i) <= '1';
+        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ field.name | lower | vhdl_ident }}(i) <= '1';
         {{ ind }}  end if;
         {{ ind }}end loop;
 {% endif %}
@@ -410,18 +410,18 @@ begin
 {% for cf in reg.cos_fields %}
 {% if cf.width == 1 %}
         {{ ind }}if {{ reg.name | lower }}_{{ cf.name | lower }}_cos{{ at }} = '1' then
-        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ cf.name | lower }} <= '1';
+        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ cf.name | lower | vhdl_ident }} <= '1';
         {{ ind }}elsif {{ wsel(reg, 'k') }}
         {{ ind }}      and wr_strb_i({{ (cf.offset / 8) | int }}) = '1' and wr_data_i({{ cf.offset }}) = '1' then
-        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ cf.name | lower }} <= '0';
+        {{ ind }}  {{ ref('regs', reg, '', 'k') }}.{{ cf.name | lower | vhdl_ident }} <= '0';
         {{ ind }}end if;
 {% else %}
         {{ ind }}for i in 0 to {{ cf.width - 1 }} loop
         {{ ind }}  if {{ reg.name | lower }}_{{ cf.name | lower }}_cos{{ at }} = '1' then
-        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ cf.name | lower }}(i) <= '1';
+        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ cf.name | lower | vhdl_ident }}(i) <= '1';
         {{ ind }}  elsif {{ wsel(reg, 'k') }}
         {{ ind }}        and wr_strb_i(({{ cf.offset }} + i) / 8) = '1' and wr_data_i({{ cf.offset }} + i) = '1' then
-        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ cf.name | lower }}(i) <= '0';
+        {{ ind }}    {{ ref('regs', reg, '', 'k') }}.{{ cf.name | lower | vhdl_ident }}(i) <= '0';
         {{ ind }}  end if;
         {{ ind }}end loop;
 {% endif %}
@@ -441,7 +441,7 @@ begin
 {% if reg.write_fields | length < reg.fields | length %}
             v_wdata := apply_wstrb(to_slv({{ ref('regs', reg, '', widx) }}), wr_data_i, wr_strb_i);
 {% for field in reg.write_fields %}
-            {{ ref('regs', reg, '', widx) }}.{{ field.name | lower }} <= to_{{ reg.name | lower }}(v_wdata).{{ field.name | lower }};
+            {{ ref('regs', reg, '', widx) }}.{{ field.name | lower | vhdl_ident }} <= to_{{ reg.name | lower }}(v_wdata).{{ field.name | lower | vhdl_ident }};
 {% endfor %}
 {% else %}
             v_wdata := apply_wstrb(to_slv({{ ref('regs', reg, '', widx) }}), wr_data_i, wr_strb_i);
@@ -547,21 +547,21 @@ begin
 {% endif %}
 {% elif field.access in ['read-write-1-to-clear', 'read-write-self-clearing'] %}
 {% if field.width == 1 %}
-            v_rd_data({{ field.offset }}) := {{ ref('regs', reg, '', ridx) }}.{{ field.name | lower }};
+            v_rd_data({{ field.offset }}) := {{ ref('regs', reg, '', ridx) }}.{{ field.name | lower | vhdl_ident }};
 {% else %}
-            v_rd_data({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := {{ ref('regs', reg, '', ridx) }}.{{ field.name | lower }};
+            v_rd_data({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := {{ ref('regs', reg, '', ridx) }}.{{ field.name | lower | vhdl_ident }};
 {% endif %}
 {% elif field.access in ['read-only', 'ro'] %}
 {% if field.width == 1 %}
-            v_rd_data({{ field.offset }}) := {{ ref('regs_in', reg, '_val', ridx) }}.{{ field.name | lower }};
+            v_rd_data({{ field.offset }}) := {{ ref('regs_in', reg, '_val', ridx) }}.{{ field.name | lower | vhdl_ident }};
 {% else %}
-            v_rd_data({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := {{ ref('regs_in', reg, '_val', ridx) }}.{{ field.name | lower }};
+            v_rd_data({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := {{ ref('regs_in', reg, '_val', ridx) }}.{{ field.name | lower | vhdl_ident }};
 {% endif %}
 {% elif field.access in ['read-write', 'rw'] %}
 {% if field.width == 1 %}
-            v_rd_data({{ field.offset }}) := {{ ref('regs', reg, '', ridx) }}.{{ field.name | lower }};
+            v_rd_data({{ field.offset }}) := {{ ref('regs', reg, '', ridx) }}.{{ field.name | lower | vhdl_ident }};
 {% else %}
-            v_rd_data({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := {{ ref('regs', reg, '', ridx) }}.{{ field.name | lower }};
+            v_rd_data({{ field.offset + field.width - 1 }} downto {{ field.offset }}) := {{ ref('regs', reg, '', ridx) }}.{{ field.name | lower | vhdl_ident }};
 {% endif %}
 {% endif %}
 {% endfor %}
