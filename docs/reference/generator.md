@@ -124,9 +124,21 @@ master only reads, list it in `absentPorts` of the interface.
 
 ## Bus selection
 
-The generator uses the memory-mapped interface linked through `memoryMapRef`.
-Supported built-in register wrappers include AXI4-Lite and Avalon
-Memory-Mapped.
+The generator connects the registers to the first memory-mapped slave in
+`busInterfaces`. If the core has several, list the one with the `memoryMapRef`
+of the registers first. IPCraft has register wrappers for two buses:
+
+| Bus | Wrapper |
+|---|---|
+| AXI4-Lite | `<name>_axil` |
+| Avalon-MM | `<name>_avmm` |
+
+For a register interface with another bus, such as AXI4, generating stops with
+an error. Change the type of the interface to `ipcraft:busif:axi4_lite:1.0`:
+Vivado and Platform Designer connect an AXI4-Lite slave to AXI4 masters by
+themselves. Or use a [scaffold pack](../how-to/customizing-generated-files-with-scaffold-packs.md)
+with a wrapper of your own. The error names the template that the pack needs, for
+example `bus_axi4.sv.j2`.
 
 Use a full interface identity when possible, such as
 `ipcraft:busif:axi4_lite:1.0`. IPCraft normalizes supported short names before

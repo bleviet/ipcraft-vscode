@@ -3,7 +3,7 @@ apiVersion: "^1.0"
 description: >
   Standard layered architecture: package, top-level entity/module, core logic
   stub, bus wrapper, and register file. Recommended for IP cores with a memory-
-  mapped slave interface (AXI-Lite, AXI4, Avalon-MM).
+  mapped slave interface (AXI4-Lite, Avalon-MM).
 fullGeneration: true
 
 files:

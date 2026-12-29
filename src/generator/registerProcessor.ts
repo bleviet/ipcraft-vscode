@@ -26,6 +26,7 @@ import {
   isConsumerInterface,
   isMemoryMappedConsumer,
   resolveParameterDefaults,
+  type BusDefinitionContract,
   type ResolvedBusPort,
   type NormalizedBusLibrary,
 } from '../shared/busContracts';
@@ -102,23 +103,37 @@ export function normalizeIpCoreData(raw: Record<string, unknown>): IpCoreData {
   return normalizeIpCore(raw) as unknown as IpCoreData;
 }
 
-export function getBusTypeForTemplate(ipCore: IpCoreData, library: NormalizedBusLibrary): string {
-  let firstConsumer: string | undefined;
+/** The interface that the bus wrapper of the core is for. */
+export interface TemplateBus {
+  name: string;
+  templateType: string;
+  contract: BusDefinitionContract;
+}
+
+/** The first memory-mapped consumer or, without one, the first consumer of any kind. */
+export function findTemplateBus(
+  ipCore: IpCoreData,
+  library: NormalizedBusLibrary
+): TemplateBus | undefined {
+  let firstConsumer: TemplateBus | undefined;
   for (const bus of ipCore.busInterfaces ?? []) {
-    const match = canonicalizeBusType(getString(bus.type), library);
-    const contract = match?.contract;
-    if (!contract) {
+    const type = getString(bus.type);
+    const contract = canonicalizeBusType(type, library)?.contract;
+    if (!contract || !isConsumerInterface(contract, getString(bus.mode))) {
       continue;
     }
-    if (isConsumerInterface(contract, getString(bus.mode))) {
-      const templateType = BUS_REGISTRY.normalize(getString(bus.type), library).templateType;
-      firstConsumer ??= templateType;
-      if (contract.interfaceKind === 'memoryMapped') {
-        return templateType;
-      }
+    const { templateType } = BUS_REGISTRY.normalize(type, library);
+    const candidate = { name: getString(bus.name), templateType, contract };
+    if (contract.interfaceKind === 'memoryMapped') {
+      return candidate;
     }
+    firstConsumer ??= candidate;
   }
-  return firstConsumer ?? 'axil';
+  return firstConsumer;
+}
+
+export function getBusTypeForTemplate(ipCore: IpCoreData, library: NormalizedBusLibrary): string {
+  return findTemplateBus(ipCore, library)?.templateType ?? 'axil';
 }
 
 /**

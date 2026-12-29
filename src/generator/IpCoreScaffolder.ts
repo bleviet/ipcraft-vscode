@@ -29,6 +29,7 @@ import {
   vendorVersionWarning,
 } from './validation/versionDiagnostics';
 import { checkSelectorsForGeneration } from './validation/selectorDiagnostics';
+import { missingBusWrapperError } from './missingBusWrapper';
 import { checkHdlNames } from './validation/reservedNames';
 import { buildVersionTemplateContext, ipCoreVersionInfo } from './versionContext';
 import { IpCoreSchemaValidationError, loadIpCoreData } from './loadIpCore';
@@ -289,6 +290,12 @@ export class IpCoreScaffolder {
               `Skipping scaffold target owned by fileSets managed:false: ${relativePath}`
             );
             continue;
+          }
+          const wrapperError = packLoader.hasTemplate(sourceName)
+            ? undefined
+            : missingBusWrapperError(rule.source, sourceName, ipCoreData, this.busLibrary!);
+          if (wrapperError) {
+            return { success: false, error: wrapperError };
           }
           files[relativePath] = packLoader.render(sourceName, rtlCtx);
           if (rule.managed === false) {
