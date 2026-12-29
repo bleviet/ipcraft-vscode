@@ -493,3 +493,101 @@ describe('bug 5: a pack without HDL for the selected language', () => {
     expect((result.warnings ?? []).join('\n')).not.toContain('requirements.hdlLanguages');
   });
 });
+
+describe('audit of bugs 1 and 3: only names that the generated HDL declares are checked', () => {
+  const conduit = (signal: string) => `
+  - name: tx
+    type: ipcraft:busif:conduit:1.0
+    mode: conduit
+    physicalPrefix: ""
+    conduitPorts:
+      - { name: ${signal}, direction: out, width: 1 }
+      - { name: data, direction: out, width: 8 }`;
+  const register = { name: 'CTRL', field: 'EN' };
+
+  it.each(LANGS.flatMap((lang) => ['clk', 'rst'].map((name): [Lang, string] => [lang, name])))(
+    '%s: a signal named %s, which the generated core uses itself, is an error',
+    async (lang, name) => {
+      const ipYamlPath = writeCore({ clock: 'sys_clk', register, interfaces: conduit(name) });
+      const yaml = fs.readFileSync(ipYamlPath, 'utf8');
+      fs.writeFileSync(
+        ipYamlPath,
+        yaml
+          .replace('{ name: rst,', '{ name: sys_rst,')
+          .replace('associatedReset: rst', 'associatedReset: sys_rst')
+      );
+      const result = await generate(ipYamlPath, lang);
+      expect(result.error).toContain(`port '${name}' is declared twice`);
+      expect(result.error).toContain(`rtl/dut_core.${EXT[lang]}`);
+      expect(result.error).toContain('prefix or another name');
+      expect(result.error).not.toContain('have the same name');
+    }
+  );
+
+  it('a template of the pack that changes the names of the ports is accepted', async () => {
+    const pack = writeWorkspacePack(
+      'house',
+      '  - { source: top.j2, target: "rtl/{{ name }}.vhd" }\n'
+    );
+    fs.writeFileSync(
+      path.join(pack, 'top.j2'),
+      'entity {{ name }} is port (\n{% for p in user_ports %}\n' +
+        '  i_{{ p.name }} : in std_logic{{ ";" if not loop.last }}\n{% endfor %}\n);\nend;\n'
+    );
+    const ports = '{ name: signal, direction: in, width: 1 }';
+    const result = await generate(writeCore({ ports }), 'vhdl', pack);
+    expect(result.error).toBeUndefined();
+    expect(result.files).toContain('rtl/dut.vhd');
+  });
+
+  it.each(LANGS)('%s: only the names of files that are generated count', async (lang) => {
+    const ext = EXT[lang];
+    const ipYamlPath = writeCore({ register, ports: '{ name: rst, direction: out, width: 1 }' });
+    const yaml = fs.readFileSync(ipYamlPath, 'utf8');
+    const files = ['dut', 'dut_core'].map(
+      (unit) => `{ path: rtl/${unit}.${ext}, type: ${lang}, managed: false }`
+    );
+    fs.writeFileSync(
+      ipYamlPath,
+      yaml.replace(/^resets:.*\n/m, '').replace(/^ *associatedReset:.*\n/m, '') +
+        `fileSets: [{ name: RTL, files: [${files.join(', ')}] }]\n`
+    );
+    for (const unit of ['dut', 'dut_core']) {
+      const file = path.join(outDir(ipYamlPath), 'rtl', `${unit}.${ext}`);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, 'hand-written\n');
+    }
+    const result = await generate(ipYamlPath, lang);
+    expect(result.error).toBeUndefined();
+    expect(result.files).toContain(`rtl/dut_regs.${ext}`);
+  });
+
+  it('a port with the name of the reset that a core without a reset gets is an error', async () => {
+    const ipYamlPath = writeCore({ ports: '{ name: rst, direction: out, width: 1 }' });
+    const yaml = fs.readFileSync(ipYamlPath, 'utf8');
+    fs.writeFileSync(ipYamlPath, yaml.replace(/^resets:.*\n/m, ''));
+    const result = await generate(ipYamlPath, 'vhdl');
+    expect(result.error).toContain("port 'rst' is declared twice");
+    expect(result.error).not.toContain("reset 'rst'");
+  });
+
+  // The struct of a register has all its fields, whatever their access is.
+  it.each(['read-write', 'read-only'])(
+    'fields INPUT and INPUT_REG (%s) in one register are an error, in two registers they are not',
+    async (access) => {
+      const second = `{ name: INPUT_REG, bits: "[1:1]", access: ${access}, resetValue: 0 }`;
+      const generateWith = (yaml: string) => {
+        const ipYamlPath = writeCore({ register: { name: 'CTRL', field: 'INPUT' } });
+        fs.appendFileSync(path.join(path.dirname(ipYamlPath), 'csr.mm.yml'), yaml);
+        return generate(ipYamlPath, 'systemverilog');
+      };
+      const { error } = await generateWith(`            - ${second}\n`);
+      expect(error).toContain("struct 'ctrl_t' has the member 'input_reg' twice");
+      expect(error).toContain('suffix _reg');
+      const other = await generateWith(
+        `        - { name: OTHER, offset: 4, fields: [${second}] }\n`
+      );
+      expect(other.error).toBeUndefined();
+    }
+  );
+});

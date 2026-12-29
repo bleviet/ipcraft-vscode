@@ -497,3 +497,36 @@ describe('crossCheckIpCoreAgainstHdl', () => {
     );
   });
 });
+
+describe('a clock or reset that a conduit without a prefix lists again', () => {
+  it('is compared with the port of the hand-written top level', async () => {
+    const ipCore = baseIpCore({
+      clocks: [{ name: 'clk' }],
+      resets: [{ name: 'reset' }],
+      busInterfaces: [
+        {
+          name: 'video',
+          type: 'ipcraft:busif:conduit:1.0',
+          mode: 'conduit',
+          physicalPrefix: '',
+          conduitPorts: [
+            { name: 'clk', direction: 'in', width: 1 },
+            { name: 'reset', direction: 'in', width: 1 },
+            { name: 'data', direction: 'out', width: 8 },
+          ],
+        },
+      ],
+    });
+    const ports = ['output logic [7:0] data', 'input logic reset', 'input logic clk'];
+    const check = (names: string[]) =>
+      crossCheckIpCoreAgainstHdl(
+        ipCore,
+        '/ip',
+        makeReader(`module led_blink (${names.join(', ')}); endmodule`)
+      );
+    expect(await check(ports)).toEqual([]);
+    expect(await check(ports.slice(0, 2))).toMatchObject([
+      { kind: 'missing-port', ipYmlPath: ['clocks', 0] },
+    ]);
+  });
+});

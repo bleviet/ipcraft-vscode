@@ -99,12 +99,19 @@ function collectAllHdlFiles(ipCoreData: IpCoreData): ManagedHdlFile[] {
  * conduitPorts[].name as already-final: a conduit can still declare its own physicalPrefix (e.g.
  * to namespace an interface's signals), in which case the generator prefixes each conduit port's
  * name exactly as it would a standard bus's logical port.
+ * A conduit port with the name of a clock or reset of the core is left out: a hand-written top
+ * level has one port for both, which the comparison of the clocks and resets needs.
  */
 function collectAccountedForPortNames(
   ipCoreData: IpCoreData,
   busLibrary: NormalizedBusLibrary
 ): Set<string> {
   const names = new Set<string>();
+  const clocksAndResets = new Set(
+    [...(ipCoreData.clocks ?? []), ...(ipCoreData.resets ?? [])].map((signal) =>
+      signal.name?.toLowerCase()
+    )
+  );
 
   for (const iface of expandBusInterfaces(ipCoreData)) {
     if ((iface.mode ?? '').toLowerCase() === 'conduit') {
@@ -124,7 +131,10 @@ function collectAccountedForPortNames(
         iface.absentPorts
       );
       for (const p of activeConduitPorts) {
-        names.add(String(p.name).toLowerCase());
+        const name = String(p.name).toLowerCase();
+        if (!clocksAndResets.has(name)) {
+          names.add(name);
+        }
       }
       continue;
     }

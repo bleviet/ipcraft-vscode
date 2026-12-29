@@ -298,9 +298,12 @@ export class IpCoreScaffolder {
         }
       }
       const nameError = checkHdlNames(
-        rtlCtx,
+        Object.fromEntries(
+          Object.entries(files).filter(([relativePath]) => !userManagedPaths.has(relativePath))
+        ),
         hdlLanguage,
-        Object.keys(files).filter((relativePath) => !userManagedPaths.has(relativePath))
+        rtlCtx,
+        ipCoreData
       );
       if (nameError) {
         return { success: false, error: nameError };

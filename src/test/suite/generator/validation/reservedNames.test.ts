@@ -1,148 +1,127 @@
 import { checkHdlNames } from '../../../../generator/validation/reservedNames';
-import type { HdlLanguage } from '../../../../generator/types';
+import type { HdlLanguage, IpCoreData } from '../../../../generator/types';
 
-const FILES: Record<HdlLanguage, string[]> = {
-  vhdl: ['rtl/dut.vhd'],
-  systemverilog: ['rtl/dut.sv'],
-};
-const check = (context: Record<string, unknown>, language: HdlLanguage) =>
+const PATHS: Record<HdlLanguage, string> = { vhdl: 'rtl/dut.vhd', systemverilog: 'rtl/dut.sv' };
+
+const header = (language: HdlLanguage, name: string, ports: string[], generics: string[] = []) =>
+  language === 'vhdl'
+    ? `entity ${name} is
+         ${generics.length > 0 ? `generic (${generics.map((g) => `${g} : natural`).join('; ')});` : ''}
+         port (${ports.map((port) => `${port} : in std_logic`).join('; ')});
+       end entity;`
+    : `module ${name} #(${generics.map((g) => `parameter int ${g} = 1`).join(', ')})
+         (${ports.map((port) => `input logic ${port}`).join(', ')}); endmodule`;
+
+const record = (language: HdlLanguage, members: string[]) =>
+  language === 'vhdl'
+    ? `type t_reg is record ${members.map((m) => `${m} : std_logic;`).join(' ')} end record;`
+    : `typedef struct packed { ${members.map((m) => `logic ${m};`).join(' ')} } t_reg;`;
+
+const check = (
+  source: string,
+  language: HdlLanguage,
+  context: Record<string, unknown> = {},
+  ipCore: IpCoreData = { clocks: [{ name: 'clk' }], resets: [{ name: 'rst' }] }
+) =>
   checkHdlNames(
-    { entity_name: 'dut', clock_port: 'clk', reset_port: 'rst', ...context },
+    { [PATHS[language]]: source },
     language,
-    FILES[language]
+    { entity_name: 'dut', ...context },
+    ipCore
   );
 
-const register = (name: string, fields: string[] = [], extra: Record<string, unknown> = {}) => ({
-  name,
-  fields: fields.map((field) => ({ name: field })),
-  ...extra,
-});
-const withRegisters = (registers: unknown[], hwRegisters: unknown[] = []) => ({
-  has_memory_mapped_slave: true,
-  indexed: {
-    registers: [...registers, ...hwRegisters],
-    sw_registers: registers,
-    hw_registers: hwRegisters,
-  },
-});
-
 describe('checkHdlNames', () => {
-  it('accepts names that are not reserved', () => {
-    expect(check({ user_ports: [{ name: 'led' }] }, 'vhdl')).toBeUndefined();
-    expect(check({ user_ports: [{ name: 'led' }] }, 'systemverilog')).toBeUndefined();
+  const conduit = (...names: string[]) => ({
+    expanded_bus_interfaces: [{ name: 'tx', ports: names.map((name) => ({ name })) }],
   });
 
-  it.each<[string, Record<string, unknown>]>([
-    ["core 'wait'", { entity_name: 'wait' }],
-    ["clock 'wait'", { clock_port: 'wait' }],
-    ["clock 'wait'", { secondary_clocks: [{ name: 'wait' }] }],
-    ["reset 'wait'", { reset_port: 'wait' }],
-    ["reset 'wait'", { secondary_resets: [{ name: 'wait' }] }],
-    // A bus or conduit without a prefix: the name of its port is the name in the HDL.
-    ["port 'wait'", { expanded_bus_interfaces: [{ name: 'tx', ports: [{ name: 'wait' }] }] }],
-    ["port 'wait'", { user_ports: [{ name: 'wait' }] }],
-    ["port 'wait'", { interrupt_ports: [{ name: 'wait' }] }],
-    ["parameter 'wait'", { generics: [{ name: 'wait' }] }],
-  ])('rejects the %s in both languages', (name, context) => {
-    const problem = `${name} is a reserved word and must be renamed`;
-    expect(check(context, 'vhdl')).toBe(`Some names cannot be used in VHDL: ${problem}.`);
-    expect(check(context, 'systemverilog')).toBe(
-      `Some names cannot be used in SystemVerilog: ${problem}.`
+  it.each(['vhdl', 'systemverilog'] as const)('%s: accepts names that are not reserved', (lang) => {
+    expect(check(header(lang, 'dut', ['clk', 'rst', 'dut'], ['WIDTH']), lang)).toBeUndefined();
+    expect(check(record(lang, ['enable', 'input_reg']), lang)).toBeUndefined();
+  });
+
+  it.each<[string, Record<string, unknown>, IpCoreData]>([
+    ["clock 'wait'", {}, { clocks: [{ name: 'clk' }, { name: 'wait' }] }],
+    ["reset 'wait'", {}, { resets: [{ name: 'wait' }] }],
+    ["port 'wait'", conduit('wait'), {}],
+    ["port 'wait'", { user_ports: [{ name: 'wait' }] }, {}],
+    ["port 'wait'", { interrupt_ports: [{ name: 'wait' }] }, {}],
+    ["parameter 'wait'", { generics: [{ name: 'wait' }] }, {}],
+    ["'wait'", {}, {}],
+  ])('rejects the %s in both languages and names the file', (label, context, ipCore) => {
+    const problem = `${label} is a reserved word and must be renamed`;
+    expect(check(header('vhdl', 'dut', ['wait']), 'vhdl', context, ipCore)).toBe(
+      `Some names cannot be used in VHDL: ${problem} [rtl/dut.vhd].`
+    );
+    expect(check(header('systemverilog', 'dut', ['wait']), 'systemverilog', context, ipCore)).toBe(
+      `Some names cannot be used in SystemVerilog: ${problem} [rtl/dut.sv].`
+    );
+  });
+
+  it('rejects a reserved word as the name of the core or of a member', () => {
+    const core = check(header('vhdl', 'wait', ['clk']), 'vhdl', { entity_name: 'wait' });
+    expect(core).toContain("core 'wait' is a reserved word");
+    expect(check(record('systemverilog', ['input']), 'systemverilog')).toContain(
+      "member 'input' of struct 't_reg' is a reserved word"
     );
   });
 
   it('ignores the case in VHDL only', () => {
-    expect(check({ user_ports: [{ name: 'SIGNAL' }] }, 'vhdl')).toContain("port 'SIGNAL'");
-    expect(check({ user_ports: [{ name: 'INPUT' }] }, 'systemverilog')).toBeUndefined();
+    expect(check(header('vhdl', 'dut', ['SIGNAL']), 'vhdl')).toContain("'SIGNAL' is a reserved");
+    expect(check(header('vhdl', 'dut', ['data', 'DATA']), 'vhdl')).toContain('declared twice');
+    const module = header('systemverilog', 'dut', ['INPUT', 'data', 'DATA']);
+    expect(check(module, 'systemverilog')).toBeUndefined();
   });
 
-  const conduit = (name: string) => ({
-    expanded_bus_interfaces: [{ name: 'tx', ports: [{ name }, { name: 'data' }] }],
+  it.each(['vhdl', 'systemverilog'] as const)('%s: rejects a name declared twice', (lang) => {
+    const ports = header(lang, 'dut', ['clk', 'rst', 'clk', 'data']);
+    expect(check(ports, lang, conduit('clk', 'data'))).toContain(
+      "clock 'clk' and port 'clk' have the same name: the generated HDL uses this name itself"
+    );
+    const generic = header(lang, 'dut', ['clk', 'data'], ['data']);
+    expect(check(generic, lang, { ...conduit('data'), generics: [{ name: 'data' }] })).toContain(
+      "port 'data' and parameter 'data' have the same name: rename or remove one of them"
+    );
   });
 
-  it('rejects a port of a conduit without a prefix that has the name of the clock', () => {
-    const problem = "clock 'clk' and port 'clk' have the same name; rename or remove one of them";
-    expect(check(conduit('clk'), 'vhdl')).toBe(`Some names cannot be used in VHDL: ${problem}.`);
-    expect(check(conduit('clk'), 'systemverilog')).toContain(problem);
-  });
-
-  it('compares interface names without regard to case in VHDL only', () => {
-    expect(check(conduit('CLK'), 'vhdl')).toContain("clock 'clk' and port 'CLK' have the same");
-    expect(check(conduit('CLK'), 'systemverilog')).toBeUndefined();
-  });
-
-  it('reports a duplicate once per pair of kinds, and not for the name of the core', () => {
-    const context = {
-      entity_name: 'led',
-      user_ports: [{ name: 'led' }, { name: 'irq' }, { name: 'irq' }, { name: 'irq' }],
-      generics: [{ name: 'IRQ' }],
-    };
-    const message = check(context, 'vhdl') ?? '';
-    expect(message.match(/have the same name/g)).toHaveLength(2);
-    expect(message).toContain("port 'irq' and port 'irq'");
-    expect(message).toContain("port 'irq' and parameter 'IRQ'");
-    expect(message).not.toContain('led');
-  });
-
-  it('accepts a core with clocks, resets, interfaces, ports and parameters of its own', () => {
-    const context = {
-      ...conduit('tx_clk'),
-      secondary_clocks: [{ name: 'clk_b' }],
-      secondary_resets: [{ name: 'rst_b' }],
-      user_ports: [{ name: 'led' }],
-      interrupt_ports: [{ name: 'irq' }],
-      generics: [{ name: 'WIDTH' }],
-    };
-    expect(check(context, 'vhdl')).toBeUndefined();
-    expect(check(context, 'systemverilog')).toBeUndefined();
-  });
-
-  it('reports all problems in one message', () => {
+  it('explains a port that only the generated HDL adds', () => {
     const message = check(
-      { clock_port: 'wait', user_ports: [{ name: 'signal' }], generics: [{ name: 'BUFFER' }] },
-      'vhdl'
+      header('vhdl', 'dut_core', ['clk', 'rst', 'clk']),
+      'vhdl',
+      conduit('clk'),
+      {
+        clocks: [{ name: 'sys_clk' }],
+      }
     );
-    expect(message).toMatch(/clock 'wait'.*port 'signal'.*parameter 'BUFFER'/);
+    expect(message).toContain("port 'clk' is declared twice: the generated HDL uses this name");
+    expect(message).toContain('give the signal a prefix or another name');
   });
 
-  it('rejects a field whose new name another field of the register has', () => {
-    const context = withRegisters([register('CTRL', ['INPUT', 'INPUT_REG'])]);
-    expect(check(context, 'systemverilog')).toContain(
-      "fields 'INPUT' and 'INPUT_REG' of register 'CTRL' have the same name 'input_reg'"
+  it('explains two equal members, with the reason if one of them was renamed', () => {
+    const renamed = check(record('systemverilog', ['input_reg', 'input_reg']), 'systemverilog');
+    expect(renamed).toContain("struct 't_reg' has the member 'input_reg' twice, because a field");
+    expect(renamed).toContain('gets the suffix _reg; rename one of');
+    expect(check(record('vhdl', ['gain', 'gain']), 'vhdl')).toContain(
+      "record 't_reg' has the member 'gain' twice; rename one of"
     );
-    expect(check(context, 'vhdl')).toBeUndefined();
   });
 
-  it('accepts such names in different registers, and a field that is a constant', () => {
-    const constant = { name: 'INPUT', is_constant: true };
-    const context = withRegisters([
-      register('A', ['INPUT']),
-      register('B', ['INPUT_REG']),
-      { name: 'C', fields: [constant, { name: 'INPUT_REG' }] },
-    ]);
-    expect(check(context, 'systemverilog')).toBeUndefined();
+  it('accepts the same member in different records', () => {
+    const source = record('vhdl', ['gain']) + record('vhdl', ['gain']).replace('t_reg', 't_val');
+    expect(check(source, 'vhdl')).toBeUndefined();
   });
 
-  it('rejects a register whose new name another register or array has', () => {
-    const problem = "registers 'LOGIC' and 'LOGIC_REG' have the same name 'logic_reg'";
-    const scalar = withRegisters([register('LOGIC'), register('LOGIC_REG')]);
-    expect(check(scalar, 'systemverilog')).toContain(problem);
-    expect(check(scalar, 'vhdl')).toBeUndefined();
-    const array = register('LOGIC_REG_GAIN', [], { array: { name: 'LOGIC_REG', member: 'GAIN' } });
-    expect(check(withRegisters([register('LOGIC'), array]), 'systemverilog')).toContain(problem);
+  it('reports every problem once, with all its files', () => {
+    const source = header('vhdl', 'dut', ['wait', 'signal', 'signal']);
+    const files = { 'rtl/dut.vhd': source, 'rtl/dut_core.vhd': source, 'tb/dut.sv': source };
+    const message = checkHdlNames(files, 'vhdl', conduit('wait'), {}) ?? '';
+    expect(message.match(/reserved word/g)).toHaveLength(2);
+    expect(message.match(/\[rtl\/dut.vhd, rtl\/dut_core.vhd\]/g)).toHaveLength(2);
   });
 
-  it('accepts such registers in different structs, and without a register file', () => {
-    const separate = withRegisters([register('LOGIC')], [register('LOGIC_REG')]);
-    expect(check(separate, 'systemverilog')).toBeUndefined();
-    const same = withRegisters([register('LOGIC'), register('LOGIC_REG')]);
-    expect(check({ ...same, has_memory_mapped_slave: false }, 'systemverilog')).toBeUndefined();
-  });
-
-  it('checks nothing when no HDL file of the language was rendered', () => {
-    const context = { entity_name: 'dut', user_ports: [{ name: 'signal' }] };
-    expect(checkHdlNames(context, 'vhdl', [])).toBeUndefined();
-    expect(checkHdlNames(context, 'vhdl', ['doc/dut.md', 'rtl/dut.sv'])).toBeUndefined();
-    expect(checkHdlNames(context, 'vhdl', ['rtl/dut.vhd'])).toContain("port 'signal'");
+  it('checks only the HDL files of the language', () => {
+    const source = header('vhdl', 'dut', ['signal']);
+    expect(checkHdlNames({ 'doc/dut.md': source }, 'vhdl', {}, {})).toBeUndefined();
+    expect(checkHdlNames({ 'rtl/dut.sv': source }, 'vhdl', {}, {})).toBeUndefined();
   });
 });

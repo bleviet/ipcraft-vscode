@@ -1,34 +1,43 @@
 /**
- * Names the generated HDL cannot use. The names of the interface of a core (core, clocks, resets,
- * ports, parameters) are written as they are in the YAML, so a reserved word or a duplicate there
- * is an error.
- * Fields and scalar registers get the suffix `_reg` instead (`vhdlIdent`, `svIdent`), which is an
- * error only if the new name is already taken. Pure; IpCoreScaffolder reports the result.
+ * Names that make the generated HDL invalid: reserved words, and names declared twice. The check
+ * reads the generated text, because only the templates decide which names they declare: the core
+ * stub has ports of its own, and a scaffold pack can change every name. Pure; IpCoreScaffolder
+ * reports the result.
  */
 import { isHdlFileOf } from '../../utils/compilationOrder';
-import { hdlIdent, isReservedWord, svIdent, vhdlIdent } from '../templateFilters';
-import type { HdlLanguage } from '../types';
+import { hdlIdent, isReservedWord } from '../templateFilters';
+import type { HdlLanguage, IpCoreData } from '../types';
+import { svDeclarations } from './hdlDeclarations/systemVerilog';
+import type { HdlDeclaration } from './hdlDeclarations/types';
+import { vhdlDeclarations } from './hdlDeclarations/vhdl';
 
 type Context = Record<string, unknown>;
-type Named = Record<string, unknown> & { name?: unknown };
+type Named = { name?: unknown; ports?: unknown };
 
 const LANGUAGE_NAMES: Record<HdlLanguage, string> = {
   vhdl: 'VHDL',
   systemverilog: 'SystemVerilog',
 };
 
+/** Ports that the built-in templates declare themselves. */
+const OWN_PORTS = new Set(['clk', 'rst', 'regs_in', 'regs_out']);
+const OWN_PORT_ADVICE =
+  'the generated HDL uses this name itself (the core always has the ports clk and rst, and ' +
+  'regs_in and regs_out for its registers; the top level has clk or rst if the .ip.yml declares ' +
+  'no clock or reset), so give the signal a prefix or another name';
+
 const listOf = (value: unknown): Named[] => (Array.isArray(value) ? (value as Named[]) : []);
 
-/** The names of the interface of the core as the templates write them, with their kind. */
-function interfaceNames(context: Context): Array<[kind: string, name: string]> {
-  const named = (kind: string, items: unknown): Array<[string, string]> =>
-    listOf(items).map((item) => [kind, String(item.name ?? '')]);
+/** What the names of a header are in the YAML, only for a better message: e.g. `clock 'clk'`. */
+function yamlNames(context: Context, ipCore: IpCoreData): Array<{ name: string; label: string }> {
+  const named = (kind: string, items: unknown) =>
+    listOf(items).map((item) => {
+      const name = String(item.name ?? '');
+      return { name, label: `${kind} '${name}'` };
+    });
   return [
-    ['core', String(context.entity_name ?? '')],
-    ['clock', String(context.clock_port ?? '')],
-    ...named('clock', context.secondary_clocks),
-    ['reset', String(context.reset_port ?? '')],
-    ...named('reset', context.secondary_resets),
+    ...named('clock', ipCore.clocks),
+    ...named('reset', ipCore.resets),
     ...listOf(context.expanded_bus_interfaces).flatMap((iface) => named('port', iface.ports)),
     ...named('port', context.user_ports),
     ...named('port', context.interrupt_ports),
@@ -36,92 +45,91 @@ function interfaceNames(context: Context): Array<[kind: string, name: string]> {
   ];
 }
 
-/** Problems for two names of the interface that are the same in `language`. */
-function duplicateNames(
-  names: ReadonlyArray<[kind: string, name: string]>,
-  language: HdlLanguage
+/** The problems of one header, record or struct. */
+function problemsOf(
+  { kind, name, members }: HdlDeclaration,
+  language: HdlLanguage,
+  known: ReadonlyArray<{ name: string; label: string }>,
+  coreName: string
 ): string[] {
-  const key = (name: string) => (language === 'vhdl' ? name.toLowerCase() : name);
-  return names.flatMap(([kind, name], index) =>
-    names
-      .slice(index + 1)
-      .filter(([, other]) => name !== '' && key(other) === key(name))
-      .map(
-        ([otherKind, other]) =>
-          `${kind} '${name}' and ${otherKind} '${other}' have the same name; rename or remove one of them`
-      )
-  );
-}
+  const key = (value: string) => (language === 'vhdl' ? value.toLowerCase() : value);
+  const isHeader = kind === 'entity' || kind === 'module';
+  const labelsOf = (member: string): string[] =>
+    known.filter((entry) => key(entry.name) === key(member)).map((entry) => entry.label);
 
-/** Problems for the names of one record or struct that are equal only after the renaming. */
-function memberClashes(
-  names: readonly string[],
-  identify: (name: string) => string,
-  describe: (renamed: string, other: string, member: string) => string
-): string[] {
-  const lowerNames = new Set(names.map((name) => name.toLowerCase()));
-  return names.flatMap((name) => {
-    const member = identify(name.toLowerCase());
-    if (member === name.toLowerCase() || !lowerNames.has(member)) {
-      return [];
+  const reserved = (label: string) => `${label} is a reserved word and must be renamed`;
+  const problems =
+    isHeader && isReservedWord(name, language)
+      ? [reserved(`${name === coreName ? 'core' : kind} '${name}'`)]
+      : [];
+
+  const seen = new Set<string>();
+  for (const member of members) {
+    const isDuplicate = seen.has(key(member));
+    seen.add(key(member));
+    const labels = isHeader ? labelsOf(member) : [];
+    if (isReservedWord(member, language)) {
+      problems.push(
+        reserved(
+          isHeader ? (labels[0] ?? `'${member}'`) : `member '${member}' of ${kind} '${name}'`
+        )
+      );
+    } else if (isDuplicate && isHeader) {
+      const what =
+        labels.length > 1
+          ? `${labels.join(' and ')} have the same name`
+          : `${labels[0] ?? `'${member}'`} is declared twice`;
+      const advice = OWN_PORTS.has(key(member)) ? OWN_PORT_ADVICE : 'rename or remove one of them';
+      problems.push(`${what}: ${advice}`);
+    } else if (isDuplicate) {
+      const original = member.replace(/_reg$/i, '');
+      const reason =
+        hdlIdent(original) !== original
+          ? ', because a field or register whose name is a reserved word gets the suffix _reg'
+          : '';
+      problems.push(
+        `${kind} '${name}' has the member '${member}' twice${reason}; rename one of the fields or registers`
+      );
     }
-    const other = names.find((candidate) => candidate.toLowerCase() === member)!;
-    return [describe(name, other, member)];
-  });
-}
-
-/** Problems for the fields of one register and for the registers of one aggregate record. */
-function renamingClashes(context: Context, language: HdlLanguage): string[] {
-  const identify = language === 'vhdl' ? vhdlIdent : svIdent;
-  const indexed = (context.indexed ?? {}) as Context;
-  const describe = (kind: string, place: string) => (renamed: string, other: string, m: string) =>
-    `${kind} '${renamed}' and '${other}'${place} have the same name '${m}', because '${renamed}' is a reserved word; rename one of them`;
-
-  const fieldProblems = listOf(indexed.registers).flatMap((register) =>
-    memberClashes(
-      listOf(register.fields)
-        .filter((field) => field.is_constant !== true)
-        .map((field) => String(field.name)),
-      identify,
-      describe('fields', ` of register '${String(register.name)}'`)
-    )
-  );
-  // Only the registers software writes and the read-only ones have a member without a suffix.
-  const registerProblems = [indexed.sw_registers, indexed.hw_registers].flatMap((registers) => {
-    const names = listOf(registers).map((register) =>
-      register.array ? hdlIdent((register.array as Named).name) : String(register.name)
-    );
-    return memberClashes([...new Set(names)], identify, describe('registers', ''));
-  });
-  return [...fieldProblems, ...registerProblems];
+  }
+  return problems;
 }
 
 /**
- * One message with every name that cannot be used in `language`, or undefined. A run without an HDL
- * file of that language in `generatedPaths` has nothing to check, such as the packaging of
- * hand-written HDL. The caller leaves out the files the user owns, which are rendered for
- * comparison only.
+ * One message with every name that cannot be used in the HDL files of `language` among `files`
+ * (path to content), or undefined. The caller leaves out the files the user owns, which are
+ * rendered for comparison only.
  */
 export function checkHdlNames(
-  context: Context,
+  files: Readonly<Record<string, string>>,
   language: HdlLanguage,
-  generatedPaths: readonly string[]
+  context: Context,
+  ipCore: IpCoreData
 ): string | undefined {
-  if (!generatedPaths.some((generatedPath) => isHdlFileOf(generatedPath, language))) {
+  const known = yamlNames(context, ipCore);
+  const readDeclarations = language === 'vhdl' ? vhdlDeclarations : svDeclarations;
+  const pathsByProblem = new Map<string, Set<string>>();
+  for (const [filePath, content] of Object.entries(files)) {
+    if (!isHdlFileOf(filePath, language)) {
+      continue;
+    }
+    for (const declaration of readDeclarations(content)) {
+      for (const problem of problemsOf(
+        declaration,
+        language,
+        known,
+        String(context.entity_name ?? '')
+      )) {
+        const paths = pathsByProblem.get(problem) ?? new Set();
+        pathsByProblem.set(problem, paths.add(filePath));
+      }
+    }
+  }
+  if (pathsByProblem.size === 0) {
     return undefined;
   }
-  const names = interfaceNames(context);
-  const reserved = names
-    .filter(([, name]) => isReservedWord(name, language))
-    .map(([kind, name]) => `${kind} '${name}' is a reserved word and must be renamed`);
-  // The name of the core is not declared inside its interface, so a port may have it, too.
-  const duplicates = duplicateNames(
-    names.filter(([kind]) => kind !== 'core'),
-    language
+  const problems = [...pathsByProblem].map(
+    ([problem, paths]) => `${problem} [${[...paths].join(', ')}]`
   );
-  const clashes = context.has_memory_mapped_slave ? renamingClashes(context, language) : [];
-  const problems = [...new Set([...reserved, ...duplicates, ...clashes])];
-  return problems.length > 0
-    ? `Some names cannot be used in ${LANGUAGE_NAMES[language]}: ${problems.join('; ')}.`
-    : undefined;
+  return `Some names cannot be used in ${LANGUAGE_NAMES[language]}: ${problems.join('; ')}.`;
 }

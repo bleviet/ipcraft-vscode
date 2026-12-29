@@ -146,13 +146,23 @@ valid and stay. Documentation, vendor files and tests keep the names of the YAML
 Generation also stops when a new name is already taken, for example with the
 fields `INPUT` and `INPUT_REG` in one register.
 
-Two clocks, resets, ports or parameters with the same name also stop generation,
-for example a clock `clk` and the signal `clk` of a conduit without a prefix.
-VHDL ignores the case of names, SystemVerilog does not. A core without a clock or
-reset gets the port `clk` or `rst`, which counts, too.
+A name that one entity, module, record or struct declares twice also stops
+generation. VHDL ignores the case of names, SystemVerilog does not. The
+generated HDL has ports of its own, which count, too:
 
-All these names are checked only when the run generates HDL files. Hand-written
-HDL, also a file marked `managed: false` in `fileSets`, can still be packaged.
+- The core (`<name>_core`) always has `clk` and `rst`, and `regs_in` and
+  `regs_out` for its registers, whatever the clock and reset are named in the
+  `.ip.yml`.
+- The top level has `clk` or `rst` if the `.ip.yml` declares no clock or reset.
+
+Give a signal with such a name a prefix or another name, for example the `clk` of
+a conduit without a prefix.
+
+IPCraft reads these names from the HDL files it generates for the selected
+language, so a scaffold pack whose templates change a name decides what is valid.
+Hand-written HDL, also a file marked `managed: false` in `fileSets`, is not
+checked and can still be packaged. In a template of your own, a SystemVerilog
+port list or struct with macros or `ifdef` is not checked either.
 
 ## Register arrays
 
