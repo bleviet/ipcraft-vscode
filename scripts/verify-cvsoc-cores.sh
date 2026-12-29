@@ -16,7 +16,8 @@ result() { [ "$2" = 0 ] && r=ok || { r=FAIL; failed=1; }; printf '%-5s %-6s %s\n
 # without .sim, the output of the simulations: it can have several GB
 tar -C "$CVSOC" --exclude=.sim --exclude=__pycache__ -cf - ip | tar xf - || exit 2
 mkdir -p ip_sv .vscode/ipcraft/packs/cvsoc-sv
-cp -r "$CVSOC/.vscode/ipcraft/packs/." .vscode/ipcraft/packs/
+# without cvsoc-sv: this script writes a pack with that name, which uses the built-in _hw.tcl template
+tar -C "$CVSOC" --exclude=cvsoc-sv -cf - .vscode/ipcraft/packs | tar xf - || exit 2
 cat > .vscode/ipcraft/packs/cvsoc-sv/scaffold.yml <<'E'
 name: "cvsoc-sv"
 apiVersion: "^1.0"
