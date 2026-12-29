@@ -88,10 +88,10 @@ const RegisterArrayNode = ({
   const start = Number(blockBase) + Number(arrOff);
 
   return (
-    <div key={id}>
+    <div key={id} className="outline-array">
       <div
         data-outline-id={id}
-        className={`tree-item ${isSelected ? 'selected' : ''} gap-2 text-sm group`}
+        className={`tree-item outline-array-row ${isSelected ? 'selected' : ''} gap-2 text-sm group`}
         role="treeitem"
         aria-expanded={isExpanded}
         aria-selected={isSelected}
@@ -135,7 +135,10 @@ const RegisterArrayNode = ({
             : {}),
         }}
       >
-        <div style={{ paddingLeft: '40px' }} className="flex items-center gap-2 flex-grow min-w-0">
+        <div
+          style={{ paddingLeft: '40px' }}
+          className="outline-array-name flex items-center gap-2 flex-grow"
+        >
           {drag?.dragHandle}
           <span
             className={`codicon codicon-chevron-${isExpanded ? 'down' : 'right'} shrink-0`}
@@ -161,21 +164,23 @@ const RegisterArrayNode = ({
             'flex-1'
           )}
         </div>
-        <span className="text-xs vscode-muted font-mono shrink-0 flex items-center gap-1">
-          <span>@ {toHex(start)}</span>
-          {renderArrayDimsOrEdit ? (
-            renderArrayDimsOrEdit(id, arrayNode.count ?? 1, arrayNode.stride ?? 4, [
-              'addressBlocks',
-              blockIndex,
-              'registers',
-              regIndex,
-            ])
-          ) : (
-            <span>[{arrayNode.count}]</span>
-          )}
-          {arrayNode.selector && (
-            <ArraySelectorMarker selector={arrayNode.selector} issues={selectorIssues} />
-          )}
+        <span className="outline-array-details text-xs vscode-muted font-mono flex items-center gap-1">
+          <span className="shrink-0">@ {toHex(start)}</span>
+          <span className="outline-array-dims flex items-center gap-1 min-w-0">
+            {renderArrayDimsOrEdit ? (
+              renderArrayDimsOrEdit(id, arrayNode.count ?? 1, arrayNode.stride ?? 4, [
+                'addressBlocks',
+                blockIndex,
+                'registers',
+                regIndex,
+              ])
+            ) : (
+              <span>[{arrayNode.count}]</span>
+            )}
+            {arrayNode.selector && (
+              <ArraySelectorMarker selector={arrayNode.selector} issues={selectorIssues} />
+            )}
+          </span>
         </span>
         {onRegisterContextMenu && (
           <button

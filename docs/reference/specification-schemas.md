@@ -226,7 +226,8 @@ contiguously from offset 0 (gaps between registers are closed too), so registers
 after the array move up when it shrinks to one window and back down when you
 remove the selector. An address-indexed array shows nothing extra on its row. A
 banked array row shows a marker after its count and stride (`⇄ CHANNEL_SEL.INDEX`)
-and lists each instance at the same address, marked `(sel = n)`. The marker turns
+and lists each instance at the same address, marked `(sel = n)`. In a narrow
+Outline the count, stride and selector are on a second line. The marker turns
 red, with the reason as its tooltip, when the selector breaks a rule; the same
 message appears above the array's detail view.
 

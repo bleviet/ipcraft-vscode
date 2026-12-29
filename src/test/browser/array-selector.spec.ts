@@ -211,3 +211,97 @@ test('Remove Selector makes the array address-indexed and moves the following re
   expect(registersOf(text).find((r) => r.name === 'STATUS')?.offset).toBe(0x50);
   await expect(instance(page, 3)).toContainText('@ 0x1040');
 });
+
+const bankedYaml = (selector?: string) => `addressBlocks:
+  - name: REGS
+    baseAddress: 0x0
+    registers:
+      - name: CHANNEL_SEL
+        offset: 0x00
+        fields:
+          - name: INDEX
+            bits: "[3:0]"
+            access: read-write
+      - name: PAD0
+        offset: 0x04
+      - name: PAD1
+        offset: 0x08
+      - name: PAD2
+        offset: 0x0C
+      - name: CHANNEL
+        offset: 0x10
+        count: 16
+        stride: 16
+${selector ? `        selector: ${selector}\n` : ''}        registers:
+          - name: GAIN
+            offset: 0
+`;
+
+/** Drags the right edge of the Outline to `x`; the sidebar clips the outer half of its handle. */
+async function resizeOutline(page: Page, x: number) {
+  const handle = (await page.locator('.sidebar-resize-handle').boundingBox())!;
+  await page.mouse.move(handle.x + 1, 400);
+  await page.mouse.down();
+  await page.mouse.move(x, 400, { steps: 4 });
+  await page.mouse.up();
+}
+
+for (const [what, selector] of [
+  ['a banked array', 'CHANNEL_SEL.INDEX'],
+  ['a banked array with a selector that breaks a rule', 'NO_SUCH_REGISTER_WITH_A_LONG_NAME.FIELD'],
+  ['an address-indexed array', undefined],
+] as const) {
+  test(`the row of ${what} keeps its parts apart and inside the Outline at every width`, async ({
+    page,
+  }) => {
+    await open(page, bankedYaml(selector));
+    const row = page.locator(ARRAY_ROW);
+    for (const width of [undefined, 260, 380, 460, 600]) {
+      if (width) {
+        await resizeOutline(page, width);
+      }
+      const { problems, nameWidth } = await row.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        // The parts that draw something: the icons, the texts and the menu button.
+        const parts = [...element.querySelectorAll('*')]
+          .filter((part) => part.children.length === 0)
+          .map((part) => ({
+            name: part.textContent || part.className,
+            box: part.getBoundingClientRect(),
+          }));
+        const found: string[] = [];
+        parts.forEach(({ name, box }, index) => {
+          if (box.left < bounds.left || box.right > bounds.right + 0.5) {
+            found.push(`${name} is outside the row`);
+          }
+          for (const other of parts.slice(index + 1)) {
+            if (
+              box.left < other.box.right - 0.5 &&
+              other.box.left < box.right - 0.5 &&
+              box.top < other.box.bottom - 0.5 &&
+              other.box.top < box.bottom - 0.5
+            ) {
+              found.push(`${name} overlaps ${other.name}`);
+            }
+          }
+        });
+        const label = parts.find((part) => part.name === 'CHANNEL')!;
+        return { problems: found, nameWidth: label.box.width };
+      });
+      expect(problems, `Outline width ${width ?? 'default'}`).toEqual([]);
+      // Room for a few letters of the name; 260 is the least width of the Outline.
+      expect(nameWidth, `Outline width ${width ?? 'default'}`).toBeGreaterThan(25);
+    }
+  });
+}
+
+test('count and stride can be edited in the row of a banked array at the default width', async ({
+  page,
+}) => {
+  await open(page, bankedYaml('CHANNEL_SEL.INDEX'));
+  await page.locator(ARRAY_ROW).getByText('16B', { exact: true }).dblclick();
+  await page.locator(`${ARRAY_ROW} input`).fill('32');
+  await page.keyboard.press('Enter');
+  await expectOneUpdateSince(page, 0);
+  expect(registersOf(await docText(page)).find((r) => r.name === 'CHANNEL')?.stride).toBe(32);
+});

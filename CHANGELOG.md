@@ -30,6 +30,7 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 - **Resource usage from more Vivado reports.** Hierarchical reports written after `opt_design` or `phys_opt_design`, with `-hierarchical_percentages`, with more reports appended, or without their `Command` line are now read correctly. Blocks that Vivado lists only as `(name)` are no longer missing, and DSPs are shown for older Vivado versions too.
 - **Resource usage from more Quartus reports.** Reports of Quartus Prime Pro (including `.syn.rpt`), of Quartus II and of incremental compilations now work, and devices with logic elements, such as Cyclone IV and MAX 10, show their logic, memory and DSP use.
 - **System viewer: resource numbers no longer cover the block above.** When a wire ran between two blocks, the resource usage above the lower one hid the bottom edge of the upper one. The layout now keeps the same distance with and without a wire, also in exported images and `ipcraft render`, so some diagrams are a little taller.
+- **Memory Map editor: register arrays readable in a narrow Outline.** At the default width of the Outline, the address, count, stride and selector of a banked array were drawn over its name and the menu button was out of view, and other arrays showed only the first letter of their name. The count, stride and selector now move to a second line when there is not enough room.
 
 ## [1.8.0] - 2026-12-01
 

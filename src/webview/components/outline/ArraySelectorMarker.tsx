@@ -16,7 +16,7 @@ const ArraySelectorMarker = ({ selector, issues }: ArraySelectorMarkerProps) => 
   const hasIssue = issues.length > 0;
   return (
     <span
-      className="text-xs font-mono shrink-0"
+      className="text-xs font-mono truncate min-w-0"
       style={hasIssue ? { color: 'var(--vscode-errorForeground)' } : undefined}
       title={
         hasIssue ? issues[0].message : `Banked: one address window, instance chosen by ${selector}`
