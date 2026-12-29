@@ -103,3 +103,31 @@
       default: return 32'(regs_out.scratch[1].value);
     endcase
   endfunction
+
+  function automatic logic [31:0] out_raw(input int i);
+    case (i)
+      0: return regs_out.raw[0].value;
+      default: return regs_out.raw[1].value;
+    endcase
+  endfunction
+
+  function automatic logic [31:0] out_pair_word(input int i);
+    case (i)
+      0: return regs_out.pair[0].word.value;
+      default: return regs_out.pair[1].word.value;
+    endcase
+  endfunction
+
+  task automatic hw_rawin(input int i, input logic [31:0] v);
+    case (i)
+      0: regs_in_next.rawin[0].value = v;
+      default: regs_in_next.rawin[1].value = v;
+    endcase
+  endtask
+
+  task automatic hw_pair_live(input int i, input logic [31:0] v);
+    case (i)
+      0: regs_in_next.pair[0].live.value = v;
+      default: regs_in_next.pair[1].live.value = v;
+    endcase
+  endtask

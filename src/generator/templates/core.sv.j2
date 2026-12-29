@@ -91,7 +91,7 @@ module {{ entity_name }}_core{% if has_memory_mapped_slave %} import {{ entity_n
 {% endif %}
 {% endfor %}
 {% else %}
-      {{ sv.ref('regs_out', reg, '', i) }} <= {{ data_width }}'d{{ reg.reset_value | default(0) }};
+      {{ sv.ref('regs_out', reg, '', i) }}.value <= {{ data_width }}'d{{ reg.reset_value | default(0) }};
 {% endif %}
 {% endfor %}
 {% endfor %}

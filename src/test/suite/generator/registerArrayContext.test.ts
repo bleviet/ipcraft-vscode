@@ -187,6 +187,26 @@ describe('register array style in the template context and generated VHDL', () =
     }
   });
 
+  it('renders a register without fields as a struct with the member value (SystemVerilog)', async () => {
+    const flat = await generate('flat', 'systemverilog', IP_YAML_SV);
+    expect(flat['rtl/array_regs_pkg.sv']).toMatch(
+      /typedef struct packed \{\n    logic \[C_DATA_WIDTH-1:0\] value;\n  \} raw_0_t;/
+    );
+    expect(flat['rtl/array_regs_regs.sv']).toContain("regs.raw_0.value <= 32'd1509949441;");
+    expect(flat['rtl/array_regs_regs.sv']).toContain(
+      'REG_RAW_0_ADDR: regs.raw_0.value <= apply_wstrb(regs.raw_0.value, wr_data, wr_strb);'
+    );
+
+    // Icarus Verilog writes a whole element, `regs.raw[k] <= ...`, to the wrong bits.
+    const indexed = (await generate('indexed', 'systemverilog', IP_YAML_SV))[
+      'rtl/array_regs_regs.sv'
+    ];
+    expect(indexed).toContain('regs.raw[k].value <= apply_wstrb(regs.raw[k].value,');
+    expect(indexed).toContain('assign rdw_rawin[k] = regs_in.rawin[k].value;');
+    expect(indexed).toContain('regs.pair[k].word.value <= apply_wstrb(');
+    expect(indexed).not.toMatch(/regs\.raw\[k\] <=/);
+  });
+
   it('renders the same SystemVerilog for both styles when there are no arrays', async () => {
     const plain = path.join(repoRoot, 'src/test/fixtures/sample-ipcore.yml');
     const render = async (style: 'flat' | 'indexed') =>

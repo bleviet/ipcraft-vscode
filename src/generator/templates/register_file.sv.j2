@@ -21,8 +21,10 @@
 {% macro sel_match(reg, idx) %}regs.{{ reg.array.selector.register | lower | sv_ident }}.{{ reg.array.selector.field | lower | sv_field_ident }} == {{ reg.array.selector.width }}'({{ idx }}){% endmacro %}
 {# wr_hit: the bus writes register reg (instance idx of a register of an array) -#}
 {% macro wr_hit(reg, idx) %}{% if reg.array and reg.array.selector %}(wr_addr == {{ addr(reg, idx) }} && {{ sel_match(reg, idx) }}){% else %}wr_addr == {{ addr(reg, idx) }}{% endif %}{% endmacro %}
+{# word: bus word of the value of register reg; a register without fields has the bus word in the member value -#}
+{% macro word(reg, value) %}{{ ("pack_" ~ reg.name | lower ~ "(" ~ value ~ ")") if reg.fields | length else value ~ ".value" }}{% endmacro %}
 {# rd_word: bus word of register reg as the read process takes it: pack of the record, or for a register of an array the word of the instance the read address selects -#}
-{% macro rd_word(reg, root) %}{{ ("rdw_" ~ reg.name | lower ~ "[v_rd_idx_" ~ reg.array.name | lower ~ "]") if reg.array else ("pack_" ~ reg.name | lower ~ "(" ~ sv.ref(root, reg, '', '') ~ ")") }}{% endmacro %}
+{% macro rd_word(reg, root) %}{{ ("rdw_" ~ reg.name | lower ~ "[v_rd_idx_" ~ reg.array.name | lower ~ "]") if reg.array else word(reg, sv.ref(root, reg, '', '')) }}{% endmacro %}
 {# compose_lines: the bus word v of a register read field by field, one line per field -#}
 {% macro compose_lines(reg, idx) %}
 {% for field in reg.fields %}
@@ -95,6 +97,8 @@ v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', r
 {% if not field.is_constant %}
       {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }} <= {{ field.reset_value | default(0) }};
 {% endif %}
+{% else %}
+      {{ sv.ref('regs', reg, '', idx) }}.value <= {{ data_width }}'d{{ reg.reset_value | default(0) }};
 {% endfor %}
 {% endif %}
 {% endfor %}
@@ -231,8 +235,10 @@ v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', r
 {% for reg in registers %}
 {% if reg.needs_write_branch and (reg.array.name if reg.array else '') == scope %}
 {% set banked_reg = reg.array and reg.array.selector %}
-{# A whole element of a packed array inside a packed struct is not assigned as one value (Icarus Verilog writes it to the wrong bits); a register of an array is written field by field. -#}
-{% if reg.array or reg.write_fields | length < reg.fields | length %}
+{# A whole element of a packed array inside a packed struct is not assigned as one value (Icarus Verilog writes it to the wrong bits); a register of an array is written field by field, one without fields through its member value. -#}
+{% if not (reg.fields | length) %}
+          {{ addr(reg, idx) }}: {{ ("if (" ~ sel_match(reg, idx) ~ ") ") if banked_reg else "" }}{{ sv.ref('regs', reg, '', idx) }}.value <= apply_wstrb({{ word(reg, sv.ref('regs', reg, '', idx)) }}, wr_data, wr_strb);
+{% elif reg.array or reg.write_fields | length < reg.fields | length %}
           {{ addr(reg, idx) }}: begin : wr_{{ reg.name | lower }}
             // Temp variable: member select on a function call is not supported
             // by all tools (e.g. Icarus Verilog).
@@ -448,7 +454,7 @@ module {{ entity_name }}_regs
       rdw_{{ reg.name | lower }}[k] = v;
     end
 {% else %}
-    assign rdw_{{ reg.name | lower }}[k] = pack_{{ reg.name | lower }}({{ sv.ref('regs_in' if reg.read_source == 'regs_in' else 'regs', reg, '', 'k') }});
+    assign rdw_{{ reg.name | lower }}[k] = {{ word(reg, sv.ref('regs_in' if reg.read_source == 'regs_in' else 'regs', reg, '', 'k')) }};
 {% endif %}
   end
   endgenerate

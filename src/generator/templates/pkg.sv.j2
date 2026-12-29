@@ -116,6 +116,12 @@ package {{ entity_name }}_pkg;
 {% endfor %}
     return reg_out;
   endfunction
+{% elif not (reg.fields | length) and not reg.is_constant %}
+
+  // {{ reg.name }} register without fields: the whole bus word
+  typedef struct packed {
+    logic [C_DATA_WIDTH-1:0] value;
+  } {{ reg.name | lower }}_t;
 {% endif %}
 {% endfor %}
 

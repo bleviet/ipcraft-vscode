@@ -258,9 +258,12 @@ has its own write process whose write address is `REG_<element>_ADDR + k *
 C_ARR_<array>_STRIDE` and its own read word, and the read process selects the
 instance from the read address. The interface, the address map and the behavior
 are the same as in VHDL, and the generate loops are not visible to the core.
-A register without fields has no struct type in the SystemVerilog package, in
-either style. In a banked array the write address is the window address and the write
+In a banked array the write address is the window address and the write
 condition compares the selector field with `k`.
+
+A register without fields is the whole bus word. In SystemVerilog its struct has
+the one member `value`, for example `regs_in.scratch.value`; in VHDL the register
+itself is a `std_logic_vector`, `regs_in.scratch`.
 
 A register inside a group array whose name is a reserved word of VHDL or
 SystemVerilog, such as `PARAMETER`, becomes the record member `parameter_reg`.
