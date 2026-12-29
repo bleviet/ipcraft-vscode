@@ -5,7 +5,9 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import * as vscode from 'vscode';
 import { runCliGenerate, type CliGenerateResult } from '../../../cli/generate';
+import { runCliVerify } from '../../../cli/verify';
 import { IpCoreScaffolder } from '../../../generator/IpCoreScaffolder';
 import { TemplateLoader } from '../../../generator/TemplateLoader';
 import { BusLibraryService } from '../../../services/BusLibraryService';
@@ -305,5 +307,83 @@ describe('bug 3: conduit signals named like a clock or reset', () => {
   it('guard: the clock of a standard interface is not a port of the interface', async () => {
     const tcl = await generated({ interfaces: MASTER }, 'vhdl', 'altera/dut_hw.tcl');
     expect(tcl).not.toMatch(/^add_interface_port mem \S+ (clk|reset) /m);
+  });
+});
+
+/** A pack in the folder where VS Code finds the packs of the workspace `root`. */
+function writeWorkspacePack(name: string, files: string, root = workspace): string {
+  const dir = path.join(root, '.vscode', 'ipcraft', 'packs', name);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'scaffold.yml'),
+    `name: "${name}"\napiVersion: "^1.0"\ndescription: test\nfullGeneration: true\nfiles:\n${files}`
+  );
+  return dir;
+}
+
+const VHDL_ONLY = `  - source: "top.vhdl.j2"
+    target: "rtl/{{ name }}.vhd"
+    condition: "not is_systemverilog"
+`;
+
+describe('bug 4: packs of the workspace on the command line', () => {
+  it('generate and verify find the pack that the .ip.yml names', async () => {
+    writeWorkspacePack('team', VHDL_ONLY);
+    const ipYamlPath = writeCore({ scaffoldPack: 'team' });
+    const args = { ipYamlPath, targets: ['quartus'], hdlLanguage: 'vhdl' as const };
+    const out = outDir(ipYamlPath);
+
+    const result = await runCliGenerate({ ...args, outDir: out }, roots);
+    expect(result.error).toBeUndefined();
+    expect(result.files).toContain('rtl/dut.vhd');
+
+    const check = await runCliVerify({ ...args, generatedDir: out }, roots);
+    expect(check.error).toBeUndefined();
+    expect(check.staleFiles).toEqual([]);
+  });
+
+  it('--pack finds a pack of the workspace by name', async () => {
+    writeWorkspacePack('team', VHDL_ONLY);
+    const result = await generate(writeCore({}), 'vhdl', 'team');
+    expect(result.error).toBeUndefined();
+    expect(result.files).toContain('rtl/dut.vhd');
+  });
+
+  it('the nearest pack wins, and a pack only in a farther folder is found', async () => {
+    writeWorkspacePack('team', VHDL_ONLY);
+    writeWorkspacePack('far', VHDL_ONLY);
+    const nearRoot = path.join(workspace, 'ip');
+    writeWorkspacePack('team', VHDL_ONLY.replace('rtl/', 'near/'), nearRoot);
+    const ipYamlPath = writeCore({});
+    expect((await generate(ipYamlPath, 'vhdl', 'team')).files).toContain('near/dut.vhd');
+    expect((await generate(ipYamlPath, 'vhdl', 'far')).files).toContain('rtl/dut.vhd');
+  });
+
+  it('the error for an unknown pack names the searched folders', async () => {
+    writeWorkspacePack('team', VHDL_ONLY);
+    const result = await generate(writeCore({}), 'vhdl', 'unknown');
+    expect(result.error).toContain(path.join(workspace, '.vscode/ipcraft/packs/unknown'));
+    expect(result.error).toContain(path.join(roots.builtinPacksDir, 'unknown'));
+  });
+
+  it('guard: with a VS Code workspace folder only its packs are used', async () => {
+    writeWorkspacePack('team', VHDL_ONLY);
+    const folder = path.join(workspace, 'ip');
+    const mock = vscode.workspace as { workspaceFolders?: unknown };
+    mock.workspaceFolders = [{ uri: { fsPath: folder } }];
+    try {
+      const result = await generate(writeCore({}), 'vhdl', 'team');
+      expect(result.error).toContain("Scaffold pack 'team' not found");
+      expect(result.error).toContain(path.join(folder, '.vscode/ipcraft/packs/team'));
+    } finally {
+      mock.workspaceFolders = undefined;
+    }
+  });
+
+  it('guard: --pack with a path still works', async () => {
+    const pack = writeWorkspacePack('team', VHDL_ONLY);
+    const result = await generate(writeCore({}), 'vhdl', pack);
+    expect(result.error).toBeUndefined();
+    expect(result.files).toContain('rtl/dut.vhd');
   });
 });

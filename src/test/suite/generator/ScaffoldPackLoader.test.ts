@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
+  findWorkspacePackDirs,
   resolveScaffoldOutputPath,
   ScaffoldPackLoader,
 } from '../../../generator/ScaffoldPackLoader';
@@ -15,6 +16,36 @@ function writePack(dir: string, name: string, extra = ''): string {
   );
   return packDir;
 }
+
+describe('findWorkspacePackDirs', () => {
+  let tmp: string;
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ipcraft-packdirs-'));
+  });
+  afterEach(() => {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  const packsDir = (root: string) => path.join(root, '.vscode', 'ipcraft', 'packs');
+  const find = (start: string) =>
+    // Folders above the temporary folder belong to the machine, not to the test.
+    findWorkspacePackDirs(start).filter((dir) => dir.startsWith(tmp));
+
+  it('lists the existing pack folders from the start folder upwards, nearest first', () => {
+    const core = path.join(tmp, 'ip', 'core');
+    fs.mkdirSync(core, { recursive: true });
+    for (const root of [tmp, core]) {
+      fs.mkdirSync(packsDir(root), { recursive: true });
+    }
+    fs.mkdirSync(packsDir(path.join(tmp, 'ip', 'sibling')), { recursive: true });
+    expect(find(core)).toEqual([packsDir(core), packsDir(tmp)]);
+    expect(find(path.relative(process.cwd(), core))).toEqual([packsDir(core), packsDir(tmp)]);
+  });
+
+  it('is empty when no folder has packs', () => {
+    expect(find(tmp)).toEqual([]);
+  });
+});
 
 describe('ScaffoldPackLoader.resolve', () => {
   let tmp: string;

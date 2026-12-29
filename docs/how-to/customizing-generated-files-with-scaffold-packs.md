@@ -64,6 +64,9 @@ IPCraft writes the copy under:
 └── ...
 ```
 
+The [command line](../reference/command-line.md) finds these packs, too: it looks for
+`.vscode/ipcraft/packs/` in the folder of the `.ip.yml` and in every folder above it.
+
 The Scaffold Pack Preview beside `scaffold.yml` shows the resulting file tree:
 
 ```text

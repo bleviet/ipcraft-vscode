@@ -57,13 +57,19 @@ ipcraft generate path/to/core.ip.yml --target quartus,vivado --lang vhdl --out g
 | `--target <vendor>` | Vendor output; repeat or use a comma-separated list |
 | `--lang <language>` | `vhdl` or `systemverilog` |
 | `--out <directory>` | Generated project directory |
-| `--pack <name>` | Scaffold pack override |
+| `--pack <name>` | Scaffold pack override, by name or by the absolute path of the pack folder (see below) |
 | `--quartus-device <part>` | Quartus device |
 | `--vivado-part <part>` | Vivado part |
 | `--indent-style <spaces\|tab>` | Indentation style for generated HDL/TCL/XDC/SDC (default: `spaces`) |
 | `--indent-size <n>` | Spaces per indentation level when `--indent-style` is `spaces` (default: `2`) |
 | `--register-array-style <flat\|indexed>` | HDL shape of register arrays (default: `flat`); `indexed` emits array types indexed by the bus address, see [Register arrays](generator.md#register-arrays) |
 | `--register-set-policy <adopt\|overwrite>` | `generate` only: record the IP core version in the `versionHistory` of versioned memory maps (see below) |
+
+`generate` and `verify` look for the scaffold pack, from `--pack` or from
+`scaffold_pack` in the `.ip.yml`, in `.vscode/ipcraft/packs/` of the folder with
+the `.ip.yml` and of every folder above it, and then in the built-in packs. The
+nearest pack with that name is used. The current folder does not matter, so a
+core of a VS Code workspace needs no `--pack`.
 
 Memory maps with a `versionHistory` or a `$version` reference are versioned.
 Without `--register-set-policy`, `generate` never writes and fails (no files are

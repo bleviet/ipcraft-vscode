@@ -9,7 +9,12 @@ import { resolveVivadoCacheVersion } from '../services/VivadoCacheVersion';
 import { getWorkspaceBusDefinitionScanner } from '../services/WorkspaceBusDefinitionScanner';
 import { TemplateLoader } from './TemplateLoader';
 import { writeBaselines } from './generationBaseline';
-import { resolveScaffoldOutputPath, ScaffoldPackLoader } from './ScaffoldPackLoader';
+import {
+  findWorkspacePackDirs,
+  resolveScaffoldOutputPath,
+  ScaffoldPackLoader,
+  workspacePacksDir,
+} from './ScaffoldPackLoader';
 import {
   getBusTypeForTemplate,
   hasMemoryMappedConsumerInterface,
@@ -192,7 +197,7 @@ export class IpCoreScaffolder {
       const packName =
         options.scaffoldPack ??
         (typeof ipCoreData.scaffold_pack === 'string' ? ipCoreData.scaffold_pack : undefined);
-      const workspacePackDirs = this.resolveWorkspacePackDirs();
+      const workspacePackDirs = this.resolveWorkspacePackDirs(inputPath);
       const scaffoldPackLoader = new ScaffoldPackLoader(this.resourceRoots.builtinPacksDir);
       const pack = packName
         ? scaffoldPackLoader.resolve(packName, workspacePackDirs)
@@ -539,16 +544,12 @@ export class IpCoreScaffolder {
     }
   }
 
-  private resolveWorkspacePackDirs(): string[] {
-    try {
-      const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-      if (!workspaceRoot) {
-        return [];
-      }
-      return [path.join(workspaceRoot, '.vscode', 'ipcraft', 'packs')];
-    } catch {
-      return [];
-    }
+  /** The packs of the VS Code workspace; without one (command line), those above the .ip.yml. */
+  private resolveWorkspacePackDirs(inputPath: string): string[] {
+    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    return workspaceRoot
+      ? [workspacePacksDir(workspaceRoot)]
+      : findWorkspacePackDirs(path.dirname(inputPath));
   }
 
   private async ensureBusDefinitions(inputPath: string, ipCoreData: IpCoreData): Promise<void> {
