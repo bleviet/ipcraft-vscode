@@ -1344,6 +1344,70 @@ add_interface_port out out_data data Output 8
   });
 });
 
+describe('Avalon-MM contract properties', () => {
+  const importMaster = (lines: string) => {
+    const result = parse(`
+add_parameter USE_RDV INTEGER 1
+add_interface mem avalon start
+${lines}
+add_interface_port mem mem_address address Output 32
+add_interface_port mem mem_read read Output 1
+add_interface_port mem mem_readdata readdata Input 32
+`);
+    const [iface] = parseYaml(result.yamlText).busInterfaces as Array<Record<string, unknown>>;
+    return { properties: iface.interfaceProperties, warnings: result.warnings };
+  };
+  const reads = (value: string) =>
+    `set_interface_property mem maximumPendingReadTransactions ${value}`;
+
+  // Spellings from the components that come with Quartus.
+  it.each([
+    ['0', 0],
+    ['{0}', 0],
+    ['"4"', 4],
+    ['48', 48],
+  ])('reads the number %s', (value, expected) => {
+    expect(importMaster(reads(value))).toEqual({
+      properties: { maximumPendingReadTransactions: expected },
+      warnings: [],
+    });
+  });
+
+  it('reads the number of writes', () => {
+    expect(
+      importMaster('set_interface_property mem maximumPendingWriteTransactions 3').properties
+    ).toEqual({ maximumPendingWriteTransactions: 3 });
+  });
+
+  it('imports nothing if the file does not set them', () => {
+    expect(importMaster('')).toEqual({ properties: undefined, warnings: [] });
+  });
+
+  // USE_RDV without get_parameter_value is in altera_trace_transacto_lite_hw.tcl.
+  it.each(['[get_parameter_value USE_RDV]', '[ expr $W != 1 ]', '$MAX', 'USE_RDV', '1.5', '""'])(
+    'leaves out %s with a warning and imports the rest',
+    (value) => {
+      const result = importMaster(reads(value));
+      expect(result.properties).toBeUndefined();
+      expect(result.warnings).toEqual([
+        expect.stringMatching(/maximumPendingReadTransactions: .*was not imported/),
+      ]);
+    }
+  );
+
+  it.each([
+    ['2', { maximumPendingReadTransactions: 2 }, /imported the static default '2'/],
+    ['USE_RDV', undefined, /not imported/],
+  ])('keeps a static default %s only if it is a number', (value, expected, warning) => {
+    const result = importMaster(`${reads(value)}
+proc elaborate {} {
+  ${reads('[get_parameter_value USE_RDV]')}
+}`);
+    expect(result.properties).toEqual(expected);
+    expect(result.warnings).toEqual([expect.stringMatching(warning)]);
+  });
+});
+
 describe('Tcl loops and expr widths (#212)', () => {
   type Doc = {
     ports?: Array<Record<string, unknown>>;

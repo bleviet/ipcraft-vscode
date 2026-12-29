@@ -131,6 +131,7 @@ busInterfaces:
 | `useOptionalPorts` | Optional protocol signals to include |
 | `absentPorts` | Required protocol signals that this interface does not have |
 | `portWidthOverrides` | Signal-specific width changes |
+| `interfaceProperties` | Protocol values that are not signals, such as `symbolsPerBeat` of Avalon-ST or [`maximumPendingReadTransactions` of Avalon-MM](generator.md#several-reads-or-writes-on-the-way-avalon-mm) |
 | `endianness` | Data byte order; for Avalon-ST, `big` places the first symbol in the most-significant data bits |
 | `conduitPorts` | Inline signals for a custom interface |
 | `packetFormatRef` | Packet format of a streaming interface, as `<file>#<format name>` with the path relative to the `.ip.yml`. Needs `apiVersion: "1.3"`. See [Stream Packet Formats](../how-to/describing-stream-packet-formats.md) |

@@ -122,6 +122,37 @@ HDL has to drive them, like the other outputs of the master. The value `000` of
 `1` for a non-secure access. To leave a signal out, for example because the
 master only reads, list it in `absentPorts` of the interface.
 
+### Several reads or writes on the way (Avalon-MM)
+
+An Avalon-MM interface with `readdatavalid` can start a read before the data of
+the last one has arrived. The `_hw.tcl` tells Platform Designer how many
+transactions can be on the way. Set the numbers in the `.ip.yml`:
+
+```yaml
+- name: mem
+  type: ipcraft:busif:avalon_mm:1.0
+  mode: master
+  useOptionalPorts: [address, read, readdata, readdatavalid, waitrequest]
+  interfaceProperties:
+    maximumPendingReadTransactions: 32
+```
+
+| Property | Without it, the `_hw.tcl` has |
+|---|---|
+| `maximumPendingReadTransactions` | `1` with `readdatavalid`, `0` without |
+| `maximumPendingWriteTransactions` | No line, so Platform Designer uses its own default |
+
+Both work for masters and slaves. A value is a whole number from 0, or an
+expression with the parameters of the core, such as `FIFO_DEPTH * 2`.
+
+Set the number of reads for a master that does not wait for each answer. With
+the value `1`, Platform Designer does not build the logic that keeps the read
+data in order when the master changes from one slave to another. Data can then
+arrive in the wrong order.
+
+The `_hw.tcl` importer reads both properties. A value that it cannot read, such
+as a calculation in Tcl, is left out with a warning.
+
 ## Bus selection
 
 The generator connects the registers to the first memory-mapped slave in
