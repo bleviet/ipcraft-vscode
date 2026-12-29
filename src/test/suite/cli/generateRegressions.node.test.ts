@@ -591,3 +591,49 @@ describe('audit of bugs 1 and 3: only names that the generated HDL declares are 
     }
   );
 });
+
+describe('bug 6: SystemVerilog fields named like a method, which Quartus rejects', () => {
+  /** A core like image_enhance: registers METER_X and METER_Y with the fields FIRST and LAST. */
+  const meterCore = (secondField = 'LAST') => {
+    const ipYamlPath = writeCore({ register: { name: 'METER_X', field: 'FIRST' } });
+    const field = (name: string, bits: string) =>
+      `{ name: ${name}, bits: "${bits}", access: read-write, resetValue: 0 }`;
+    fs.appendFileSync(
+      path.join(path.dirname(ipYamlPath), 'csr.mm.yml'),
+      `            - ${field(secondField, '[16:16]')}
+        - { name: METER_Y, offset: 4, fields: [${field('FIRST', '[11:0]')}, ${field('LAST', '[27:16]')}] }
+        - { name: NEXT, offset: 8, fields: [${field('EN', '[0:0]')}] }
+`
+    );
+    return ipYamlPath;
+  };
+
+  it('all files use the name with the suffix, and a register keeps its name', async () => {
+    const ipYamlPath = meterCore();
+    expect((await generate(ipYamlPath, 'systemverilog')).error).toBeUndefined();
+    const rtl = path.join(outDir(ipYamlPath), 'rtl');
+    const pkg = fs.readFileSync(path.join(rtl, 'dut_pkg.sv'), 'utf8');
+    const names = memberNames(pkg, 'systemverilog');
+    expect(names.filter((name) => name === 'first_reg')).toHaveLength(2);
+    expect(names.filter((name) => name === 'last_reg')).toHaveLength(2);
+    expect(names).toContain('next');
+    for (const file of fs.readdirSync(rtl)) {
+      expect(fs.readFileSync(path.join(rtl, file), 'utf8')).not.toMatch(/\.(first|last)\b/);
+    }
+  });
+
+  it('guard: VHDL keeps the names', async () => {
+    const ipYamlPath = meterCore();
+    expect((await generate(ipYamlPath, 'vhdl')).error).toBeUndefined();
+    const pkg = fs.readFileSync(path.join(outDir(ipYamlPath), 'rtl', 'dut_pkg.vhd'), 'utf8');
+    expect(memberNames(pkg, 'vhdl')).toEqual(expect.arrayContaining(['first', 'last']));
+    expect(pkg).not.toMatch(/\b(first|last)_reg\b/i);
+  });
+
+  it('a field that already has the name with the suffix is an error in SystemVerilog only', async () => {
+    const { error } = await generate(meterCore('FIRST_REG'), 'systemverilog');
+    expect(error).toContain("struct 'meter_x_t' has the member 'first_reg' twice");
+    expect(error).not.toContain('reserved');
+    expect((await generate(meterCore('FIRST_REG'), 'vhdl')).error).toBeUndefined();
+  });
+});

@@ -5,7 +5,7 @@
  * reports the result.
  */
 import { isHdlFileOf } from '../../utils/compilationOrder';
-import { hdlIdent, isReservedWord } from '../templateFilters';
+import { hdlIdent, isReservedWord, svFieldIdent } from '../templateFilters';
 import type { HdlLanguage, IpCoreData } from '../types';
 import { svDeclarations } from './hdlDeclarations/systemVerilog';
 import type { HdlDeclaration } from './hdlDeclarations/types';
@@ -83,10 +83,12 @@ function problemsOf(
       problems.push(`${what}: ${advice}`);
     } else if (isDuplicate) {
       const original = member.replace(/_reg$/i, '');
-      const reason =
-        hdlIdent(original) !== original
-          ? ', because a field or register whose name is a reserved word gets the suffix _reg'
-          : '';
+      const isRenamed =
+        hdlIdent(original) !== original ||
+        (kind === 'struct' && svFieldIdent(original) !== original);
+      const reason = isRenamed
+        ? `, because '${original}' cannot be used as the name of a member and gets the suffix _reg`
+        : '';
       problems.push(
         `${kind} '${name}' has the member '${member}' twice${reason}; rename one of the fields or registers`
       );

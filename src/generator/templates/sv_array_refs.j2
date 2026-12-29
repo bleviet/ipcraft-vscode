@@ -2,7 +2,7 @@
 {# and core.sv.j2. A type register of a register array (reg.array) is a member of an array of its #}
 {# element struct (group array: reg.array.member is the register inside the element) or an array of #}
 {# its own struct (flat array). Names of arrays and of their members go through hdl_ident, #}
-{# names of scalar registers through sv_ident. -#}
+{# names of scalar registers through sv_ident. Names of fields go through sv_field_ident. -#}
 {# ref: path of register reg in the aggregate root (regs, regs_in, regs_out); suffix selects the _pulse, #}
 {# _clear or _val member, idx the instance of an array register -#}
 {% macro ref(root, reg, suffix, idx) -%}

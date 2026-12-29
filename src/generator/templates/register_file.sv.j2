@@ -18,7 +18,7 @@
 {# addr: byte address of register reg, of instance idx for a register of a direct array (a banked array has one window) -#}
 {% macro addr(reg, idx) %}{{ ("C_ADDR_WIDTH'(REG_" ~ reg.name | upper ~ "_ADDR + " ~ idx ~ " * C_ARR_" ~ reg.array.name | upper ~ "_STRIDE)") if reg.array and not reg.array.selector else ("REG_" ~ reg.name | upper ~ "_ADDR") }}{% endmacro %}
 {# sel_match: the selector field of the banked array of reg holds instance idx -#}
-{% macro sel_match(reg, idx) %}regs.{{ reg.array.selector.register | lower | sv_ident }}.{{ reg.array.selector.field | lower | sv_ident }} == {{ reg.array.selector.width }}'({{ idx }}){% endmacro %}
+{% macro sel_match(reg, idx) %}regs.{{ reg.array.selector.register | lower | sv_ident }}.{{ reg.array.selector.field | lower | sv_field_ident }} == {{ reg.array.selector.width }}'({{ idx }}){% endmacro %}
 {# wr_hit: the bus writes register reg (instance idx of a register of an array) -#}
 {% macro wr_hit(reg, idx) %}{% if reg.array and reg.array.selector %}(wr_addr == {{ addr(reg, idx) }} && {{ sel_match(reg, idx) }}){% else %}wr_addr == {{ addr(reg, idx) }}{% endif %}{% endmacro %}
 {# rd_word: bus word of register reg as the read process takes it: pack of the record, or for a register of an array the word of the instance the read address selects -#}
@@ -34,21 +34,21 @@ v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ field.width }}'h
 {% endif %}
 {% elif field.access in ['read-write-1-to-clear', 'read-write-self-clearing'] %}
 {% if field.width == 1 %}
-v[{{ field.offset }}] = {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }};
+v[{{ field.offset }}] = {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }};
 {% else %}
-v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }};
+v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }};
 {% endif %}
 {% elif field.access in ['read-only', 'ro'] %}
 {% if field.width == 1 %}
-v[{{ field.offset }}] = {{ sv.ref('regs_in', reg, '_val', idx) }}.{{ field.name | lower | sv_ident }};
+v[{{ field.offset }}] = {{ sv.ref('regs_in', reg, '_val', idx) }}.{{ field.name | lower | sv_field_ident }};
 {% else %}
-v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs_in', reg, '_val', idx) }}.{{ field.name | lower | sv_ident }};
+v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs_in', reg, '_val', idx) }}.{{ field.name | lower | sv_field_ident }};
 {% endif %}
 {% elif field.access in ['read-write', 'rw'] %}
 {% if field.width == 1 %}
-v[{{ field.offset }}] = {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }};
+v[{{ field.offset }}] = {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }};
 {% else %}
-v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }};
+v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }};
 {% endif %}
 {% endif %}
 {% endfor %}
@@ -93,7 +93,7 @@ v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', r
 {% if (reg.array.name if reg.array else '') == scope %}
 {% for field in reg.fields %}
 {% if not field.is_constant %}
-      {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }} <= {{ field.reset_value | default(0) }};
+      {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }} <= {{ field.reset_value | default(0) }};
 {% endif %}
 {% endfor %}
 {% endif %}
@@ -129,7 +129,7 @@ v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', r
       // Shadow register updates (capture monitored field values every clock)
 {% for reg in scope_cos %}
 {% for cf in reg.cos_fields %}
-      {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow{{ at }} <= {{ sv.ref('regs_in', reg, '_val', idx) }}.{{ cf.monitored_field.name | lower | sv_ident }};
+      {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow{{ at }} <= {{ sv.ref('regs_in', reg, '_val', idx) }}.{{ cf.monitored_field.name | lower | sv_field_ident }};
 {% endfor %}
 {% endfor %}
 
@@ -148,10 +148,10 @@ v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', r
 {% for field in ext_flds %}
 {% if field.width == 1 %}
       if ({{ sv.ref('regs_in', reg, '_pulse', idx) }}.{{ field.name | lower }}_pulse) begin
-        {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }} <= 1'b1;
+        {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }} <= 1'b1;
       end else if (wr_en && {{ wr_hit(reg, idx) }}
                    && wr_strb[{{ (field.offset / 8) | int }}] && wr_data[{{ field.offset }}]) begin
-        {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }} <= 1'b0;
+        {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }} <= 1'b0;
       end
 {% else %}
       // Whole-field vectorized form: a variable-indexed bit-select into a
@@ -159,8 +159,8 @@ v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', r
       // Verilog inside a for-loop, so this composes the new value with masks
       // instead. Hardware-set has priority: clear is applied first, then the
       // hardware pulse mask is OR'd in.
-      {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }} <=
-        ({{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }}
+      {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }} <=
+        ({{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }}
          & ~((wr_en && {{ wr_hit(reg, idx) }})
              ? v_wstrb_masked[{{ field.offset + field.width - 1 }}:{{ field.offset }}]
              : '0))
@@ -183,16 +183,16 @@ v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', r
 {% for field in sc_flds %}
 {% if field.width == 1 %}
       if ({{ sv.ref('regs_in', reg, '_clear', idx) }}.{{ field.name | lower }}_clear) begin
-        {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }} <= 1'b0;
+        {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }} <= 1'b0;
       end else if (wr_en && {{ wr_hit(reg, idx) }}
                    && wr_strb[{{ (field.offset / 8) | int }}] && wr_data[{{ field.offset }}]) begin
-        {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }} <= 1'b1;
+        {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }} <= 1'b1;
       end
 {% else %}
       // Whole-field vectorized form (see W1C arbitration above for why): hardware-clear
       // has priority over a concurrent CPU set.
-      {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }} <=
-        ({{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }}
+      {{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }} <=
+        ({{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }}
          | ((wr_en && {{ wr_hit(reg, idx) }})
             ? v_wstrb_masked[{{ field.offset + field.width - 1 }}:{{ field.offset }}]
             : '0))
@@ -207,17 +207,17 @@ v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', r
 {% for cf in reg.cos_fields %}
 {% if cf.width == 1 %}
       if ({{ reg.name | lower }}_{{ cf.name | lower }}_cos{{ at }}) begin
-        {{ sv.ref('regs', reg, '', idx) }}.{{ cf.name | lower | sv_ident }} <= 1'b1;
+        {{ sv.ref('regs', reg, '', idx) }}.{{ cf.name | lower | sv_field_ident }} <= 1'b1;
       end else if (wr_en && {{ wr_hit(reg, idx) }}
                    && wr_strb[{{ (cf.offset / 8) | int }}] && wr_data[{{ cf.offset }}]) begin
-        {{ sv.ref('regs', reg, '', idx) }}.{{ cf.name | lower | sv_ident }} <= 1'b0;
+        {{ sv.ref('regs', reg, '', idx) }}.{{ cf.name | lower | sv_field_ident }} <= 1'b0;
       end
 {% else %}
       // Whole-field vectorized form (see W1C arbitration above for why): the CoS
       // pulse is a single bit, replicated as an all-ones/all-zeros mask across
       // the field so hardware-set still has priority over a concurrent CPU clear.
-      {{ sv.ref('regs', reg, '', idx) }}.{{ cf.name | lower | sv_ident }} <=
-        ({{ sv.ref('regs', reg, '', idx) }}.{{ cf.name | lower | sv_ident }}
+      {{ sv.ref('regs', reg, '', idx) }}.{{ cf.name | lower | sv_field_ident }} <=
+        ({{ sv.ref('regs', reg, '', idx) }}.{{ cf.name | lower | sv_field_ident }}
          & ~((wr_en && {{ wr_hit(reg, idx) }})
              ? v_wstrb_masked[{{ cf.offset + cf.width - 1 }}:{{ cf.offset }}]
              : '0))
@@ -242,7 +242,7 @@ v[{{ field.offset + field.width - 1 }}:{{ field.offset }}] = {{ sv.ref('regs', r
             if ({{ sel_match(reg, idx) }}) begin
 {% endif %}
 {% for field in reg.write_fields %}
-            {{ "  " if banked_reg else "" }}{{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_ident }} <= v_new.{{ field.name | lower | sv_ident }};
+            {{ "  " if banked_reg else "" }}{{ sv.ref('regs', reg, '', idx) }}.{{ field.name | lower | sv_field_ident }} <= v_new.{{ field.name | lower | sv_field_ident }};
 {% endfor %}
 {% if banked_reg %}
             end
@@ -367,7 +367,7 @@ module {{ entity_name }}_regs
 {% if reg.array %}
   for (genvar k = 0; k < C_ARR_{{ reg.array.name | upper }}_COUNT; k++) begin : g_{{ reg.name | lower }}_{{ cf.name | lower }}_cos
 {% endif %}
-  {{ ind }}assign {{ reg.name | lower }}_{{ cf.name | lower }}_cos{{ at }} = ({{ sv.ref('regs_in', reg, '_val', 'k') }}.{{ cf.monitored_field.name | lower | sv_ident }} !== {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow{{ at }});
+  {{ ind }}assign {{ reg.name | lower }}_{{ cf.name | lower }}_cos{{ at }} = ({{ sv.ref('regs_in', reg, '_val', 'k') }}.{{ cf.monitored_field.name | lower | sv_field_ident }} !== {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow{{ at }});
 {% if reg.array %}
   end
 {% endif %}
@@ -476,8 +476,8 @@ module {{ entity_name }}_regs
       // more nothing is selected (v_rd_blocked) and the read is 0
       v_rd_idx_{{ name | lower }} = 0;
       if (int'(rd_addr) >= C_ARR_{{ name | upper }}_BASE && int'(rd_addr) < C_WEND_{{ name | upper }}) begin
-        if ({1'b0, regs.{{ bsel.register | lower | sv_ident }}.{{ bsel.field | lower | sv_ident }}} < {{ bsel.width + 1 }}'(C_ARR_{{ name | upper }}_COUNT)) begin
-          v_rd_idx_{{ name | lower }} = int'(regs.{{ bsel.register | lower | sv_ident }}.{{ bsel.field | lower | sv_ident }});
+        if ({1'b0, regs.{{ bsel.register | lower | sv_ident }}.{{ bsel.field | lower | sv_field_ident }}} < {{ bsel.width + 1 }}'(C_ARR_{{ name | upper }}_COUNT)) begin
+          v_rd_idx_{{ name | lower }} = int'(regs.{{ bsel.register | lower | sv_ident }}.{{ bsel.field | lower | sv_field_ident }});
         end else begin
           v_rd_blocked = 1'b1;
         end

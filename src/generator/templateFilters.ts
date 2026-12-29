@@ -138,6 +138,19 @@ const VHDL_RESERVED_WORDS = new Set(VHDL_WORD_LIST.split(' '));
 /** Reserved in SystemVerilog-2017, lower case. */
 const SYSTEMVERILOG_RESERVED_WORDS = new Set(SYSTEMVERILOG_WORD_LIST.split(' '));
 
+/**
+ * Names of methods of enums, strings and arrays in SystemVerilog, lower case. They are legal names,
+ * but Quartus Prime rejects the assignment to a struct member with such a name in the `unpack_*`
+ * functions, `reg_out.next = ...` (errors 10049, 10172 and 10928). Measured with every name in
+ * 21.1.1 and 25.1; it accepts other method names, such as `size`, `find`, `min` and `max`.
+ */
+const SYSTEMVERILOG_METHOD_NAMES = new Set(
+  (
+    'first last next prev num name len putc getc toupper tolower compare icompare substr atoi ' +
+    'atohex atobin atoreal itoa octtoa bintoa realtoa sum product'
+  ).split(' ')
+);
+
 /** VHDL ignores case; the keywords of SystemVerilog are lower case only, so `INPUT` is a valid name. */
 export function isReservedWord(name: string, language: HdlLanguage): boolean {
   return language === 'vhdl'
@@ -168,6 +181,16 @@ export function vhdlIdent(value: unknown): string {
 export function svIdent(value: unknown): string {
   const name = String(value ?? '');
   return isReservedWord(name, 'systemverilog') ? `${name}_reg` : name;
+}
+
+/**
+ * The name of a register field in a SystemVerilog struct: like `svIdent`, and also for the names of
+ * methods that Quartus rejects there, e.g. "next" -> "next_reg". Registers, ports and parameters
+ * with these names are not affected.
+ */
+export function svFieldIdent(value: unknown): string {
+  const name = String(value ?? '');
+  return SYSTEMVERILOG_METHOD_NAMES.has(name) ? `${name}_reg` : svIdent(name);
 }
 
 /**

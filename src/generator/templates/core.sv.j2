@@ -87,7 +87,7 @@ module {{ entity_name }}_core{% if has_memory_mapped_slave %} import {{ entity_n
 {% if reg.fields | length %}
 {% for field in reg.fields %}
 {% if not reg.array or field.reset_value %}
-      {{ sv.ref('regs_out', reg, '', i) }}.{{ field.name | lower | sv_ident }} <= {{ field.width }}'d{{ field.reset_value | default(0) }};
+      {{ sv.ref('regs_out', reg, '', i) }}.{{ field.name | lower | sv_field_ident }} <= {{ field.width }}'d{{ field.reset_value | default(0) }};
 {% endif %}
 {% endfor %}
 {% else %}
@@ -99,7 +99,7 @@ module {{ entity_name }}_core{% if has_memory_mapped_slave %} import {{ entity_n
 {% for i in range(reg.array.count if reg.array else 1) %}
 {% for field in reg.val_fields %}
 {% if not reg.array or field.reset_value %}
-      {{ sv.ref('regs_out', reg, '_val', i) }}.{{ field.name | lower | sv_ident }} <= {{ field.width }}'d{{ field.reset_value | default(0) }};
+      {{ sv.ref('regs_out', reg, '_val', i) }}.{{ field.name | lower | sv_field_ident }} <= {{ field.width }}'d{{ field.reset_value | default(0) }};
 {% endif %}
 {% endfor %}
 {% endfor %}

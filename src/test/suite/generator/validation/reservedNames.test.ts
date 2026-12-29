@@ -99,11 +99,24 @@ describe('checkHdlNames', () => {
 
   it('explains two equal members, with the reason if one of them was renamed', () => {
     const renamed = check(record('systemverilog', ['input_reg', 'input_reg']), 'systemverilog');
-    expect(renamed).toContain("struct 't_reg' has the member 'input_reg' twice, because a field");
+    expect(renamed).toContain("struct 't_reg' has the member 'input_reg' twice, because 'input'");
     expect(renamed).toContain('gets the suffix _reg; rename one of');
+    const method = check(record('systemverilog', ['first_reg', 'first_reg']), 'systemverilog');
+    expect(method).toContain("has the member 'first_reg' twice, because 'first'");
+    expect(method).not.toContain('reserved');
+    // VHDL has no such methods, so nothing was renamed.
+    expect(check(record('vhdl', ['first_reg', 'first_reg']), 'vhdl')).toContain(
+      "record 't_reg' has the member 'first_reg' twice; rename one of"
+    );
     expect(check(record('vhdl', ['gain', 'gain']), 'vhdl')).toContain(
       "record 't_reg' has the member 'gain' twice; rename one of"
     );
+  });
+
+  it('accepts ports, parameters and members named like a method, such as next', () => {
+    const lang = 'systemverilog';
+    expect(check(header(lang, 'first', ['next', 'last'], ['len']), lang)).toBeUndefined();
+    expect(check(record(lang, ['next']), lang)).toBeUndefined();
   });
 
   it('accepts the same member in different records', () => {

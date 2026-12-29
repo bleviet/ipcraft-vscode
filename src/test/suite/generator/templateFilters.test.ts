@@ -9,6 +9,7 @@ import {
   hdlIdent,
   vhdlIdent,
   svIdent,
+  svFieldIdent,
   indentLines,
 } from '../../../generator/templateFilters';
 
@@ -136,6 +137,29 @@ describe('templateFilters', () => {
     it('ignore the case in VHDL only: SystemVerilog keywords are lower case', () => {
       expect(vhdlIdent('Signal')).toBe('Signal_reg');
       expect(svIdent('INPUT')).toBe('INPUT');
+    });
+  });
+
+  describe('svFieldIdent', () => {
+    it('suffixes the reserved words and the method names that Quartus rejects', () => {
+      expect(svFieldIdent('input')).toBe('input_reg');
+      for (const name of ['first', 'last', 'next', 'len', 'atoi', 'realtoa', 'sum', 'product']) {
+        expect(svFieldIdent(name)).toBe(`${name}_reg`);
+      }
+    });
+
+    it('keeps other names, also of methods that Quartus accepts, and other cases', () => {
+      for (const name of ['gain', 'min', 'max', 'size', 'find', 'NEXT', 'next_value']) {
+        expect(svFieldIdent(name)).toBe(name);
+      }
+    });
+
+    it('does not make the names invalid elsewhere', () => {
+      expect([svIdent('next'), svIdent('first'), vhdlIdent('first')]).toEqual([
+        'next',
+        'first',
+        'first',
+      ]);
     });
   });
 

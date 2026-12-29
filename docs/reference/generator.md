@@ -138,8 +138,16 @@ or SystemVerilog-2017) are handled by what they name:
 | Name | Result |
 |---|---|
 | Field, or register outside an indexed or banked array | Gets the suffix `_reg` in the HDL: field `INPUT` is `regs_in.ctrl.input_reg` in SystemVerilog, and stays `input` in VHDL, where it is not reserved |
+| Field named like one of the methods below, in SystemVerilog only | Gets the suffix `_reg`, too: field `NEXT` is `regs_in.ctrl.next_reg` |
 | Array and the registers inside it, when generated with array types | Gets the suffix `_reg` for a word of either language (see [Register arrays](#register-arrays)) |
 | Core, clock, reset, port, parameter | Generation stops with an error that has all such names, because they are the interface of the core |
+
+Quartus Prime does not compile a struct whose field has the name of one of these
+methods, although the name is legal in SystemVerilog: `first`, `last`, `next`,
+`prev`, `num`, `name`, `len`, `putc`, `getc`, `toupper`, `tolower`, `compare`,
+`icompare`, `substr`, `atoi`, `atohex`, `atobin`, `atoreal`, `itoa`, `octtoa`,
+`bintoa`, `realtoa`, `sum`, `product`. Registers, ports and parameters may have
+these names.
 
 Names with a prefix or suffix, such as `input_pulse` or `C_REG_SELECT_ADDR`, are
 valid and stay. Documentation, vendor files and tests keep the names of the YAML.
