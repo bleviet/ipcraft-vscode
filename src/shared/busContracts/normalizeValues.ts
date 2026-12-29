@@ -243,6 +243,7 @@ export function normalizePort(
     ...(port.width !== undefined ? { width: port.width } : {}),
     ...(port.direction !== undefined ? { direction: port.direction } : {}),
     presence: port.presence ?? 'required',
+    ...(port.producerPresence !== undefined ? { producerPresence: port.producerPresence } : {}),
     role,
     ...(polarity ? { polarity } : {}),
     widthPolicy,

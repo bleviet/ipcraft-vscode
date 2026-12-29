@@ -246,8 +246,8 @@ it('all Altera _hw.tcl files pass Platform Designer BFM testbench validation', a
     }
   }
 
-  // Platform Designer rejects many AXI4 interfaces without AWPROT and ARPROT. The generator
-  // warns about these cores; with the ports it recommends they have to pass.
+  // Older versions of Platform Designer reject AXI4-Lite slaves without AWPROT and ARPROT. The
+  // generator warns about these cores; with the ports it recommends they have to pass.
   const needsPorts = (f: Fixture) => f.warnings.some((warning) => warning.includes('AWPROT'));
   const fixtures = await Promise.all(
     alteras.map(async (f) => (needsPorts(f) ? withAxiProtectionPorts(f) : f))

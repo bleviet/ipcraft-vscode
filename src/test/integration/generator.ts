@@ -216,8 +216,8 @@ export async function generateFixtures(
 }
 
 /**
- * The fixture generated from a copy of its YAML whose AXI4 and AXI4-Lite interfaces have AWPROT
- * and ARPROT, as the generator recommends for Platform Designer.
+ * The fixture generated from a copy of its YAML whose AXI4-Lite slaves have AWPROT and ARPROT, as
+ * the generator recommends for older versions of Platform Designer.
  */
 export async function withAxiProtectionPorts(fixture: Fixture): Promise<Fixture> {
   const outputDir = path.join(FIXTURE_BASE, 'axi-prot', ...fixture.name.split('/'));
@@ -226,10 +226,10 @@ export async function withAxiProtectionPorts(fixture: Fixture): Promise<Fixture>
   const yamlPath = path.join(sourceDir, path.basename(fixture.yamlPath));
   const document = parseDocument(await nodefsp.readFile(yamlPath, 'utf8'));
   const { busInterfaces } = document.toJS() as {
-    busInterfaces: Array<{ type: string; useOptionalPorts?: string[] }>;
+    busInterfaces: Array<{ type: string; mode: string; useOptionalPorts?: string[] }>;
   };
-  busInterfaces.forEach(({ type, useOptionalPorts = [] }, i) => {
-    if (type.includes(':axi4_')) {
+  busInterfaces.forEach(({ type, mode, useOptionalPorts = [] }, i) => {
+    if (type.includes(':axi4_lite:') && mode === 'slave') {
       document.setIn(
         ['busInterfaces', i, 'useOptionalPorts'],
         [...new Set([...useOptionalPorts, 'AWPROT', 'ARPROT'])]

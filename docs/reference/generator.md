@@ -96,17 +96,18 @@ settings. Commands may ask for a missing part or device.
 Project creation is a separate choice. For example, Vivado packaging can be
 generated without creating an out-of-context synthesis project.
 
-Platform Designer requires some AXI signals that are optional in IPCraft, and
-stops with `Missing required signal(s): awprot, arprot` without them:
+Platform Designer stops with `Missing required signal(s): awprot, arprot` when
+an AXI interface lacks a signal that it requires:
 
-| Interface | Signals | Quartus 21.1.1 | Quartus 25.1 |
-|---|---|---|---|
-| AXI4-Lite slave | `AWPROT`, `ARPROT` | Required | Optional |
-| AXI4-Lite master | `AWPROT`, `ARPROT` | Required | Required |
-| AXI4 master | `AWPROT`, `ARPROT`, `WLAST` | Required | Required |
+| Interface | Signals | Quartus 21.1.1 | Quartus 25.1 | IPCraft |
+|---|---|---|---|---|
+| AXI4-Lite slave | `AWPROT`, `ARPROT` | Required | Optional | Optional |
+| AXI4-Lite master | `AWPROT`, `ARPROT` | Required | Required | Required |
+| AXI4 master | `AWPROT`, `ARPROT`, `WLAST` | Required | Required | Required |
 
-IPCraft shows a warning when it generates a `_hw.tcl` without them. Add the
-signals to the interface in the `.ip.yml` and generate the core again:
+IPCraft shows a warning when it generates a `_hw.tcl` for an AXI4-Lite slave
+without them. To use the core in an older version, add the signals to the slave
+in the `.ip.yml` and generate the core again:
 
 ```yaml
 useOptionalPorts: [AWPROT, ARPROT]
@@ -114,6 +115,12 @@ useOptionalPorts: [AWPROT, ARPROT]
 
 The signals are then ports of the top level, too. The generated register
 interface does not use them.
+
+A master always has the signals, as the Arm AXI specification requires. Your
+HDL has to drive them, like the other outputs of the master. The value `000` of
+`AWPROT` and `ARPROT` means an unprivileged, secure data access. Set bit 1 to
+`1` for a non-secure access. To leave a signal out, for example because the
+master only reads, list it in `absentPorts` of the interface.
 
 ## Bus selection
 

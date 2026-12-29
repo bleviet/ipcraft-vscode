@@ -18,6 +18,7 @@ import {
   type NormalizedBusLibrary,
 } from '../../../../shared/busContracts';
 import { lookupBusDef, type BusPortDef } from '../../utils/busLibrary';
+import type { BusDefinitionLookup } from '../../utils/protocolMatcher';
 import { computeLayout, type CanvasLayout } from './canvasLayout';
 
 /** The colour of clock domain `idx`, or undefined for a single-clock core or no domain (-1). */
@@ -34,13 +35,11 @@ export function hasMultipleClockDomains(ipCore: IpCore): boolean {
 }
 
 /** Port definitions of a bus type; unknown without a library. */
-export function busPortLookup(
-  library: NormalizedBusLibrary | undefined
-): (type: string) => BusPortDef[] | null {
+export function busPortLookup(library: NormalizedBusLibrary | undefined): BusDefinitionLookup {
   if (!library) {
     return () => null;
   }
-  return (type: string) => lookupBusDef(type, library);
+  return (type, mode) => lookupBusDef(type, library, mode);
 }
 
 /** Whether a bus bundle can be expanded into signals: it lists conduit ports or its type is defined. */
@@ -96,7 +95,7 @@ export function busResolutionLookupFor(
 
 /** The lookups and text `computeLayout` takes after the core and the expanded bus ids. */
 export interface SymbolLayoutInputs {
-  busDefs: (type: string) => BusPortDef[] | null;
+  busDefs: BusDefinitionLookup;
   description: string | undefined;
   isContractConsumer: ((bus: BusInterface) => boolean | undefined) | undefined;
   protocolLabel: ((busType: string) => string | undefined) | undefined;

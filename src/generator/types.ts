@@ -226,6 +226,8 @@ export type BusPortDefinition = {
   width?: number | string;
   direction?: string;
   presence?: string;
+  /** Replaces `presence` on the producer side (`onMaster` in IP-XACT). */
+  producerPresence?: string;
   /** Endianness role of the port:
    *  - 'data': carries the data payload (e.g. WDATA/RDATA/TDATA); byte-reversed on big-endian.
    *  - 'byteQualifier': per-byte-lane mask (e.g. WSTRB/TKEEP/byteenable); bit-reversed in

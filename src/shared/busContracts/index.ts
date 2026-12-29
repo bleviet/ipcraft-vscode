@@ -16,6 +16,7 @@ export {
 export * from './normalize';
 export * from './observedPorts';
 export * from './polarity';
+export * from './presence';
 export * from './resolve';
 export * from './types';
 export * from './validate';

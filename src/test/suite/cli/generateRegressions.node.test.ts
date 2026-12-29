@@ -638,6 +638,76 @@ describe('bug 6: SystemVerilog fields named like a method, which Quartus rejects
   });
 });
 
+describe('AXI signals that a master must have and a slave can omit', () => {
+  const axi = (protocol: string, mode: string, extra = '') => `
+  - name: axi
+    type: ipcraft:busif:${protocol}:1.0
+    mode: ${mode}
+    physicalPrefix: axi_
+    associatedClock: clk
+    associatedReset: rst${extra}`;
+  /** The declarations of these signals in the top level, without the separator at the end. */
+  const declarations = (hdl: string) =>
+    [...hdl.matchAll(/^\s*((?:axi_|(?:in|out)put\b.*\baxi_)(?:awprot|arprot|wlast)\b.*?)[;,]?$/gm)]
+      .map(([, line]) => line.replace(/\s+/g, ' ').trim())
+      .filter((line) => / : |put /.test(line));
+  const generateAxi = async (interfaces: string, lang: Lang) => {
+    const ipYamlPath = writeCore({ interfaces });
+    const result = await generate(ipYamlPath, lang);
+    expect(result.error).toBeUndefined();
+    const read = (file: string) => fs.readFileSync(path.join(outDir(ipYamlPath), file), 'utf8');
+    return {
+      ports: declarations(read(`rtl/dut.${EXT[lang]}`)),
+      hwTcl: read('altera/dut_hw.tcl'),
+      warnings: result.warnings ?? [],
+    };
+  };
+  const PROT = {
+    vhdl: [
+      'axi_awprot : out std_logic_vector(2 downto 0)',
+      'axi_arprot : out std_logic_vector(2 downto 0)',
+    ],
+    systemverilog: ['output logic [2:0] axi_awprot', 'output logic [2:0] axi_arprot'],
+  };
+  const WLAST = { vhdl: 'axi_wlast : out std_logic', systemverilog: 'output logic axi_wlast' };
+
+  it.each(LANGS)('are outputs of an AXI4-Lite master in %s', async (lang) => {
+    const { ports, hwTcl, warnings } = await generateAxi(axi('axi4_lite', 'master'), lang);
+    expect(ports).toEqual(PROT[lang]);
+    expect(hwTcl).toMatch(/axi_awprot awprot Output 3/);
+    expect(warnings).toEqual([]);
+  });
+
+  it.each(LANGS)('are outputs of an AXI4 master in %s, with WLAST', async (lang) => {
+    const { ports, hwTcl, warnings } = await generateAxi(axi('axi4_full', 'master'), lang);
+    expect(ports).toEqual([PROT[lang][0], WLAST[lang], PROT[lang][1]]);
+    expect(hwTcl).toMatch(/axi_wlast wlast Output 1/);
+    expect(warnings).toEqual([]);
+  });
+
+  it.each(LANGS)('are not ports of an AXI4-Lite slave in %s (guard)', async (lang) => {
+    const { ports, hwTcl } = await generateAxi(axi('axi4_lite', 'slave'), lang);
+    expect(ports).toEqual([]);
+    expect(hwTcl).not.toMatch(/prot/);
+  });
+
+  it('are left out of a master that lists them in absentPorts, without a warning', async () => {
+    const { ports, warnings } = await generateAxi(
+      axi('axi4_full', 'master', '\n    absentPorts: [AWPROT, WLAST, ARPROT]'),
+      'vhdl'
+    );
+    expect(ports).toEqual([]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('do not change when a master already lists them in useOptionalPorts', async () => {
+    const listed = '\n    useOptionalPorts: [AWPROT, WLAST, ARPROT]';
+    expect(await generateAxi(axi('axi4_full', 'master', listed), 'vhdl')).toEqual(
+      await generateAxi(axi('axi4_full', 'master'), 'vhdl')
+    );
+  });
+});
+
 describe('AXI4-Lite in older versions of Platform Designer, which need AWPROT and ARPROT', () => {
   const axi = (optionalPorts = '') => `
   - name: s_axi

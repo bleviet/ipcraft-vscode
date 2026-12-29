@@ -1513,6 +1513,25 @@ describe('portWidthOverrides extraction', () => {
     expect(iface?.useOptionalPorts).not.toContain('tlast');
   });
 
+  it.each([
+    ['slave', ['AWPROT']],
+    ['master', undefined],
+  ])('lists AWPROT of an AXI4-Lite %s as %p in useOptionalPorts', (mode, expected) => {
+    const xml = NARROW_ADDR_AXI_XML.replace('<spirit:slave/>', `<spirit:${mode}/>`).replace(
+      '<spirit:portMaps>',
+      `<spirit:portMaps>
+        <spirit:portMap>
+          <spirit:logicalPort><spirit:name>AWPROT</spirit:name></spirit:logicalPort>
+          <spirit:physicalPort><spirit:name>s_axi_awprot</spirit:name></spirit:physicalPort>
+        </spirit:portMap>`
+    );
+    const ip = parseYaml(parseComponentXmlText(xml).ipYamlText) as {
+      busInterfaces?: Array<BusIf & { mode: string }>;
+    };
+    expect(ip.busInterfaces?.[0].mode).toBe(mode);
+    expect(ip.busInterfaces?.[0].useOptionalPorts).toEqual(expected);
+  });
+
   it('omits portWidthOverrides entirely when all widths match bus-definition defaults', () => {
     const { ipYamlText } = parseComponentXmlText(AXIS_XML);
     const ip = parseYaml(ipYamlText) as { busInterfaces?: BusIf[] };

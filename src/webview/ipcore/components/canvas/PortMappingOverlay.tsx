@@ -2,7 +2,8 @@ import React from 'react';
 import type { IpCore } from '../../../types/ipCore';
 import { GroupingMappingStep } from './GroupingMappingStep';
 import type { GroupAsStandardOptions } from '../../hooks/useGroupPorts';
-import { isAssociatedPort, type BusPortDef } from '../../utils/busLibrary';
+import { isAssociatedPort } from '../../utils/busLibrary';
+import type { BusDefinitionLookup } from '../../utils/protocolMatcher';
 
 export interface PendingPortDrop {
   portIndex: number;
@@ -12,7 +13,7 @@ export interface PendingPortDrop {
 interface PortMappingOverlayProps {
   ipCore: IpCore;
   pendingPortDrop: PendingPortDrop;
-  busDefs: (type: string) => BusPortDef[] | null;
+  busDefs: BusDefinitionLookup;
   onConfirm: (opts: GroupAsStandardOptions, busIndex: number) => void;
   onCancel: () => void;
 }
@@ -44,7 +45,7 @@ export const PortMappingOverlay: React.FC<PortMappingOverlayProps> = ({
 
   // Reconstruct signal → physicalName for every signal the bus already owns,
   // so GroupingMappingStep can show those rows as locked (read-only).
-  const rawSignals = busDefs(busType) ?? [];
+  const rawSignals = busDefs(busType, (pendingBus as { mode?: string }).mode) ?? [];
   const existingNameOverrides =
     (pendingBus as { portNameOverrides?: Record<string, string> }).portNameOverrides ?? {};
   const useOptional = new Set(

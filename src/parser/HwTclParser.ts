@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as yaml from 'js-yaml';
 import {
   canonicalizeBusType,
+  contractForMode,
   importVendorContractMetadata,
   reconcileObservedBusPorts,
   type NormalizedBusLibrary,
@@ -715,14 +716,10 @@ export function parseHwTclContent(
       });
       Object.assign(entry, metadata);
       metadataWarnings.forEach(warn);
-    }
-
-    const busDef = contractMatch?.contract.ports;
-    if (busDef) {
       Object.assign(
         entry,
         reconcileObservedBusPorts(
-          busDef,
+          contractForMode(contractMatch.contract, mode).ports,
           bi.ports.map((port) => ({
             logicalName: port.logicalName,
             physicalName: port.portName,

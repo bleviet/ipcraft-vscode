@@ -42,6 +42,7 @@ export function customBusInfoFromContract(contract: BusDefinitionContract): Cust
         widthPolicy: port.widthPolicy,
         direction: port.direction,
         presence: port.presence,
+        producerPresence: port.producerPresence,
         interfaceRoles: port.polarity
           ? [port.polarity.roles.activeHigh, port.polarity.roles.activeLow]
           : [port.name],
@@ -102,6 +103,8 @@ export function renderAbstractionDefinitionXml(busInfo: CustomBusInfo): string {
     const canonicalName = String(port.name);
     const interfaceRoles = port.interfaceRoles ?? [canonicalName];
     const presence = interfaceRoles.length > 1 ? 'optional' : (port.presence ?? 'required');
+    const masterPresence =
+      interfaceRoles.length > 1 ? 'optional' : (port.producerPresence ?? presence);
     const masterDirection = port.direction ?? 'out';
     const slaveDirection = masterDirection === 'out' ? 'in' : 'out';
     // The abstraction is shared by every interface of this VLNV, so only widths
@@ -116,7 +119,7 @@ export function renderAbstractionDefinitionXml(busInfo: CustomBusInfo): string {
       lines.push(`      <spirit:logicalName>${escapeXml(logicalName)}</spirit:logicalName>`);
       lines.push('      <spirit:wire>');
       lines.push('        <spirit:onMaster>');
-      lines.push(`          <spirit:presence>${escapeXml(presence)}</spirit:presence>`);
+      lines.push(`          <spirit:presence>${escapeXml(masterPresence)}</spirit:presence>`);
       lines.push(...widthLine);
       lines.push(`          <spirit:direction>${escapeXml(masterDirection)}</spirit:direction>`);
       lines.push('        </spirit:onMaster>');
@@ -150,7 +153,9 @@ export function generateCustomBusDefs(
       parameters: (ipCore.parameters ?? []) as unknown as Parameter[],
       library: busLibrary,
     });
-    const contract = resolution.match?.contract;
+    // The files describe both sides, so they need the library's contract, not the one that
+    // `resolution` has for the mode of this interface.
+    const contract = canonicalizeBusType(ifaceType, busLibrary)?.contract;
     if (
       !contract ||
       seen.has(contract.canonicalVlnv) ||

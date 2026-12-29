@@ -3,6 +3,7 @@ import type { ConduitPort, PortField } from '../../../types/ipCore';
 import { isAssociatedPort, type BusPortDef } from '../../utils/busLibrary';
 import {
   portNameCandidates,
+  portPresence,
   resolveDefaultPhysicalSuffix,
   type PortPolarity,
 } from '../../../../shared/busContracts';
@@ -14,6 +15,7 @@ export type { MapConduitToBusOptions as MapConduitToBusResult } from '../../hook
 interface MapConduitToBusDialogProps {
   busLabel: string;
   conduitPorts: ConduitPort[];
+  /** The ports as the library declares them; the dialog applies the mode chosen in it. */
   libraryPortDefs: BusPortDef[];
   onConfirm: (result: MapConduitToBusOptions) => void;
   onCancel: () => void;
@@ -140,6 +142,7 @@ export const MapConduitToBusDialog: React.FC<MapConduitToBusDialogProps> = ({
 }) => {
   const [mode, setMode] = useState<'slave' | 'master'>('slave');
   const assignableDefs = libraryPortDefs.filter((port) => !isAssociatedPort(port));
+  const isRequired = (def: BusPortDef) => portPresence(def, mode === 'master') === 'required';
 
   const [assignments, setAssignments] = useState<Record<string, MappingAssignment>>(() => {
     const seeded: Record<string, MappingAssignment> = {};
@@ -158,7 +161,7 @@ export const MapConduitToBusDialog: React.FC<MapConduitToBusDialogProps> = ({
       .filter(Boolean)
   );
   const requiredUnassigned = assignableDefs.some(
-    (d) => d.presence === 'required' && !assignments[d.name]?.physicalPort
+    (d) => isRequired(d) && !assignments[d.name]?.physicalPort
   );
 
   const handleConfirm = () => {
@@ -190,7 +193,7 @@ export const MapConduitToBusDialog: React.FC<MapConduitToBusDialogProps> = ({
       if (def.polarity && polarity && polarity !== def.polarity.default) {
         portPolarityOverrides[def.name] = polarity;
       }
-      if (def.presence === 'optional') {
+      if (!isRequired(def)) {
         useOptionalPorts.push(def.name);
       }
       // Preserve the conduit port's width so it is not silently replaced by the
@@ -255,7 +258,7 @@ export const MapConduitToBusDialog: React.FC<MapConduitToBusDialogProps> = ({
                   const assignment = assignments[def.name];
                   const current = assignment?.physicalPort ?? '';
                   const polarity = assignment?.polarity ?? def.polarity?.default;
-                  const isError = def.presence === 'required' && !current;
+                  const isError = isRequired(def) && !current;
                   return (
                     <tr key={def.name}>
                       <td
@@ -333,7 +336,7 @@ export const MapConduitToBusDialog: React.FC<MapConduitToBusDialogProps> = ({
                         )}
                       </td>
                       <td style={{ ...STYLE.tdCell, opacity: 0.7 }}>
-                        {def.presence === 'required' ? '✓' : ''}
+                        {isRequired(def) ? '✓' : ''}
                       </td>
                     </tr>
                   );

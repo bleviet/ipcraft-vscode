@@ -8,6 +8,8 @@ export interface VivadoBusPortDef {
   width?: number;
   direction?: 'in' | 'out';
   presence?: 'required' | 'optional';
+  /** Only when a master has another presence than a slave, whose presence is `presence` then. */
+  producerPresence?: 'required' | 'optional';
 }
 
 export interface VivadoBusType {
@@ -84,6 +86,12 @@ function parseBusDefinition(root: Element): ParsedBusDefinition | undefined {
   };
 }
 
+/** The presence on one side of a port; `illegal` and an absent element give undefined. */
+function readPresence(side: Element): VivadoBusPortDef['presence'] {
+  const presence = text(side, 'presence');
+  return presence === 'required' || presence === 'optional' ? presence : undefined;
+}
+
 /**
  * Extracts the wire-level (RTL) port list from an abstractionDefinition.
  * Ports defined with <spirit:transactional> instead of <spirit:wire> (TLM/socket-level
@@ -121,7 +129,9 @@ function parseAbstractionDefinition(root: Element): ParsedAbstractionDefinition 
     if (!onMaster) {
       continue;
     }
-    const presenceText = text(onMaster, 'presence');
+    const onSlave = childEl(wireEl, 'onSlave');
+    const masterPresence = readPresence(onMaster);
+    const slavePresence = onSlave && readPresence(onSlave);
     const widthText = text(onMaster, 'width');
     const directionText = text(onMaster, 'direction');
 
@@ -135,8 +145,11 @@ function parseAbstractionDefinition(root: Element): ParsedAbstractionDefinition 
     if (directionText === 'in' || directionText === 'out') {
       port.direction = directionText;
     }
-    if (presenceText === 'required' || presenceText === 'optional') {
-      port.presence = presenceText;
+    if (masterPresence && slavePresence && masterPresence !== slavePresence) {
+      port.presence = slavePresence;
+      port.producerPresence = masterPresence;
+    } else if (masterPresence) {
+      port.presence = masterPresence;
     }
     ports.push(port);
   }

@@ -17,23 +17,23 @@ describe('platformDesignerPortWarnings', () => {
     ]);
   });
 
-  it.each([
-    ['axi4lite', 'AWPROT, ARPROT'],
-    ['axi4', 'AWPROT, WLAST, ARPROT'],
-  ])('says that Platform Designer rejects an %s master', (type, ports) => {
-    const warnings = warningsFor(iface('M', type, false, ...ADDRESS_AND_DATA));
-    expect(warnings).toEqual([expect.stringContaining(`M: useOptionalPorts: [${ports}]`)]);
-    expect(warnings[0]).not.toContain('21.1.1');
-  });
-
   it('names only what is missing on the channels that the interface has', () => {
     const [warning] = warningsFor(
-      iface('A', 'axi4lite', false, 'AWADDR', 'AWPROT', 'ARADDR'),
-      iface('B', 'axi4', false, 'ARADDR'),
-      iface('C', 'axi4lite', false, 'AWADDR', 'AWPROT', 'ARADDR', 'ARPROT')
+      iface('A', 'axi4lite', true, 'AWADDR', 'AWPROT', 'ARADDR'),
+      iface('B', 'axi4lite', true, 'AWADDR'),
+      iface('C', 'axi4lite', true, 'AWADDR', 'AWPROT', 'ARADDR', 'ARPROT')
     );
-    expect(warning).toContain('A: useOptionalPorts: [ARPROT]; B: useOptionalPorts: [ARPROT].');
+    expect(warning).toContain('A: useOptionalPorts: [ARPROT]; B: useOptionalPorts: [AWPROT].');
     expect(warning).not.toContain('C:');
+  });
+
+  it('is silent for masters, which lack the signals only because of absentPorts', () => {
+    expect(
+      warningsFor(
+        iface('L', 'axi4lite', false, ...ADDRESS_AND_DATA),
+        iface('F', 'axi4', false, ...ADDRESS_AND_DATA)
+      )
+    ).toEqual([]);
   });
 
   it('is silent for interfaces that do not need the signals', () => {
@@ -41,7 +41,7 @@ describe('platformDesignerPortWarnings', () => {
       warningsFor(
         iface('F', 'axi4', true, ...ADDRESS_AND_DATA),
         iface('T', 'axi4stream', true, 'TDATA'),
-        iface('V', 'avalon', false, 'address')
+        iface('V', 'avalon', true, 'address')
       )
     ).toEqual([]);
   });

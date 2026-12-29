@@ -25,7 +25,7 @@ describe('BusDefScanCache', () => {
     fs.rmSync(FAKE_CONFIG_DIR, { recursive: true, force: true });
   });
 
-  it.each(['null', '"not a cache"', '42', 'false', '[]', '{"version":1,"entries":null}'])(
+  it.each(['null', '"not a cache"', '42', 'false', '[]', '{"version":2,"entries":null}'])(
     'treats malformed cache root %s as empty',
     async (content) => {
       writeCache(content);
@@ -39,7 +39,7 @@ describe('BusDefScanCache', () => {
   it('loads valid cache entries', async () => {
     writeCache(
       JSON.stringify({
-        version: 1,
+        version: 2,
         entries: {
           '/workspace/bus.busdef.yml': {
             mtimeMs: 123,
@@ -58,5 +58,13 @@ describe('BusDefScanCache', () => {
       size: 456,
       kind: 'none',
     });
+  });
+
+  it('ignores a cache of version 1, whose records have the presence of a master for slaves', async () => {
+    const entry = { mtimeMs: 1, size: 1, kind: 'none' };
+    writeCache(JSON.stringify({ version: 1, entries: { '/workspace/a.xml': entry } }));
+    const cache = new BusDefScanCache();
+    await cache.load();
+    expect(cache.get('/workspace/a.xml')).toBeUndefined();
   });
 });

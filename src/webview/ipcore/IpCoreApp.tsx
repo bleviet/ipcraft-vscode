@@ -115,7 +115,7 @@ const IpCoreApp: React.FC = () => {
   }, []);
 
   const busDefs = useCallback(
-    (type: string) => lookupBusDef(type, imports.busLibrary),
+    (type: string, mode?: string) => lookupBusDef(type, imports.busLibrary, mode),
     [imports.busLibrary]
   );
 

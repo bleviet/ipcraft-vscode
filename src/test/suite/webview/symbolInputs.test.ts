@@ -69,6 +69,28 @@ describe('symbolLayoutInputs', () => {
     expect(inputs.busResolutionLookup!(slave, 0)).not.toBeNull();
   });
 
+  it.each([
+    ['with', true],
+    ['without', false],
+  ])(
+    'shows AWPROT as a port of the master, but not of the slave, %s a resolution',
+    (_, resolve) => {
+      const inputs = symbolLayoutInputs(core, builtinBusLibrary());
+      const { subPorts } = computeSymbolLayout(
+        core,
+        { ...inputs, ...(resolve ? {} : { busResolutionLookup: undefined }) },
+        new Set(['bus:0', 'bus:1'])
+      );
+      const awprot = subPorts
+        .filter((port) => port.name === 'AWPROT')
+        .map(({ parentBusId, presence, active }) => ({ parentBusId, presence, active }));
+      expect(awprot).toEqual([
+        { parentBusId: 'bus:0', presence: 'optional', active: false },
+        { parentBusId: 'bus:1', presence: 'required', active: true },
+      ]);
+    }
+  );
+
   it('computeSymbolLayout equals computeLayout with the same arguments', () => {
     const library = builtinBusLibrary();
     const inputs = symbolLayoutInputs(core, library);

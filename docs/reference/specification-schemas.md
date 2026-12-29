@@ -129,7 +129,7 @@ busInterfaces:
 | `memoryMapRef` | Linked memory map for memory-mapped interfaces |
 | `array` | Count and naming rule for repeated interfaces |
 | `useOptionalPorts` | Optional protocol signals to include |
-| `absentPorts` | Required protocol signals intentionally missing from imported HDL |
+| `absentPorts` | Required protocol signals that this interface does not have |
 | `portWidthOverrides` | Signal-specific width changes |
 | `endianness` | Data byte order; for Avalon-ST, `big` places the first symbol in the most-significant data bits |
 | `conduitPorts` | Inline signals for a custom interface |
@@ -364,8 +364,10 @@ Built-in definitions under `ipcraft-spec/bus_definitions/` describe AXI4-Lite,
 AXI4, AXI Stream, Avalon Memory-Mapped, and Avalon Streaming signals.
 
 Each definition states the logical signal name, direction, width, and whether
-the signal is required. The canvas uses it to display interfaces, and the
-generator uses it to create physical ports.
+the signal is required (`presence`). When a master or source has a different
+rule than the other side, `producerPresence` states it: an AXI4 master must have
+`AWPROT`, but a slave can omit it. The canvas uses the definition to display
+interfaces, and the generator uses it to create physical ports.
 
 Custom `.busdef.yml` files use the same model. Point `useBusLibrary` at a custom
 library or let IPCraft discover definitions in the workspace.

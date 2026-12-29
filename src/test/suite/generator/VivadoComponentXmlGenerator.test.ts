@@ -9,6 +9,7 @@ import {
 } from '../../../generator/VivadoComponentXmlGenerator';
 import { AVALON_RTL_PORTS } from '../../../generator/vivadoBusCatalog';
 import { parseComponentXmlText as parseComponentXmlTextImpl } from '../../../parser/ComponentXmlParser';
+import { parseVivadoInterfaceFiles } from '../../../parser/VivadoInterfaceXmlParser';
 import type { BusDefinitions, IpCoreData } from '../../../generator/types';
 import type { NormalizedMemoryMap } from '../../../domain/internal.types';
 import { parseMemoryMap } from '../../../domain/parse';
@@ -2461,6 +2462,70 @@ describe('generateCustomBusDefs', () => {
     expect(dataBlock).toContain('<spirit:direction>out</spirit:direction>'); // onMaster
     expect(dataBlock).toContain('<spirit:direction>in</spirit:direction>'); // onSlave
   });
+
+  it.each(['source', 'sink'])(
+    'declares the presence of the producer for onMaster, whatever the mode is (%s)',
+    (mode) => {
+      const polarity = {
+        default: 'activeHigh',
+        roles: { activeHigh: 'enable', activeLow: 'enable_n' },
+      };
+      const library = normalizeBusLibrary([
+        {
+          sourceFile: '/workspace/link.yml',
+          sourceKind: 'workspace',
+          definitions: {
+            LINK: {
+              busType: { vendor: 'acme.com', library: 'interface', name: 'link', version: '1.0' },
+              contract: {
+                version: 1,
+                interfaceKind: 'streaming',
+                modePolicy: { producer: 'source', consumer: 'sink', aliases: {} },
+                interfaceProperties: {},
+                constraints: [],
+              },
+              ports: [
+                { name: 'DATA', presence: 'required' },
+                { name: 'PROT', presence: 'optional', producerPresence: 'required' },
+                { name: 'READY', presence: 'required', producerPresence: 'optional' },
+                { name: 'enable', presence: 'required', producerPresence: 'required', polarity },
+              ],
+            },
+          } as BusDefinitionFile,
+        },
+      ]);
+      const ip = {
+        ...IP_WITH_CUSTOM,
+        busInterfaces: [{ name: 'link', type: 'acme.com:interface:link:1.0', mode }],
+      } as IpCoreData;
+      const files = generateCustomBusDefsCurrent(ip, library);
+      const xml = files['busdef/link_rtl.xml'];
+      const presences = Object.fromEntries(
+        [...xml.matchAll(/<spirit:port>[\s\S]*?<\/spirit:port>/g)].map(([port]) => [
+          /<spirit:logicalName>(.*?)</.exec(port)?.[1],
+          [...port.matchAll(/<spirit:presence>(.*?)</g)].map(([, presence]) => presence),
+        ])
+      );
+      expect(presences).toEqual({
+        DATA: ['required', 'required'],
+        PROT: ['required', 'optional'],
+        READY: ['optional', 'required'],
+        enable: ['optional', 'optional'],
+        enable_n: ['optional', 'optional'],
+      });
+
+      const [imported] = parseVivadoInterfaceFiles(Object.values(files));
+      expect(
+        imported.ports.map((port) => [port.name, port.presence, port.producerPresence])
+      ).toEqual([
+        ['DATA', 'required', undefined],
+        ['PROT', 'optional', 'required'],
+        ['READY', 'required', 'optional'],
+        ['enable', 'optional', undefined],
+        ['enable_n', 'optional', undefined],
+      ]);
+    }
+  );
 
   it('declares every configured polarity role but maps only the selected interface role', async () => {
     const definitions: BusDefinitionFile = {

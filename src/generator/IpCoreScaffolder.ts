@@ -656,6 +656,7 @@ export class IpCoreScaffolder {
               width: port.width,
               direction: port.direction,
               presence: port.presence,
+              ...(port.producerPresence ? { producerPresence: port.producerPresence } : {}),
               ...(port.role === 'data' || port.role === 'byteQualifier' ? { role: port.role } : {}),
             })),
             ...(contract.artifactSource ? { source: contract.artifactSource } : {}),

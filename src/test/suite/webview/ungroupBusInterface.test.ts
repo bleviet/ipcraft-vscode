@@ -1,7 +1,8 @@
 import { renderHook, act } from '@testing-library/react';
 import { useGroupPorts } from '../../../webview/ipcore/hooks/useGroupPorts';
 import type { IpCore } from '../../../webview/types/ipCore';
-import type { BusPortDef } from '../../../webview/ipcore/utils/busLibrary';
+import { lookupBusDef, type BusPortDef } from '../../../webview/ipcore/utils/busLibrary';
+import { builtinBusLibrary } from '../../helpers/busLibrary';
 
 function makeStandardBusIpCore(): IpCore {
   return {
@@ -82,6 +83,27 @@ describe('ungroupBusInterface', () => {
 
     expect(busesMutation[0]).toEqual(['busInterfaces']);
     expect(busesMutation[1]).toBeUndefined();
+  });
+
+  it.each([
+    ['master', true],
+    ['slave', false],
+  ])('restores AWPROT of an AXI4-Lite %s: %p', (mode, isRestored) => {
+    const ipCore = makeStandardBusIpCore();
+    Object.assign(ipCore.busInterfaces![0], { type: 'ipcraft:busif:axi4_lite:1.0', mode });
+    const batchUpdate = jest.fn();
+    const { result } = renderHook(() =>
+      useGroupPorts(ipCore, batchUpdate, (type, portMode) =>
+        lookupBusDef(type, builtinBusLibrary(), portMode)
+      )
+    );
+
+    act(() => result.current.ungroupBusInterface(0));
+
+    const [[[, ports]]] = batchUpdate.mock.calls[0] as [Array<[string[], unknown]>];
+    const names = (ports as Array<{ name: string }>).map((port) => port.name);
+    expect(names).toContain('s_axi_awaddr');
+    expect(names.includes('s_axi_awprot')).toBe(isRestored);
   });
 
   it('restores no ports when busDefs returns null for an unknown library type', () => {

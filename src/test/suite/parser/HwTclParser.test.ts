@@ -286,6 +286,24 @@ describe('HwTclParser', () => {
       expect(bi.useOptionalPorts).toEqual(['AWPROT', 'AWLEN', 'ARPROT']);
     });
 
+    it('lists AWPROT and ARPROT as optional for an AXI4-Lite slave, but not for a master', () => {
+      const interfaceTcl = (name: string, end: string, direction: string) => `
+        add_interface ${name} axi4lite ${end}
+        add_interface_port ${name} ${name}_awaddr awaddr ${direction} 32
+        add_interface_port ${name} ${name}_awprot awprot ${direction} 3
+        add_interface_port ${name} ${name}_araddr araddr ${direction} 32
+        add_interface_port ${name} ${name}_arprot arprot ${direction} 3
+      `;
+      const doc = parseYaml(
+        parse(interfaceTcl('s_axi', 'end', 'Input') + interfaceTcl('m_axi', 'start', 'Output'))
+          .yamlText
+      ) as { busInterfaces: Array<Record<string, unknown>> };
+      const [slave, master] = doc.busInterfaces;
+      expect(slave.useOptionalPorts).toEqual(['AWPROT', 'ARPROT']);
+      expect(master).toMatchObject({ name: 'm_axi', mode: 'master' });
+      expect(master).not.toHaveProperty('useOptionalPorts');
+    });
+
     it('does not emit useOptionalPorts when only required ports are present', () => {
       const tcl = `
         add_interface s_axi axi4lite end

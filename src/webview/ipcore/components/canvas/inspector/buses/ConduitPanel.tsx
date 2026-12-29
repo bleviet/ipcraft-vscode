@@ -208,7 +208,7 @@ export const ConduitPanel: React.FC<BusPanelProps> = ({
           busIndex={index}
           paramNames={paramNames}
           paramValues={paramValues}
-          libraryPortDefs={libraryPortDefs}
+          libraryPortDefs={lookupBusDef(bus.type, busLibrary, bus.mode) ?? undefined}
           onUpdate={onUpdate}
         />
       ) : (

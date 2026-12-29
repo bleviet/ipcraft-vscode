@@ -12,7 +12,8 @@ export interface ProtocolMatch {
   matchedPortNames: string[];
 }
 
-export type BusDefinitionLookup = (type: string) => BusPortDef[] | null;
+/** The ports of a bus type; `mode` selects their `presence` (see `lookupBusDef`). */
+export type BusDefinitionLookup = (type: string, mode?: string) => BusPortDef[] | null;
 
 interface ProtocolSpec {
   busType: string;
@@ -248,7 +249,7 @@ export function inferPortAssignments(
   prefix: string,
   busDefs: BusDefinitionLookup
 ): SignalAssignment[] {
-  const portDefs = busDefs(busType);
+  const portDefs = busDefs(busType, mode);
   if (!portDefs) {
     return [];
   }
