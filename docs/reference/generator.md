@@ -138,7 +138,7 @@ or SystemVerilog-2017) are handled by what they name:
 | Name | Result |
 |---|---|
 | Field, or register outside an indexed or banked array | Gets the suffix `_reg` in the HDL: field `INPUT` is `regs_in.ctrl.input_reg` in SystemVerilog, and stays `input` in VHDL, where it is not reserved |
-| Field named like one of the methods below, in SystemVerilog only | Gets the suffix `_reg`, too: field `NEXT` is `regs_in.ctrl.next_reg` |
+| Field named like one of the methods below, in SystemVerilog only | Gets the suffix `_reg`, too: field `FIRST` is `regs_in.ctrl.first_reg` |
 | Array and the registers inside it, when generated with array types | Gets the suffix `_reg` for a word of either language (see [Register arrays](#register-arrays)) |
 | Core, clock, reset, port, parameter | Generation stops with an error that has all such names, because they are the interface of the core |
 
@@ -147,7 +147,8 @@ methods, although the name is legal in SystemVerilog: `first`, `last`, `next`,
 `prev`, `num`, `name`, `len`, `putc`, `getc`, `toupper`, `tolower`, `compare`,
 `icompare`, `substr`, `atoi`, `atohex`, `atobin`, `atoreal`, `itoa`, `octtoa`,
 `bintoa`, `realtoa`, `sum`, `product`. Registers, ports and parameters may have
-these names.
+these names. Only `next` is also a reserved word, in VHDL, so the rules of the
+table for reserved words apply to it there and in arrays.
 
 Names with a prefix or suffix, such as `input_pulse` or `C_REG_SELECT_ADDR`, are
 valid and stay. Documentation, vendor files and tests keep the names of the YAML.
@@ -170,7 +171,8 @@ IPCraft reads these names from the HDL files it generates for the selected
 language, so a scaffold pack whose templates change a name decides what is valid.
 Hand-written HDL, also a file marked `managed: false` in `fileSets`, is not
 checked and can still be packaged. In a template of your own, a SystemVerilog
-port list or struct with macros or `ifdef` is not checked either.
+port list or struct with macros or `ifdef` is not checked either, and in a
+Verilog file (`.v`, `.vh`) only names declared twice are reported.
 
 ## Register arrays
 

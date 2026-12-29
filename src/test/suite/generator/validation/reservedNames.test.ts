@@ -66,6 +66,21 @@ describe('checkHdlNames', () => {
     );
   });
 
+  it.each(['rtl/dut.v', 'rtl/dut.vh'])(
+    'accepts the words that only SystemVerilog reserves in %s',
+    (path) => {
+      const checkVerilog = (ports: string) =>
+        checkHdlNames(
+          { [path]: `module dut (${ports}); endmodule` },
+          'systemverilog',
+          { entity_name: 'dut' },
+          {}
+        );
+      expect(checkVerilog('input wire bit, output wire final')).toBeUndefined();
+      expect(checkVerilog('input wire bit, output wire bit')).toContain("'bit' is declared twice");
+    }
+  );
+
   it('ignores the case in VHDL only', () => {
     expect(check(header('vhdl', 'dut', ['SIGNAL']), 'vhdl')).toContain("'SIGNAL' is a reserved");
     expect(check(header('vhdl', 'dut', ['data', 'DATA']), 'vhdl')).toContain('declared twice');

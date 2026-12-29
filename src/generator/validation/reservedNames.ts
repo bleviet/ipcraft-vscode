@@ -4,7 +4,7 @@
  * stub has ports of its own, and a scaffold pack can change every name. Pure; IpCoreScaffolder
  * reports the result.
  */
-import { isHdlFileOf } from '../../utils/compilationOrder';
+import { hdlLanguageFromPath, isHdlFileOf } from '../../utils/compilationOrder';
 import { hdlIdent, isReservedWord, svFieldIdent } from '../templateFilters';
 import type { HdlLanguage, IpCoreData } from '../types';
 import { svDeclarations } from './hdlDeclarations/systemVerilog';
@@ -50,7 +50,8 @@ function problemsOf(
   { kind, name, members }: HdlDeclaration,
   language: HdlLanguage,
   known: ReadonlyArray<{ name: string; label: string }>,
-  coreName: string
+  coreName: string,
+  isReserved: (name: string) => boolean
 ): string[] {
   const key = (value: string) => (language === 'vhdl' ? value.toLowerCase() : value);
   const isHeader = kind === 'entity' || kind === 'module';
@@ -59,7 +60,7 @@ function problemsOf(
 
   const reserved = (label: string) => `${label} is a reserved word and must be renamed`;
   const problems =
-    isHeader && isReservedWord(name, language)
+    isHeader && isReserved(name)
       ? [reserved(`${name === coreName ? 'core' : kind} '${name}'`)]
       : [];
 
@@ -68,7 +69,7 @@ function problemsOf(
     const isDuplicate = seen.has(key(member));
     seen.add(key(member));
     const labels = isHeader ? labelsOf(member) : [];
-    if (isReservedWord(member, language)) {
+    if (isReserved(member)) {
       problems.push(
         reserved(
           isHeader ? (labels[0] ?? `'${member}'`) : `member '${member}' of ${kind} '${name}'`
@@ -115,12 +116,16 @@ export function checkHdlNames(
     if (!isHdlFileOf(filePath, language)) {
       continue;
     }
+    // Verilog has fewer reserved words than SystemVerilog, so a port `bit` is valid there.
+    const isReserved = (name: string) =>
+      hdlLanguageFromPath(filePath) !== 'verilog' && isReservedWord(name, language);
     for (const declaration of readDeclarations(content)) {
       for (const problem of problemsOf(
         declaration,
         language,
         known,
-        String(context.entity_name ?? '')
+        String(context.entity_name ?? ''),
+        isReserved
       )) {
         const paths = pathsByProblem.get(problem) ?? new Set();
         pathsByProblem.set(problem, paths.add(filePath));
