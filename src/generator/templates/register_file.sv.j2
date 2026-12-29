@@ -357,6 +357,11 @@ module {{ entity_name }}_regs
 {% endif %}
   assign rd_data   = rd_data_int;
   assign rd_valid  = rd_valid_int;
+{# Quartus accepts neither `for (genvar k = 0; ...)` nor a loop outside generate ... endgenerate -#}
+{% if arrays | length %}
+
+  genvar k;  // instance of a register array
+{% endif %}
 {% if cos_registers | length %}
 
   // Combinatorial CoS pulse detection (current value vs shadow)
@@ -365,11 +370,13 @@ module {{ entity_name }}_regs
 {% set at = "[k]" if reg.array else "" %}
 {% for cf in reg.cos_fields %}
 {% if reg.array %}
-  for (genvar k = 0; k < C_ARR_{{ reg.array.name | upper }}_COUNT; k++) begin : g_{{ reg.name | lower }}_{{ cf.name | lower }}_cos
+  generate
+  for (k = 0; k < C_ARR_{{ reg.array.name | upper }}_COUNT; k++) begin : g_{{ reg.name | lower }}_{{ cf.name | lower }}_cos
 {% endif %}
   {{ ind }}assign {{ reg.name | lower }}_{{ cf.name | lower }}_cos{{ at }} = ({{ sv.ref('regs_in', reg, '_val', 'k') }}.{{ cf.monitored_field.name | lower | sv_field_ident }} !== {{ reg.name | lower }}_{{ cf.monitored_field.name | lower }}_shadow{{ at }});
 {% if reg.array %}
   end
+  endgenerate
 {% endif %}
 {% endfor %}
 {% endfor %}
@@ -390,9 +397,11 @@ module {{ entity_name }}_regs
   ////////////////////////////////////////////////////////////////////////////
   // Write Process: {{ name }}, one per instance (generate loop)
   ////////////////////////////////////////////////////////////////////////////
-  for (genvar k = 0; k < C_ARR_{{ name | upper }}_COUNT; k++) begin : g_wr_{{ name | lower }}
+  generate
+  for (k = 0; k < C_ARR_{{ name | upper }}_COUNT; k++) begin : g_wr_{{ name | lower }}
 {{ write_process(name) | indent_lines(2) }}
   end
+  endgenerate
 {% endfor %}
 {% set banked_names = [] %}
 {% set banked_arrays = [] %}
@@ -426,7 +435,8 @@ module {{ entity_name }}_regs
 {% if reg.array and (reg.has_mixed_fields or reg.read_source in ['regs_in', 'regs']) %}
 
   logic [C_DATA_WIDTH-1:0] rdw_{{ reg.name | lower }} [C_ARR_{{ reg.array.name | upper }}_COUNT];
-  for (genvar k = 0; k < C_ARR_{{ reg.array.name | upper }}_COUNT; k++) begin : g_rd_{{ reg.name | lower }}
+  generate
+  for (k = 0; k < C_ARR_{{ reg.array.name | upper }}_COUNT; k++) begin : g_rd_{{ reg.name | lower }}
 {% if reg.has_mixed_fields %}
     always_comb begin : c_rd
       logic [C_DATA_WIDTH-1:0] v;
@@ -441,6 +451,7 @@ module {{ entity_name }}_regs
     assign rdw_{{ reg.name | lower }}[k] = pack_{{ reg.name | lower }}({{ sv.ref('regs_in' if reg.read_source == 'regs_in' else 'regs', reg, '', 'k') }});
 {% endif %}
   end
+  endgenerate
 {% endif %}
 {% endfor %}
 {% endif %}

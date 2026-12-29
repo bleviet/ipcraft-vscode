@@ -387,6 +387,8 @@ const compileTargetNames = new Set([
   'examples/basic_peripheral_sv',
   'examples/comprehensive_avalon_vhdl',
   'examples/comprehensive_avalon_sv',
+  // register arrays: generate loops in the register file
+  'examples/banked_channels_sv',
 ]);
 
 it('representative Quartus projects compile successfully', () => {

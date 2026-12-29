@@ -167,7 +167,15 @@ describe('register array style in the template context and generated VHDL', () =
     expect(pkg).toContain('  } regs_sw2hw_t;');
     expect(pkg).not.toContain('ch_0_');
 
-    expect(regs).toContain('for (genvar k = 0; k < C_ARR_CH_COUNT; k++) begin : g_wr_ch');
+    expect(regs).toContain('for (k = 0; k < C_ARR_CH_COUNT; k++) begin : g_wr_ch');
+    // Quartus rejects `for (genvar k = 0; ...)`, and a loop outside generate ... endgenerate.
+    const lines = regs.split('\n').map((line) => line.trim());
+    const loops = lines.flatMap((line, i) => (line.startsWith('for (k = 0;') ? [i] : []));
+    expect(loops.length).toBeGreaterThan(3);
+    expect(loops.map((i) => lines[i - 1])).toEqual(loops.map(() => 'generate'));
+    expect(lines.filter((line) => line === 'endgenerate')).toHaveLength(loops.length);
+    expect(regs.match(/genvar/g)).toHaveLength(1);
+    expect(regs).toContain('  genvar k;');
     expect(regs).toContain("wr_addr == C_ADDR_WIDTH'(REG_CH_EVT_ADDR + k * C_ARR_CH_STRIDE)");
     expect(regs).toContain("regs.ch[k].evt.done <= 1'b1;");
     expect(regs).toContain('REG_CH_EVT_ADDR: rd_data_int <= rdw_ch_evt[v_rd_idx_ch];');
