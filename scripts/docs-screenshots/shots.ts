@@ -17,6 +17,7 @@ const DEFAULT_VIEWPORT = { width: 1400, height: 900 };
 // tutorials that already walk through this design describe the same thing.
 const MM_SOURCE = 'examples/led_avmm/led_controller_avmm.mm.yml';
 const GENERAL_MM_SOURCE = 'ipcraft-spec/examples/comprehensive_axi/comprehensive_axi.mm.yml';
+const BANKED_MM_SOURCE = 'ipcraft-spec/examples/banked_channels/banked_channels.mm.yml';
 const IP_SOURCE = 'examples/led_avmm/led_controller_avmm.ip.yml';
 const COMPREHENSIVE_IP_SOURCE = 'ipcraft-spec/examples/comprehensive_axi/comprehensive_axi.ip.yml';
 const DATA_INSPECTOR_SPLIT_SOURCE = 'ipcraft-spec/examples/data_inspector/split_address.ipci.yml';
@@ -505,6 +506,22 @@ export const shots: Shot[] = [
     harness: 'memorymap',
     source: GENERAL_MM_SOURCE,
     viewport: { width: 600, height: 800 },
+  },
+  {
+    // A banked register array: every instance at one address, chosen by a selector field.
+    id: 'memorymap-banked-array',
+    harness: 'memorymap',
+    source: BANKED_MM_SOURCE,
+    viewport: DEFAULT_VIEWPORT,
+    setup: async (page) => {
+      // The sidebar clips the outer half of its handle.
+      const handle = (await page.locator('.sidebar-resize-handle').boundingBox())!;
+      await page.mouse.move(handle.x + 1, 300);
+      await page.mouse.down();
+      await page.mouse.move(530, 300, { steps: 5 });
+      await page.mouse.up();
+      await page.locator('[data-outline-id="block-0-arrreg-2"]').click(); // CHANNEL
+    },
   },
   {
     id: 'ipcore-editor',

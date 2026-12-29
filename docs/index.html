@@ -2538,69 +2538,54 @@
     <section class="block wrap" id="whats-new">
       <p class="marker reveal" style="--c: var(--chart-3)"><span>What's new</span></p>
       <div class="split reveal">
-        <h2>New in v1.7.0.</h2>
+        <h2>New in v1.8.0.</h2>
         <div class="split-side">
-          <p>Versioned register sets, packet formats for streaming interfaces, block design containers in the system
-            viewer, and HDL syntax highlighting out of the box.</p>
+          <p>Register maps for designs with many channels: small address windows for software, and HDL arrays that your
+            core logic can loop over.</p>
           <a class="more" href="https://github.com/bleviet/ipcraft-vscode/blob/main/CHANGELOG.md">Read the release notes <span aria-hidden="true">&rarr;</span></a>
         </div>
       </div>
 
-      <div class="tri-grid" style="margin-top: 3.5rem">
+      <article class="card big reveal" style="margin-top: 3.5rem">
+        <div class="pad">
+          <h3>Sixteen channels in the address space of one</h3>
+          <p>Give a register array a <code>selector</code>, and all its instances share one address window. Software
+            writes the channel number to a register field and then reads and writes that channel, while your logic sees
+            every channel at once. Set it with a right-click in the Outline; the generated VHDL or SystemVerilog and the
+            cocotb tests handle the rest.</p>
+          <a class="more" href="reference/specification-schemas/#banked-register-arrays">Read about banked register arrays <span aria-hidden="true">&rarr;</span></a>
+        </div>
+        <img class="theme-image shot-top" loading="lazy" src="images/memorymap-banked-array-dark.png"
+          data-dark="images/memorymap-banked-array-dark.png" data-light="images/memorymap-banked-array-light.png"
+          width="2800" height="1800"
+          alt="Memory Map editor with a register array of 16 channels: the Outline shows the field that selects the channel and lists every instance at the same address" />
+      </article>
+
+      <div class="tri-grid">
         <article class="card reveal">
           <div class="pad">
-            <h3>A version register that fills itself</h3>
-            <p>Give the core a version scheme and set a reset value to <code>$version</code>, or to one component
-              such as <code>$version.major</code>. The generated HDL, <code>component.xml</code>, and datasheet hold
-              the version as a read-only constant, and <code>$version.crc8</code> or <code>$version.crc16</code> lets
-              a driver check it. A version bump never edits the memory map.</p>
-            <a class="more" href="how-to/versioning-register-sets/#put-the-version-in-a-register">Put the version in a register <span aria-hidden="true">&rarr;</span></a>
+            <h3>Register arrays you can loop over</h3>
+            <p>With the <code>indexed</code> style, core logic reads <code>regs_in.channel(i).gain</code> instead of
+              <code>regs_in.channel_2_gain</code>, or <code>channel[i]</code> in SystemVerilog. The addresses stay
+              the same, so software does not change.</p>
+            <a class="more" href="reference/generator/#register-arrays">Compare the two styles <span aria-hidden="true">&rarr;</span></a>
           </div>
         </article>
         <article class="card reveal" style="--i: 1">
           <div class="pad">
-            <h3>A history of every released register layout</h3>
-            <p>The memory map records each released version with the register layout it shipped with. Before
-              generating, IPCraft asks whether a changed layout is a new version, and
-              <code>ipcraft generate --register-set-policy</code> does the same in CI. Templates read the recorded
-              layouts, so one driver can serve several hardware versions.</p>
-            <a class="more" href="how-to/versioning-register-sets/#record-a-version-history">Record a version history <span aria-hidden="true">&rarr;</span></a>
-          </div>
-        </article>
-        <article class="card reveal" style="--i: 2">
-          <div class="pad">
-            <h3>Packet formats for streaming interfaces</h3>
-            <p>Describe the fields and beats of an AXI4-Stream or Avalon-ST interface in a <code>*.pkt.yml</code> file
-              and assign it in the IP Core editor. Click the interface to see the bit layout below the core symbol;
-              hover and error checking work in the YAML text editor.</p>
-            <a class="more" href="how-to/describing-stream-packet-formats/">Describe a packet format <span aria-hidden="true">&rarr;</span></a>
-          </div>
-        </article>
-        <article class="card reveal">
-          <div class="pad">
-            <h3>Block design containers show their content</h3>
-            <p>The system viewer reads a Vivado block design container from the Tcl script that generates it and shows
-              it as a hierarchy level, also in exported images and <code>ipcraft render</code>. <b>Assign Tcl&hellip;</b>
-              picks the script when IPCraft cannot decide. Large workspaces open faster, and the Details panel is
-              easier to read.</p>
-            <a class="more" href="how-to/view-a-system-design/#block-design-containers">Read about containers <span aria-hidden="true">&rarr;</span></a>
-          </div>
-        </article>
-        <article class="card reveal" style="--i: 1">
-          <div class="pad">
-            <h3>HDL syntax highlighting, built in</h3>
-            <p>VHDL, Verilog, and SystemVerilog files are highlighted without another extension, with comment toggling
-              and bracket matching. An HDL extension you already use keeps working.</p>
+            <h3>See at a glance what is a port</h3>
+            <p>Ports and generics have colors of their own in VHDL, Verilog, and SystemVerilog, so you can tell them
+              from signals in every port map. In VHDL they keep the color wherever the architecture uses them.</p>
             <a class="more" href="introduction/install/#the-files-ipcraft-opens">See the files IPCraft opens <span aria-hidden="true">&rarr;</span></a>
           </div>
         </article>
         <article class="card reveal" style="--i: 2">
           <div class="pad">
-            <h3>Register writes that close timing at 400 MHz</h3>
-            <p>The generated VHDL AXI4-Lite wrapper registers its write path, so every register enable comes from a
-              single flip-flop. Memory maps also keep your own <code>x-</code> keys on registers and bit fields and
-              pass them to scaffold-pack templates.</p>
-            <a class="more" href="reference/generator/#registered-axi4-lite-writes-vhdl">Read the generator reference <span aria-hidden="true">&rarr;</span></a>
+            <h3>Block diagrams that read left to right</h3>
+            <p>Interrupts of common AMD IPs and the outputs of Concat and Slice are now drawn on the right of their
+              block. The inline HDL blocks of Vivado 2025 are recognized, and a pin whose direction is not known is
+              marked instead of guessed.</p>
+            <a class="more" href="how-to/view-a-system-design/">Read about the system viewer <span aria-hidden="true">&rarr;</span></a>
           </div>
         </article>
       </div>
@@ -2914,7 +2899,7 @@
                 <div class="walk-frame slide">
                   <span class="slide-file mono">zynq_dma_system.svg</span>
                   <img class="theme-image" loading="lazy" src="images/render-example-dark.svg" data-dark="images/render-example-dark.svg"
-                    data-light="images/render-example-light.svg" width="2618" height="623"
+                    data-light="images/render-example-light.svg" width="2618" height="647"
                     alt="The whole top level of the block design as rendered by IPCraft" />
                 </div>
                 <div class="walk-frame slide terminal" role="img"
@@ -3334,6 +3319,20 @@
           <p><code>ipcraft vhdl-ls</code> generates <code>vhdl_ls.toml</code> from the Vivado, Quartus, IP-XACT,
             <code>_hw.tcl</code>, and <code>.ip.yml</code> files in your repository so go-to-definition works across
             every core. <a href="how-to/generate-vhdl-ls-config/">Read the guide</a></p>
+        </div>
+        <div class="sheet-row reveal">
+          <span class="addr mono">0x18</span>
+          <h3>Versioned register sets</h3>
+          <p>A register set to <code>$version</code> holds the version of the core in hardware, and the memory map
+            records the register layout of every release. IPCraft asks before a changed layout goes out under an old
+            version. <a href="how-to/versioning-register-sets/">Read the guide</a></p>
+        </div>
+        <div class="sheet-row reveal">
+          <span class="addr mono">0x1C</span>
+          <h3>Packet formats for streams</h3>
+          <p>Describe the fields and beats of an AXI4-Stream or Avalon-ST interface in a <code>*.pkt.yml</code> file and
+            see the bit layout in the IP Core editor.
+            <a href="how-to/describing-stream-packet-formats/">Read the guide</a></p>
         </div>
       </div>
     </section>

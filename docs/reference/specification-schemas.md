@@ -230,6 +230,8 @@ and lists each instance at the same address, marked `(sel = n)`. The marker turn
 red, with the reason as its tooltip, when the selector breaks a rule; the same
 message appears above the array's detail view.
 
+![Memory Map editor with the banked array CHANNEL: the Outline shows its selector and lists every instance at address 0x10](../images/memorymap-banked-array-light.png)
+
 ### Bit fields
 
 A field may use `bits`, or the equivalent `offset` and `width` values. `bits`
