@@ -86,6 +86,11 @@ architecture rtl of {{ entity_name }}_axil is
   constant C_RESP_OKAY   : std_logic_vector(1 downto 0) := "00";
   constant C_RESP_SLVERR : std_logic_vector(1 downto 0) := "10";
 
+  -- Address bits that are compared with the size of the register map: 4 KB, or
+  -- more if the registers need it. Not the whole port, because Vivado passes the
+  -- base address of the core in the upper bits.
+  constant C_DECODE_WIDTH : natural := {{ addr_width if addr_width > 12 else 12 }};
+
   -- AXI internal signals (output registers + address latches only; input ports used directly)
 {% for port in bus_ports %}
 {% if port.logical_name != 'AWPROT' and port.logical_name != 'ARPROT' %}
@@ -111,6 +116,9 @@ architecture rtl of {{ entity_name }}_axil is
   signal rd_addr   : std_logic_vector(C_ADDR_WIDTH-1 downto 0);
   signal rd_data   : std_logic_vector(C_DATA_WIDTH-1 downto 0);
   signal rd_valid  : std_logic;
+  -- The latched address belongs to the register map
+  signal wr_in_range : std_logic;
+  signal rd_in_range : std_logic;
 
   -- Write data/strobe latches: hold W-channel data until the register write
   -- fires so the master is free to de-assert WVALID after the W handshake.
@@ -319,7 +327,11 @@ begin
     end if;
   end process wr_en_q_proc;
 
-  wr_en   <= wr_en_q;
+  -- A write outside the register map must not reach a register. wr_en_comb is not
+  -- blocked, because BVALID (SLVERR) must follow it.
+  wr_in_range <= '1' when resize(unsigned(awaddr_int), C_DECODE_WIDTH) < {{ addr_map_size }} else '0';
+
+  wr_en   <= wr_en_q and wr_in_range;
   wr_addr <= awaddr_int(C_ADDR_WIDTH-1 downto 0);
   wr_data <= wdata_latch;
   wr_strb <= wstrb_latch;
@@ -337,7 +349,7 @@ begin
         if (wr_en_qq = '1') then
           -- The register bank writes in this cycle: assert the write response with it
           bvalid_int <= '1';
-          if to_integer(unsigned(awaddr_int(C_ADDR_WIDTH-1 downto 0))) < {{ addr_map_size }} then
+          if wr_in_range = '1' then
             bresp_int <= C_RESP_OKAY;
           else
             bresp_int <= C_RESP_SLVERR;
@@ -388,13 +400,15 @@ begin
   -- read_valid_proc must check rd_invalid_d ahead of rd_valid to return
   -- SLVERR for unmapped addresses.
   ----------------------------------------------------------------------------
+  rd_in_range <= '1' when resize(unsigned(araddr_int), C_DECODE_WIDTH) < {{ addr_map_size }} else '0';
+
   rd_invalid_proc : process (clk) is
   begin
     if rising_edge(clk) then
       if rst = '1' then
         rd_invalid_d <= '0';
       else
-        if rd_en = '1' and to_integer(unsigned(rd_addr(C_ADDR_WIDTH-1 downto 0))) >= {{ addr_map_size }} then
+        if rd_en = '1' and rd_in_range = '0' then
           rd_invalid_d <= '1';
         else
           rd_invalid_d <= '0';

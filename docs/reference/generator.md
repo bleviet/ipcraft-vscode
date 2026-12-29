@@ -144,6 +144,25 @@ Use a full interface identity when possible, such as
 `ipcraft:busif:axi4_lite:1.0`. IPCraft normalizes supported short names before
 choosing templates.
 
+### Addresses outside the registers (AXI4-Lite)
+
+The AXI4-Lite wrapper answers an address after the last register with `SLVERR`.
+A write there changes no register, and a read returns 0.
+
+The wrapper compares the lowest 12 bits of the address (4 KB), or more if the
+registers need more. It does not compare the bits above, because Vivado connects
+the full address with the base address of the core. This has two limits:
+
+- **Addresses 4 KB or more away.** If the address port has more bits than the
+  wrapper compares, such an address still reaches a register. For example, with
+  two registers and a 32-bit port, `0x1000` is register `0x0` again.
+- **Offsets that are not a multiple of 4 KB.** For registers of more than 4 KB
+  it is the next power of two, for example 8 KB. A core at such an offset answers
+  with `SLVERR`, unless its address port is so narrow that it does not get the
+  offset. Vivado does not choose such an offset by itself, but accepts one for a
+  range of less than 4 KB (down to 128 bytes) that you set by hand. Platform
+  Designer passes only the address inside the core, so it is not affected.
+
 ### Registered AXI4-Lite writes (VHDL)
 
 The VHDL register bank `<name>_regs` has the generic `G_REG_WRITE`:

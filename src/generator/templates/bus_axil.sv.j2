@@ -1,5 +1,6 @@
 {# SystemVerilog AXI-Lite Bus Wrapper Template #}
 {# Generates AXI-Lite slave interface with register decoding #}
+{% set decode_width = addr_width if addr_width > 12 else 12 %}
 ////////////////////////////////////////////////////////////////////////////////
 // Module: {{ entity_name }}_axil
 // Description: AXI-Lite slave interface for register access
@@ -53,6 +54,11 @@ module {{ entity_name }}_axil
   localparam logic [1:0] C_RESP_OKAY   = 2'b00;
   localparam logic [1:0] C_RESP_SLVERR = 2'b10;
 
+  // Address bits that are compared with the size of the register map: 4 KB, or
+  // more if the registers need it. Not the whole port, because Vivado passes the
+  // base address of the core in the upper bits.
+  localparam int C_DECODE_WIDTH = {{ decode_width }};
+
   // AXI internal signals. Master-to-slave signals are driven from always_comb
   // below, so they must not carry a declaration initializer (a second driver
   // per IEEE 1800 9.2.2.2 — Verilator MULTIDRIVEN).
@@ -72,12 +78,15 @@ module {{ entity_name }}_axil
   logic [C_ADDR_WIDTH-1:0]     rd_addr;
   logic [C_DATA_WIDTH-1:0]     rd_data;
   logic                        rd_valid;
+  // The latched address belongs to the register map
+  logic                        wr_in_range;
+  logic                        rd_in_range;
 
   // Latches: hold W-channel data and AW/AR addresses after the handshake
   logic [C_DATA_WIDTH-1:0]     wdata_latch  = '0;
   logic [(C_DATA_WIDTH/8)-1:0] wstrb_latch  = '0;
-  logic [C_ADDR_WIDTH-1:0]     awaddr_lat   = '0;
-  logic [C_ADDR_WIDTH-1:0]     araddr_lat   = '0;
+  logic [C_DECODE_WIDTH-1:0]   awaddr_lat   = '0;
+  logic [C_DECODE_WIDTH-1:0]   araddr_lat   = '0;
   // wr_pending: single-cycle wr_en gate
   logic                        wr_pending   = 1'b0;
   // rd_invalid_d: registered flag for unmapped read address
@@ -187,7 +196,7 @@ module {{ entity_name }}_axil
         awready_int       <= 1'b1;
         aw_en         <= 1'b0;
         addr_received <= 1'b1;
-        awaddr_lat    <= awaddr_int[C_ADDR_WIDTH-1:0];
+        awaddr_lat    <= C_DECODE_WIDTH'(awaddr_int);
       end else if (bvalid_int && bready_int) begin
         aw_en         <= 1'b1;
         addr_received <= 1'b0;
@@ -238,9 +247,14 @@ module {{ entity_name }}_axil
 
   ////////////////////////////////////////////////////////////////////////////
   // Register Write Control
-  // Generate write enable to register bank when both address and data received
+  // Generate write enable to register bank when both address and data received.
+  // A write outside the register map must not reach a register.
   ////////////////////////////////////////////////////////////////////////////
-  assign wr_en   = addr_received & data_received & ~wr_pending;
+{# The size of a map that fills the decoded range does not fit into the literal. #}
+{% set has_unmapped_address = addr_map_size < 2 ** decode_width %}
+  assign wr_in_range = {{ ("awaddr_lat < " ~ decode_width ~ "'d" ~ addr_map_size) if has_unmapped_address else "1'b1" }};
+
+  assign wr_en   = addr_received & data_received & ~wr_pending & wr_in_range;
   assign wr_addr = awaddr_lat[C_ADDR_WIDTH-1:0];
   assign wr_data = wdata_latch;
   assign wr_strb = wstrb_latch;
@@ -255,8 +269,7 @@ module {{ entity_name }}_axil
     end else begin
       if (addr_received && data_received && !bvalid_int) begin
         bvalid_int <= 1'b1;
-        bresp_int  <= ($unsigned(awaddr_lat[C_ADDR_WIDTH-1:0]) < {{ addr_map_size }})
-                  ? C_RESP_OKAY : C_RESP_SLVERR;
+        bresp_int  <= wr_in_range ? C_RESP_OKAY : C_RESP_SLVERR;
       end else if (bready_int && bvalid_int) begin
         bvalid_int <= 1'b0;
       end
@@ -274,7 +287,7 @@ module {{ entity_name }}_axil
       if (!arready_int && arvalid_int && !rd_busy) begin
         arready_int    <= 1'b1;
         rd_busy    <= 1'b1;
-        araddr_lat <= araddr_int[C_ADDR_WIDTH-1:0];
+        araddr_lat <= C_DECODE_WIDTH'(araddr_int);
       end else begin
         arready_int <= 1'b0;
         if (rvalid_int && rready_int) begin
@@ -293,11 +306,13 @@ module {{ entity_name }}_axil
   ////////////////////////////////////////////////////////////////////////////
   // Invalid Read Address Detection
   ////////////////////////////////////////////////////////////////////////////
+  assign rd_in_range = {{ ("araddr_lat < " ~ decode_width ~ "'d" ~ addr_map_size) if has_unmapped_address else "1'b1" }};
+
   always_ff @(posedge clk) begin : rd_invalid_proc
     if (rst) begin
       rd_invalid_d <= 1'b0;
     end else begin
-      rd_invalid_d <= rd_en && ($unsigned(rd_addr[C_ADDR_WIDTH-1:0]) >= {{ addr_map_size }});
+      rd_invalid_d <= rd_en & ~rd_in_range;
     end
   end
 

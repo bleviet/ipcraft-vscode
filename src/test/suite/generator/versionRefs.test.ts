@@ -488,7 +488,7 @@ describe('$version references in generation', () => {
       expect(regs).toContain('G_REG_WRITE : boolean := false');
       expect(regs).toContain('wr_sel_q <= wr_sel_d;');
       expect(axil).toContain('G_REG_WRITE => true');
-      expect(axil).toContain('wr_en   <= wr_en_q;');
+      expect(axil).toContain('wr_en   <= wr_en_q and wr_in_range;');
       expect(axil).toContain("if (wr_en_qq = '1') then");
     });
 
