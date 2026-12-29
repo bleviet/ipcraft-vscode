@@ -23,6 +23,8 @@ export interface CustomBusInfo {
 /**
  * The IP-XACT bus information for an IPCraft contract. It declares every polarity role
  * as a logical port, so per-IP and globally installed copies of one VLNV are identical.
+ * Clock and reset ports are left out, by role as in `projectResolvedBusPorts`: they are
+ * ports of the component, so component.xml maps none of them.
  */
 export function customBusInfoFromContract(contract: BusDefinitionContract): CustomBusInfo {
   const [vendor, library, name, version] = contract.canonicalVlnv.split(':');
@@ -32,17 +34,19 @@ export function customBusInfoFromContract(contract: BusDefinitionContract): Cust
     name,
     version,
     description: `${contract.displayName} interface`,
-    ports: contract.ports.map((port) => ({
-      name: port.name,
-      width: port.width,
-      widthPolicy: port.widthPolicy,
-      direction: port.direction,
-      presence: port.presence,
-      interfaceRoles: port.polarity
-        ? [port.polarity.roles.activeHigh, port.polarity.roles.activeLow]
-        : [port.name],
-      ...(port.role === 'data' || port.role === 'byteQualifier' ? { role: port.role } : {}),
-    })),
+    ports: contract.ports
+      .filter((port) => port.role !== 'clock' && port.role !== 'reset')
+      .map((port) => ({
+        name: port.name,
+        width: port.width,
+        widthPolicy: port.widthPolicy,
+        direction: port.direction,
+        presence: port.presence,
+        interfaceRoles: port.polarity
+          ? [port.polarity.roles.activeHigh, port.polarity.roles.activeLow]
+          : [port.name],
+        ...(port.role === 'data' || port.role === 'byteQualifier' ? { role: port.role } : {}),
+      })),
     isAddressable: contract.interfaceKind === 'memoryMapped',
     source: contract.artifactSource,
   };
@@ -96,9 +100,6 @@ export function renderAbstractionDefinitionXml(busInfo: CustomBusInfo): string {
 
   for (const port of busInfo.ports) {
     const canonicalName = String(port.name);
-    if (['ACLK', 'ARESETn', 'clk', 'reset'].includes(canonicalName)) {
-      continue;
-    }
     const interfaceRoles = port.interfaceRoles ?? [canonicalName];
     const presence = interfaceRoles.length > 1 ? 'optional' : (port.presence ?? 'required');
     const masterDirection = port.direction ?? 'out';

@@ -144,8 +144,15 @@ or SystemVerilog-2017) are handled by what they name:
 Names with a prefix or suffix, such as `input_pulse` or `C_REG_SELECT_ADDR`, are
 valid and stay. Documentation, vendor files and tests keep the names of the YAML.
 Generation also stops when a new name is already taken, for example with the
-fields `INPUT` and `INPUT_REG` in one register. The names are checked only when
-the run generates HDL files, so hand-written HDL can still be packaged.
+fields `INPUT` and `INPUT_REG` in one register.
+
+Two clocks, resets, ports or parameters with the same name also stop generation,
+for example a clock `clk` and the signal `clk` of a conduit without a prefix.
+VHDL ignores the case of names, SystemVerilog does not. A core without a clock or
+reset gets the port `clk` or `rst`, which counts, too.
+
+All these names are checked only when the run generates HDL files. Hand-written
+HDL, also a file marked `managed: false` in `fileSets`, can still be packaged.
 
 ## Register arrays
 

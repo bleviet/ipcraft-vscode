@@ -259,3 +259,51 @@ describe('bug 2: address units of Platform Designer', () => {
     expect(tcl).toContain('set_interface_property mem addressUnits SYMBOLS\n');
   });
 });
+
+describe('bug 3: conduit signals named like a clock or reset', () => {
+  const conduit = `
+  - name: tx
+    type: ipcraft:busif:conduit:1.0
+    mode: conduit
+    physicalPrefix: tx_
+    conduitPorts:
+      - { name: clk, direction: out, width: 1 }
+      - { name: reset, direction: out, width: 1 }
+      - { name: data, direction: out, width: 8 }`;
+
+  it.each(LANGS)('%s: all signals are in the HDL and in _hw.tcl', async (lang) => {
+    const top = await generated({ interfaces: conduit }, lang, `rtl/dut.${EXT[lang]}`);
+    const tcl = await generated({ interfaces: conduit }, lang, 'altera/dut_hw.tcl');
+    for (const signal of ['clk', 'reset', 'data']) {
+      expect(top).toMatch(new RegExp(`\\btx_${signal}\\b`));
+      expect(tcl).toMatch(new RegExp(`^add_interface_port tx tx_${signal} ${signal} Output`, 'm'));
+    }
+  });
+
+  it('a signal with the name of the clock of the core is an error', async () => {
+    const interfaces = conduit.replace('    physicalPrefix: tx_\n', '');
+    const result = await generate(writeCore({ interfaces }), 'vhdl');
+    expect(result.error).toContain("clock 'clk' and port 'clk' have the same name");
+  });
+
+  it('guard: names are not checked for a hand-written top level, which is never overwritten', async () => {
+    // Like reset_generator of cvsoc-ipcraft, whose output has the name of the default reset.
+    const ipYamlPath = writeCore({ ports: '{ name: rst, direction: out, width: 1 }' });
+    expect((await generate(ipYamlPath, 'vhdl')).error).toContain("reset 'rst' and port 'rst'");
+
+    const top = path.join(outDir(ipYamlPath), 'rtl', 'dut.vhd');
+    fs.mkdirSync(path.dirname(top), { recursive: true });
+    fs.writeFileSync(top, '-- hand-written\n');
+    fs.appendFileSync(
+      ipYamlPath,
+      'fileSets: [{ name: RTL, files: [{ path: rtl/dut.vhd, type: vhdl, managed: false }] }]\n'
+    );
+    expect((await generate(ipYamlPath, 'vhdl')).error).toBeUndefined();
+    expect(fs.readFileSync(top, 'utf8')).toBe('-- hand-written\n');
+  });
+
+  it('guard: the clock of a standard interface is not a port of the interface', async () => {
+    const tcl = await generated({ interfaces: MASTER }, 'vhdl', 'altera/dut_hw.tcl');
+    expect(tcl).not.toMatch(/^add_interface_port mem \S+ (clk|reset) /m);
+  });
+});

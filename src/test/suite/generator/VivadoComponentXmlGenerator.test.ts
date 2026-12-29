@@ -771,6 +771,93 @@ describe('generateComponentXml', () => {
     });
   });
 
+  it('declares conduit signals named like a clock or reset as model ports', async () => {
+    const ip = makeIp({
+      busInterfaces: [
+        {
+          name: 'tx',
+          type: 'ipcraft:busif:conduit:1.0',
+          mode: 'conduit',
+          physicalPrefix: 'tx_',
+          conduitPorts: ['clk', 'reset', 'ACLK', 'ARESETn'].map((name) => ({
+            name,
+            direction: 'out',
+            width: 1,
+          })),
+        },
+      ],
+    });
+    const xml = await generateComponentXml(ip, BUS_DEFS);
+    const model = xml.slice(xml.indexOf('<spirit:model>'));
+    for (const name of ['tx_clk', 'tx_reset', 'tx_aclk', 'tx_aresetn']) {
+      expect(model).toContain(`<spirit:name>${name}</spirit:name>`);
+    }
+  });
+
+  describe('clock ports of a custom bus definition', () => {
+    // The role decides, not the name: clk is a signal of this bus and pixclk is its clock.
+    const library = normalizeBusLibrary([
+      {
+        sourceFile: '/workspace/video.yml',
+        sourceKind: 'workspace',
+        definitions: {
+          VIDEO: {
+            busType: { vendor: 'acme.com', library: 'interface', name: 'video', version: '1.0' },
+            ports: [
+              { name: 'pixclk', width: 1, role: 'clock' },
+              { name: 'clk', width: 1, direction: 'out', presence: 'required' },
+              { name: 'pixels', width: 8, direction: 'out', presence: 'required', role: 'data' },
+            ],
+          },
+        } as unknown as BusDefinitionFile,
+      },
+    ]);
+    const videoIp = (extra: Record<string, unknown>): IpCoreData =>
+      makeIp({
+        busInterfaces: [
+          {
+            name: 'video',
+            type: 'acme.com:interface:video:1.0',
+            mode: 'master',
+            physicalPrefix: 'vid_',
+            ...extra,
+          },
+        ],
+      });
+    const names = (xml: string, element: string): string[] =>
+      [
+        ...xml.matchAll(
+          new RegExp(`<spirit:${element}>\\s*(?:<spirit:name>)?([^<\\s]+)</spirit:`, 'g')
+        ),
+      ].map((match) => match[1]);
+
+    it('declares every mapped logical port in the abstraction, and not the clock', async () => {
+      const xml = await generateComponentXmlImpl(videoIp({}), {}, { busLibrary: library });
+      const files = generateCustomBusDefsCurrent(videoIp({}), library);
+
+      const mapped = names(xml.slice(xml.indexOf('<spirit:name>video<')), 'logicalPort');
+      expect(mapped.slice(0, 2)).toEqual(['clk', 'pixels']);
+      expect(names(files['busdef/video_rtl.xml'], 'logicalName')).toEqual(['clk', 'pixels']);
+    });
+
+    it('does not map a conduit port that has the name of the clock', async () => {
+      const conduitPorts = ['pixclk', 'pixels'].map((name) => ({
+        name,
+        direction: 'out',
+        width: 1,
+      }));
+      const xml = await generateComponentXmlImpl(
+        videoIp({ conduitPorts }),
+        {},
+        { busLibrary: library }
+      );
+      expect(names(xml, 'logicalPort')).toContain('pixels');
+      expect(names(xml, 'logicalPort')).not.toContain('pixclk');
+      const model = xml.slice(xml.indexOf('<spirit:model>'));
+      expect(model).toContain('<spirit:name>vid_pixclk</spirit:name>');
+    });
+  });
+
   describe('unknown bus type (no bus definition)', () => {
     it('splits a well-formed VLNV type into its real components when busTypeVlnv is absent', async () => {
       const xml = await gen({

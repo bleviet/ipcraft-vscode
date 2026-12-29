@@ -56,6 +56,47 @@ describe('checkHdlNames', () => {
     expect(check({ user_ports: [{ name: 'INPUT' }] }, 'systemverilog')).toBeUndefined();
   });
 
+  const conduit = (name: string) => ({
+    expanded_bus_interfaces: [{ name: 'tx', ports: [{ name }, { name: 'data' }] }],
+  });
+
+  it('rejects a port of a conduit without a prefix that has the name of the clock', () => {
+    const problem = "clock 'clk' and port 'clk' have the same name; rename or remove one of them";
+    expect(check(conduit('clk'), 'vhdl')).toBe(`Some names cannot be used in VHDL: ${problem}.`);
+    expect(check(conduit('clk'), 'systemverilog')).toContain(problem);
+  });
+
+  it('compares interface names without regard to case in VHDL only', () => {
+    expect(check(conduit('CLK'), 'vhdl')).toContain("clock 'clk' and port 'CLK' have the same");
+    expect(check(conduit('CLK'), 'systemverilog')).toBeUndefined();
+  });
+
+  it('reports a duplicate once per pair of kinds, and not for the name of the core', () => {
+    const context = {
+      entity_name: 'led',
+      user_ports: [{ name: 'led' }, { name: 'irq' }, { name: 'irq' }, { name: 'irq' }],
+      generics: [{ name: 'IRQ' }],
+    };
+    const message = check(context, 'vhdl') ?? '';
+    expect(message.match(/have the same name/g)).toHaveLength(2);
+    expect(message).toContain("port 'irq' and port 'irq'");
+    expect(message).toContain("port 'irq' and parameter 'IRQ'");
+    expect(message).not.toContain('led');
+  });
+
+  it('accepts a core with clocks, resets, interfaces, ports and parameters of its own', () => {
+    const context = {
+      ...conduit('tx_clk'),
+      secondary_clocks: [{ name: 'clk_b' }],
+      secondary_resets: [{ name: 'rst_b' }],
+      user_ports: [{ name: 'led' }],
+      interrupt_ports: [{ name: 'irq' }],
+      generics: [{ name: 'WIDTH' }],
+    };
+    expect(check(context, 'vhdl')).toBeUndefined();
+    expect(check(context, 'systemverilog')).toBeUndefined();
+  });
+
   it('reports all problems in one message', () => {
     const message = check(
       { clock_port: 'wait', user_ports: [{ name: 'signal' }], generics: [{ name: 'BUFFER' }] },

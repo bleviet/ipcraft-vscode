@@ -269,7 +269,11 @@ export class IpCoreScaffolder {
           }
         }
       }
-      const nameError = checkHdlNames(rtlCtx, hdlLanguage, Object.keys(files));
+      const nameError = checkHdlNames(
+        rtlCtx,
+        hdlLanguage,
+        Object.keys(files).filter((relativePath) => !userManagedPaths.has(relativePath))
+      );
       if (nameError) {
         return { success: false, error: nameError };
       }

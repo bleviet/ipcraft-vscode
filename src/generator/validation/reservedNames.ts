@@ -1,6 +1,7 @@
 /**
  * Names the generated HDL cannot use. The names of the interface of a core (core, clocks, resets,
- * ports, parameters) are written as they are in the YAML, so a reserved word there is an error.
+ * ports, parameters) are written as they are in the YAML, so a reserved word or a duplicate there
+ * is an error.
  * Fields and scalar registers get the suffix `_reg` instead (`vhdlIdent`, `svIdent`), which is an
  * error only if the new name is already taken. Pure; IpCoreScaffolder reports the result.
  */
@@ -33,6 +34,23 @@ function interfaceNames(context: Context): Array<[kind: string, name: string]> {
     ...named('port', context.interrupt_ports),
     ...named('parameter', context.generics),
   ];
+}
+
+/** Problems for two names of the interface that are the same in `language`. */
+function duplicateNames(
+  names: ReadonlyArray<[kind: string, name: string]>,
+  language: HdlLanguage
+): string[] {
+  const key = (name: string) => (language === 'vhdl' ? name.toLowerCase() : name);
+  return names.flatMap(([kind, name], index) =>
+    names
+      .slice(index + 1)
+      .filter(([, other]) => name !== '' && key(other) === key(name))
+      .map(
+        ([otherKind, other]) =>
+          `${kind} '${name}' and ${otherKind} '${other}' have the same name; rename or remove one of them`
+      )
+  );
 }
 
 /** Problems for the names of one record or struct that are equal only after the renaming. */
@@ -79,27 +97,34 @@ function renamingClashes(context: Context, language: HdlLanguage): string[] {
 }
 
 /**
- * One message with every name that cannot be used in `language`, or undefined. A run that rendered
- * no HDL file of that language (`renderedPaths`), such as the packaging of hand-written HDL, has
- * nothing to check.
+ * One message with every name that cannot be used in `language`, or undefined. A run without an HDL
+ * file of that language in `generatedPaths` has nothing to check, such as the packaging of
+ * hand-written HDL. The caller leaves out the files the user owns, which are rendered for
+ * comparison only.
  */
 export function checkHdlNames(
   context: Context,
   language: HdlLanguage,
-  renderedPaths: readonly string[]
+  generatedPaths: readonly string[]
 ): string | undefined {
-  const rendersLanguage = renderedPaths.some((renderedPath) => {
-    const fileLanguage = hdlLanguageFromPath(renderedPath);
+  const generatesLanguage = generatedPaths.some((generatedPath) => {
+    const fileLanguage = hdlLanguageFromPath(generatedPath);
     return fileLanguage !== undefined && (fileLanguage === 'vhdl') === (language === 'vhdl');
   });
-  if (!rendersLanguage) {
+  if (!generatesLanguage) {
     return undefined;
   }
-  const reserved = interfaceNames(context)
+  const names = interfaceNames(context);
+  const reserved = names
     .filter(([, name]) => isReservedWord(name, language))
     .map(([kind, name]) => `${kind} '${name}' is a reserved word and must be renamed`);
+  // The name of the core is not declared inside its interface, so a port may have it, too.
+  const duplicates = duplicateNames(
+    names.filter(([kind]) => kind !== 'core'),
+    language
+  );
   const clashes = context.has_memory_mapped_slave ? renamingClashes(context, language) : [];
-  const problems = [...new Set([...reserved, ...clashes])];
+  const problems = [...new Set([...reserved, ...duplicates, ...clashes])];
   return problems.length > 0
     ? `Some names cannot be used in ${LANGUAGE_NAMES[language]}: ${problems.join('; ')}.`
     : undefined;

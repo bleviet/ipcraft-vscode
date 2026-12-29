@@ -426,10 +426,6 @@ export function getActiveBusPortsFromDefinition(
 
   ports.forEach((port) => {
     const logicalName = port.name;
-    if (['ACLK', 'ARESETn', 'clk', 'reset'].includes(logicalName)) {
-      return;
-    }
-
     if (absentSet.has(logicalName.toUpperCase())) {
       return;
     }

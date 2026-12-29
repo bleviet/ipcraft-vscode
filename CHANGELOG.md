@@ -13,6 +13,7 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 - **IPCraft needs VS Code 1.100 (May 2025) or later.** With an older VS Code you keep IPCraft 1.8.0 and get no updates. Until now, 1.80 (July 2023) was enough.
 - **Avalon-MM masters in Platform Designer: remove your address workaround.** A generated master reached 4 times its address in a Platform Designer system (see Fixed). If your design corrects this by hand, for example by dividing the address by 4, remove the correction when you generate the `_hw.tcl` again.
 - **VHDL fields and registers named like a word that only VHDL-2008 reserves.** Names such as `default`, `force`, `release`, `parameter`, `context`, `property` or `sequence` work in VHDL-93, but now get the suffix `_reg` in the generated records. If your own VHDL uses such a field or register, add the suffix there. A port, clock, reset, parameter or core with such a name is now an error.
+- **A clock or reset listed again in `conduitPorts`.** If an interface without a prefix lists the clock or reset of the core (`clk`, `reset`, `ACLK` or `ARESETn`) in its `conduitPorts`, IPCraft generated the core without this signal until now. This is now an error, because the port would exist twice. Remove the signal from `conduitPorts`.
 
 ### Added
 
@@ -24,6 +25,7 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 
 ### Fixed
 
+- **Conduit signals named `clk`, `reset`, `ACLK` or `ARESETn`.** Such a signal of a conduit was left out of the generated HDL, `_hw.tcl` and `component.xml` without a message. It is now generated like every other signal, for example the pixel clock of a video output. In the Vivado files for your own bus definitions, the role of a port (`clock` or `reset`) now decides whether it is left out, not its name. Two clocks, resets, ports or parameters with the same name are now an error instead of HDL that does not compile.
 - **Reserved words as names.** A field or register named like a reserved word of the generated language, such as `INPUT` in SystemVerilog or `SELECT` in VHDL, gave HDL that does not compile. It now gets the suffix `_reg` in the HDL (`input_reg`); the name in the memory map, the documentation and the tests stays. For a port, clock, reset, parameter or core with such a name, generating stops with an error that names it.
 - **Platform Designer: right addresses for Avalon-MM masters, and slaves with byte addresses can be connected.** The generated `_hw.tcl` gave the address unit a name that Platform Designer does not know and accepts without a message. A master then read and wrote at 4 times its address, and a system with a byte-addressed slave could not be generated. Generate the `_hw.tcl` of your cores and then the Platform Designer system again.
 - **Platform Designer `_hw.tcl` with special characters in the description or author.** Double quotes, `$`, `[` and backslashes in the description, the author, the vendor or the display name of an IP core now produce valid Tcl, so Platform Designer can load the component. Before, a description with double quotes stopped it with "extra characters after close-quote".
