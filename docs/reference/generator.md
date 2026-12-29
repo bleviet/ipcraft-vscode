@@ -313,7 +313,7 @@ Common template values:
 | `register_array_style` | `flat` or `indexed`: the style of direct arrays. A banked array is always rendered with array types |
 | `register_arrays` | One entry per register array rendered with array types (one that stays unrolled has none): `name` (the prefixed array name, without `_<i>`), `count`, `stride`, `offset` (byte address of instance 0, or of the window of a banked array), `kind` (`group` or `flat`) and `selector` (`{ register, field, width }` of a banked array, else `null`) |
 | `indexed` | The same lists as the top-level `registers`, `sw_registers`, `hw_registers`, `w1c_registers`, `sc_registers`, `cos_registers` and `mixed_registers`, but with one register per element register of an array (carrying `array`: `name`, `member`, `count`, `stride`, `offset`) instead of one per instance. Scalar registers are unchanged. Equal to the flat lists when `register_arrays` is empty |
-| `address_word_addressed` | Whether the Avalon-MM `address` port is word-addressed, that is narrower than `addr_width` (also set on each expanded bus interface) |
+| `address_word_addressed` | Whether the Avalon-MM `address` port is word-addressed, that is narrower than `addr_width` (also set on each expanded bus interface, always `false` for a master) |
 | `address_shift` | `log2` of the bytes per data word when `address_word_addressed`, else 0; the wrapper shifts the port value left by it, and a testbench drives byte offset `>>` it |
 | `bus_ports`, `user_ports` | Physical interface and standalone ports |
 | `interrupt_ports` | Interrupt signals with resolved bus-interface and clock associations |

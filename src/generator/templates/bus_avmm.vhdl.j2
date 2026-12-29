@@ -78,15 +78,14 @@ begin
 {% set readdatavalid_port = (bus_ports | selectattr('logical_name', 'equalto', 'readdatavalid') | list) %}
 {% set waitrequest_port   = (bus_ports | selectattr('logical_name', 'equalto', 'waitrequest')   | list) %}
 {#- portWidthOverrides.address may declare a narrower, WORD-addressed port
-    (addressUnits WORDS in the Platform Designer hw.tcl -- Platform Designer's
-    interconnect generator cannot build a translator between a BYTES custom
-    Avalon-MM slave and altera_nios2_gen2's data_master). Slicing a port
-    narrower than C_ADDR_WIDTH is an out-of-range VHDL slice; reconstruct the
-    byte address instead: widen the word address to C_ADDR_WIDTH and shift it
-    left by address_shift (log2 of the bytes per word). A port declared
-    std_logic (a fixed 1-bit width) is a scalar, so it goes through an aggregate
-    to become an unsigned; any other port is a vector. The same scalar rule
-    applies to byteenable (1 bit wide for 8-bit data). -#}
+    (addressUnits WORDS in the Platform Designer hw.tcl; a port with byte
+    addresses has SYMBOLS there). Slicing a port narrower than C_ADDR_WIDTH is
+    an out-of-range VHDL slice; reconstruct the byte address instead: widen the
+    word address to C_ADDR_WIDTH and shift it left by address_shift (log2 of
+    the bytes per word). A port declared std_logic (a fixed 1-bit width) is a
+    scalar, so it goes through an aggregate to become an unsigned; any other
+    port is a vector. The same scalar rule applies to byteenable (1 bit wide for
+    8-bit data). -#}
 {% if address_port | length > 0 and address_word_addressed | default(false) %}
 {% set word_address = ("unsigned'(0 => " ~ address_port[0].name ~ ")") if address_port[0].type == "std_logic" else ("unsigned(" ~ address_port[0].name ~ ")") %}
 {% set address_expr = "std_logic_vector(resize(" ~ word_address ~ ", C_ADDR_WIDTH))" %}

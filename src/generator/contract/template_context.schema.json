@@ -960,7 +960,7 @@
         "ports": { "type": "array", "items": { "$ref": "#/definitions/BusPort" } },
         "address_word_addressed": {
           "type": "boolean",
-          "description": "Same rule as the top-level address_word_addressed, for this interface's own address port."
+          "description": "Same rule as the top-level address_word_addressed, for the address port of this interface. Always false for a master."
         }
       }
     },

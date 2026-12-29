@@ -11,6 +11,7 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 ### Before you upgrade
 
 - **IPCraft needs VS Code 1.100 (May 2025) or later.** With an older VS Code you keep IPCraft 1.8.0 and get no updates. Until now, 1.80 (July 2023) was enough.
+- **Avalon-MM masters in Platform Designer: remove your address workaround.** A generated master reached 4 times its address in a Platform Designer system (see Fixed). If your design corrects this by hand, for example by dividing the address by 4, remove the correction when you generate the `_hw.tcl` again.
 
 ### Added
 
@@ -22,6 +23,7 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 
 ### Fixed
 
+- **Platform Designer: right addresses for Avalon-MM masters, and slaves with byte addresses can be connected.** The generated `_hw.tcl` gave the address unit a name that Platform Designer does not know and accepts without a message. A master then read and wrote at 4 times its address, and a system with a byte-addressed slave could not be generated. Generate the `_hw.tcl` of your cores and then the Platform Designer system again.
 - **Platform Designer `_hw.tcl` with special characters in the description or author.** Double quotes, `$`, `[` and backslashes in the description, the author, the vendor or the display name of an IP core now produce valid Tcl, so Platform Designer can load the component. Before, a description with double quotes stopped it with "extra characters after close-quote".
 - **File paths in `.ip.yml` files saved on Windows.** Generating, picking a file in the IP Core editor and importing a `_hw.tcl` wrote paths with `\` on Windows, so the project did not work on Linux, and generating listed the sources of a project from Linux a second time. Paths now always have `/`. Generating also understands files saved with `\` before: it lists their sources only once and no longer overwrites those marked `managed: false`.
 - **Projects with Windows line endings (CRLF).** `ipcraft verify` no longer reports files as stale only because Git checked them out with CRLF, and editing a CRLF YAML file keeps the indentation of its lists.

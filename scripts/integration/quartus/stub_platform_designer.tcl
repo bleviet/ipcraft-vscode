@@ -174,9 +174,17 @@ proc get_parameter_value {name} {
     return 32
 }
 
+# Platform Designer takes an unknown addressUnits value without a message and
+# then builds the wrong address translation, so the stub rejects it.
+proc set_interface_property {args} {
+    lassign $args iface property value
+    if {$property eq "addressUnits" && $value ni {WORDS SYMBOLS}} {
+        ::pd::err "set_interface_property '$iface': addressUnits '$value' is not WORDS or SYMBOLS"
+    }
+}
+
 # Stubs that accept any arguments and do nothing
 foreach _cmd {
-    set_interface_property
     set_module_assignment
     set_module_port_name_map
     add_fileset

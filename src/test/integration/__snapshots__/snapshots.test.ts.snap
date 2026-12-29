@@ -36748,7 +36748,7 @@ set_interface_property avalon_mm_slave CMSIS_SVD_VARIABLES ""
 set_interface_property avalon_mm_slave SVD_ADDRESS_GROUP ""
 
 # Type-specific properties
-set_interface_property avalon_mm_slave addressUnits BYTES
+set_interface_property avalon_mm_slave addressUnits SYMBOLS
 set_interface_property avalon_mm_slave maximumPendingReadTransactions 1
 # Ports
 add_interface_port avalon_mm_slave s_avmm_address address Input 32
@@ -36902,7 +36902,7 @@ set_interface_property avalon_mm_slave CMSIS_SVD_VARIABLES ""
 set_interface_property avalon_mm_slave SVD_ADDRESS_GROUP ""
 
 # Type-specific properties
-set_interface_property avalon_mm_slave addressUnits BYTES
+set_interface_property avalon_mm_slave addressUnits SYMBOLS
 set_interface_property avalon_mm_slave maximumPendingReadTransactions 1
 # Ports
 add_interface_port avalon_mm_slave s_avmm_address address Input 32
@@ -38201,7 +38201,7 @@ set_interface_property S_AVMM CMSIS_SVD_VARIABLES ""
 set_interface_property S_AVMM SVD_ADDRESS_GROUP ""
 
 # Type-specific properties
-set_interface_property S_AVMM addressUnits BYTES
+set_interface_property S_AVMM addressUnits SYMBOLS
 set_interface_property S_AVMM maximumPendingReadTransactions 1
 # Ports
 add_interface_port S_AVMM avs_address address Input 12
@@ -38419,7 +38419,7 @@ set_interface_property S_AVMM CMSIS_SVD_VARIABLES ""
 set_interface_property S_AVMM SVD_ADDRESS_GROUP ""
 
 # Type-specific properties
-set_interface_property S_AVMM addressUnits BYTES
+set_interface_property S_AVMM addressUnits SYMBOLS
 set_interface_property S_AVMM maximumPendingReadTransactions 1
 # Ports
 add_interface_port S_AVMM avs_address address Input 12
