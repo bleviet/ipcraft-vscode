@@ -29,6 +29,7 @@ is in [docs/contributing/changelog.md](docs/contributing/changelog.md).
 - **Platform Designer `_hw.tcl` import from folders with a space in the name.** Files declared in a Tcl file that the `_hw.tcl` sources are no longer lost.
 - **Resource usage from more Vivado reports.** Hierarchical reports written after `opt_design` or `phys_opt_design`, with `-hierarchical_percentages`, with more reports appended, or without their `Command` line are now read correctly. Blocks that Vivado lists only as `(name)` are no longer missing, and DSPs are shown for older Vivado versions too.
 - **Resource usage from more Quartus reports.** Reports of Quartus Prime Pro (including `.syn.rpt`), of Quartus II and of incremental compilations now work, and devices with logic elements, such as Cyclone IV and MAX 10, show their logic, memory and DSP use.
+- **System viewer: resource numbers no longer cover the block above.** When a wire ran between two blocks, the resource usage above the lower one hid the bottom edge of the upper one. The layout now keeps the same distance with and without a wire, also in exported images and `ipcraft render`, so some diagrams are a little taller.
 
 ## [1.8.0] - 2026-12-01
 

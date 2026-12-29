@@ -417,8 +417,8 @@ capacity for that resource (for example a Quartus `.fit.rpt` attached without it
 `.fit.summary`), or the number is a sum of out-of-context runs (`Σ`), which is not
 placed on the device. The share of the design is left out for a block that uses
 none of the first resource. When neither share is known, the strip is one line.
-The layout leaves room above each block for the two lines. Where a wire runs
-between two blocks, the strip can cover the bottom edge of the block above it.
+The layout leaves room above each block for the two lines. A wire that runs
+between two blocks shows through the strip.
 
 With Resources on, **Export image** draws the strips above the blocks, so the
 image shows what the canvas shows.

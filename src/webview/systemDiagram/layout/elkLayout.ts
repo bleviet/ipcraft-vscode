@@ -72,6 +72,8 @@ const LAYOUT_OPTIONS = {
   'elk.edgeRouting': 'ORTHOGONAL',
   // Vertical gap between blocks of a layer: leaves room for the two-line resource strip above a block.
   'elk.spacing.nodeNode': '36',
+  // The same gap when a wire runs between the two blocks: ELK then spaces each of them from the wire instead.
+  'elk.spacing.edgeNode': '18',
   'elk.layered.spacing.nodeNodeBetweenLayers': '80',
   'elk.layered.spacing.edgeNodeBetweenLayers': '24',
   'elk.spacing.edgeEdge': '12',

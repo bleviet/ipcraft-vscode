@@ -22,6 +22,7 @@ import {
   loadClockFixtureGraph,
   fakeMeasure,
 } from './fixtureGraph';
+import { vivadoGraph } from './resources/resourceReports';
 
 const graph = loadFixtureGraph();
 
@@ -584,6 +585,36 @@ describe('room for the resource strip', () => {
     const top = Number(/top=(\d+)/.exec(padding)?.[1]);
     expect(top - HEADER_HEIGHT).toBeGreaterThanOrEqual(STRIP_ROOM);
   });
+
+  it.each([
+    ['zynq_dma_system', loadFixtureGraph],
+    ['zynq_clock_domains', loadClockFixtureGraph],
+    ['versal_clocks', loadVersalClockGraph],
+    ['nios_avalon_system', loadQsysFixtureGraph],
+    ['niosv_hps_system', loadQsysTclFixtureGraph],
+    ['the block design of the resource reports', () => vivadoGraph],
+  ])(
+    'keeps the strip of every block clear of the block above, on %s (real ELK)',
+    async (_, load) => {
+      const design = load();
+      const covered: string[] = [];
+      for (const level of Object.keys(design.levels)) {
+        const layout = await runElkLayout(buildElkInput(design, level, options));
+        const blocks = (layout.children ?? []).filter((node) => design.instances[node.id]);
+        for (const block of blocks) {
+          for (const other of layout.children ?? []) {
+            const sideBySide =
+              other.x! + other.width! <= block.x! || block.x! + block.width! <= other.x!;
+            const gap = block.y! - (other.y! + other.height!);
+            if (other !== block && !sideBySide && other.y! < block.y! && gap < STRIP_ROOM) {
+              covered.push(`${block.id} is ${gap} px below ${other.id}`);
+            }
+          }
+        }
+      }
+      expect(covered).toEqual([]);
+    }
+  );
 });
 
 describe('real ELK layout of expanded blocks', () => {

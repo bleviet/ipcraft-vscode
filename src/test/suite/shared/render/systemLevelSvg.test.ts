@@ -146,8 +146,8 @@ describe('renderSystemLevelSvg marks of a comparison', () => {
     // Taken from the renderer before the marks of a comparison were added. A deliberate change of
     // the unmarked output updates them: print the SVG, review it, then hash it with sha256.
     const GOLDEN = {
-      light: 'bfbd73c4cd716735cb523a66365a0c2c8a3abdb213fc34cccc803e50c5d8ea89',
-      dark: 'c84ddca18719b1714510b8cb19caf0debdc4b30994bbc47b48d8da9f8e45e14d',
+      light: '99b199c9a7dd1a46e4d7242e1d30cff32b9fa828bc49f2d740c330ca781f53eb',
+      dark: '4dc1502b6db36c1c1d7a8512da1b435399c9682b0aabec9ecb4737118b0bd19e',
     } as const;
     const graph = zynqGraph('current');
     const laidOut = await runElkLayout(
