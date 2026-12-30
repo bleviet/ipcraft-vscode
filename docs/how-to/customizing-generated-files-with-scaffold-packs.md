@@ -64,6 +64,9 @@ IPCraft writes the copy under:
 └── ...
 ```
 
+The [command line](../reference/command-line.md) finds these packs, too: it looks for
+`.vscode/ipcraft/packs/` in the folder of the `.ip.yml` and in every folder above it.
+
 The Scaffold Pack Preview beside `scaffold.yml` shows the resulting file tree:
 
 ```text
@@ -179,6 +182,11 @@ requirements:
 
 Omitting `requirements` entirely (or any field within it) imposes no
 constraint on that dimension — existing manifests keep working unchanged.
+
+If a pack has templates for one HDL language only, list it in `hdlLanguages`.
+Without it, generating in the other language still succeeds, but the core gets
+no HDL in that language. IPCraft then shows a warning that names the pack and
+the language, in VS Code and on the command line.
 
 ## Declare an indentation default
 

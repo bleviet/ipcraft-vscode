@@ -1,5 +1,6 @@
 import type { IpCore, BusInterface } from '../../../types/ipCore';
 import type { BusPortDef } from '../../utils/busLibrary';
+import type { BusDefinitionLookup } from '../../utils/protocolMatcher';
 import {
   resolveEffectivePortPolarity,
   resolveInterfaceRole,
@@ -333,7 +334,7 @@ export function resolveMemoryMapImportPath(
 export function computeLayout(
   ipCore: IpCore,
   expandedBusIds: Set<string> = new Set(),
-  busPortLookup: (busType: string) => BusPortDef[] | null = () => null,
+  busPortLookup: BusDefinitionLookup = () => null,
   description?: string,
   isContractConsumer?: (bus: BusInterface) => boolean | undefined,
   protocolLabel?: (busType: string) => string | undefined,
@@ -683,7 +684,9 @@ export function computeLayout(
           const resolution = busResolutionLookup?.(item.data as BusInterface, item.index) ?? null;
           const resolvedBusData = resolution?.canonicalBusInterface ?? busData;
           const allPortDefs =
-            resolution?.match?.contract.ports ?? busPortLookup(busData.type ?? '') ?? [];
+            resolution?.match?.contract.ports ??
+            busPortLookup(busData.type ?? '', busData.mode) ??
+            [];
           const useOptional = resolvedBusData.useOptionalPorts ?? [];
           const overrides = resolvedBusData.portWidthOverrides ?? {};
           const nameOverrides = resolvedBusData.portNameOverrides ?? {};

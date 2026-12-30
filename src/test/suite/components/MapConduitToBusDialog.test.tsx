@@ -150,6 +150,53 @@ describe('MapConduitToBusDialog', () => {
     });
   });
 
+  describe('with a port that only a master must have', () => {
+    const PORTS: BusPortDef[] = [
+      { name: 'ADDR', presence: 'required', role: 'control' },
+      { name: 'PROT', presence: 'optional', producerPresence: 'required', role: 'control' },
+    ];
+    const confirmed = (mode: 'slave' | 'master') => {
+      const onConfirm = jest.fn<void, [MapConduitToBusResult]>();
+      renderDialog({
+        conduitPorts: [
+          { name: 'addr', direction: 'out', width: 1 },
+          { name: 'prot', direction: 'out', width: 1 },
+        ],
+        libraryPortDefs: PORTS,
+        onConfirm,
+      });
+      fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: mode } });
+      fireEvent.click(screen.getByText('Confirm'));
+      return onConfirm.mock.calls[0][0].useOptionalPorts;
+    };
+
+    it('lists the port in useOptionalPorts of a slave', () => {
+      expect(confirmed('slave')).toEqual(['PROT']);
+    });
+
+    it('does not list the port in useOptionalPorts of a master', () => {
+      expect(confirmed('master')).toEqual([]);
+    });
+
+    it('follows the mode with the required mark and the Confirm button', () => {
+      renderDialog({
+        conduitPorts: [{ name: 'addr', direction: 'out', width: 1 }],
+        libraryPortDefs: PORTS,
+      });
+      const mark = () =>
+        screen.getByText('PROT').closest('tr')?.querySelector('td:last-child')?.textContent;
+      const mode = screen.getAllByRole('combobox')[0];
+      expect(mark()).toBe('');
+      expect(screen.getByText('Confirm')).not.toBeDisabled();
+      fireEvent.change(mode, { target: { value: 'master' } });
+      expect(mark()).toBe('✓');
+      expect(screen.getByText('Confirm')).toBeDisabled();
+      fireEvent.change(mode, { target: { value: 'slave' } });
+      expect(mark()).toBe('');
+      expect(screen.getByText('Confirm')).not.toBeDisabled();
+    });
+  });
+
   it('renders a row for every non-role logical port', () => {
     renderDialog();
     expect(screen.getByText('WR_DATA')).toBeInTheDocument();

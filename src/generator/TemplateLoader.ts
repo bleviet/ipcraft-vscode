@@ -12,6 +12,9 @@ import {
   ljust,
   latexescape,
   hdlIdent,
+  vhdlIdent,
+  svIdent,
+  svFieldIdent,
   indentLines,
 } from './templateFilters';
 
@@ -183,6 +186,9 @@ export class TemplateLoader {
     );
     this.env.addFilter('latexescape', (value: unknown) => latexescape(value));
     this.env.addFilter('hdl_ident', (value: unknown) => hdlIdent(value));
+    this.env.addFilter('vhdl_ident', (value: unknown) => vhdlIdent(value));
+    this.env.addFilter('sv_ident', (value: unknown) => svIdent(value));
+    this.env.addFilter('sv_field_ident', (value: unknown) => svFieldIdent(value));
     this.env.addFilter('indent_lines', (value: unknown, width: unknown) =>
       indentLines(value, width)
     );

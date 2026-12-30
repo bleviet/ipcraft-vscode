@@ -18550,6 +18550,14 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         </spirit:portMap>
         <spirit:portMap>
           <spirit:logicalPort>
+            <spirit:name>AWPROT</spirit:name>
+          </spirit:logicalPort>
+          <spirit:physicalPort>
+            <spirit:name>m_axi_awprot</spirit:name>
+          </spirit:physicalPort>
+        </spirit:portMap>
+        <spirit:portMap>
+          <spirit:logicalPort>
             <spirit:name>AWLEN</spirit:name>
           </spirit:logicalPort>
           <spirit:physicalPort>
@@ -18690,6 +18698,14 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
           </spirit:logicalPort>
           <spirit:physicalPort>
             <spirit:name>m_axi_arready</spirit:name>
+          </spirit:physicalPort>
+        </spirit:portMap>
+        <spirit:portMap>
+          <spirit:logicalPort>
+            <spirit:name>ARPROT</spirit:name>
+          </spirit:logicalPort>
+          <spirit:physicalPort>
+            <spirit:name>m_axi_arprot</spirit:name>
           </spirit:physicalPort>
         </spirit:portMap>
         <spirit:portMap>
@@ -20000,6 +20016,23 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         </spirit:wire>
       </spirit:port>
       <spirit:port>
+        <spirit:name>m_axi_awprot</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left spirit:format="long">2</spirit:left>
+            <spirit:right spirit:format="long">0</spirit:right>
+          </spirit:vector>
+          <spirit:wireTypeDefs>
+            <spirit:wireTypeDef>
+              <spirit:typeName>wire</spirit:typeName>
+              <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
+              <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
+            </spirit:wireTypeDef>
+          </spirit:wireTypeDefs>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
         <spirit:name>m_axi_awlen</spirit:name>
         <spirit:wire>
           <spirit:direction>out</spirit:direction>
@@ -20256,6 +20289,23 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         <spirit:name>m_axi_arready</spirit:name>
         <spirit:wire>
           <spirit:direction>in</spirit:direction>
+          <spirit:wireTypeDefs>
+            <spirit:wireTypeDef>
+              <spirit:typeName>wire</spirit:typeName>
+              <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
+              <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
+            </spirit:wireTypeDef>
+          </spirit:wireTypeDefs>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
+        <spirit:name>m_axi_arprot</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left spirit:format="long">2</spirit:left>
+            <spirit:right spirit:format="long">0</spirit:right>
+          </spirit:vector>
           <spirit:wireTypeDefs>
             <spirit:wireTypeDef>
               <spirit:typeName>wire</spirit:typeName>
@@ -21361,6 +21411,14 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         </spirit:portMap>
         <spirit:portMap>
           <spirit:logicalPort>
+            <spirit:name>AWPROT</spirit:name>
+          </spirit:logicalPort>
+          <spirit:physicalPort>
+            <spirit:name>m_axi_awprot</spirit:name>
+          </spirit:physicalPort>
+        </spirit:portMap>
+        <spirit:portMap>
+          <spirit:logicalPort>
             <spirit:name>AWLEN</spirit:name>
           </spirit:logicalPort>
           <spirit:physicalPort>
@@ -21501,6 +21559,14 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
           </spirit:logicalPort>
           <spirit:physicalPort>
             <spirit:name>m_axi_arready</spirit:name>
+          </spirit:physicalPort>
+        </spirit:portMap>
+        <spirit:portMap>
+          <spirit:logicalPort>
+            <spirit:name>ARPROT</spirit:name>
+          </spirit:logicalPort>
+          <spirit:physicalPort>
+            <spirit:name>m_axi_arprot</spirit:name>
           </spirit:physicalPort>
         </spirit:portMap>
         <spirit:portMap>
@@ -22811,6 +22877,23 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         </spirit:wire>
       </spirit:port>
       <spirit:port>
+        <spirit:name>m_axi_awprot</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left spirit:format="long">2</spirit:left>
+            <spirit:right spirit:format="long">0</spirit:right>
+          </spirit:vector>
+          <spirit:wireTypeDefs>
+            <spirit:wireTypeDef>
+              <spirit:typeName>std_logic_vector</spirit:typeName>
+              <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
+              <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
+            </spirit:wireTypeDef>
+          </spirit:wireTypeDefs>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
         <spirit:name>m_axi_awlen</spirit:name>
         <spirit:wire>
           <spirit:direction>out</spirit:direction>
@@ -23070,6 +23153,23 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
           <spirit:wireTypeDefs>
             <spirit:wireTypeDef>
               <spirit:typeName>std_logic</spirit:typeName>
+              <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
+              <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
+            </spirit:wireTypeDef>
+          </spirit:wireTypeDefs>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
+        <spirit:name>m_axi_arprot</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left spirit:format="long">2</spirit:left>
+            <spirit:right spirit:format="long">0</spirit:right>
+          </spirit:vector>
+          <spirit:wireTypeDefs>
+            <spirit:wireTypeDef>
+              <spirit:typeName>std_logic_vector</spirit:typeName>
               <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
               <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
             </spirit:wireTypeDef>
@@ -29996,6 +30096,14 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         </spirit:portMap>
         <spirit:portMap>
           <spirit:logicalPort>
+            <spirit:name>AWPROT</spirit:name>
+          </spirit:logicalPort>
+          <spirit:physicalPort>
+            <spirit:name>m_axi_mem_awprot</spirit:name>
+          </spirit:physicalPort>
+        </spirit:portMap>
+        <spirit:portMap>
+          <spirit:logicalPort>
             <spirit:name>WDATA</spirit:name>
           </spirit:logicalPort>
           <spirit:physicalPort>
@@ -30072,6 +30180,14 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
           </spirit:logicalPort>
           <spirit:physicalPort>
             <spirit:name>m_axi_mem_arready</spirit:name>
+          </spirit:physicalPort>
+        </spirit:portMap>
+        <spirit:portMap>
+          <spirit:logicalPort>
+            <spirit:name>ARPROT</spirit:name>
+          </spirit:logicalPort>
+          <spirit:physicalPort>
+            <spirit:name>m_axi_mem_arprot</spirit:name>
           </spirit:physicalPort>
         </spirit:portMap>
         <spirit:portMap>
@@ -30210,6 +30326,14 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         </spirit:portMap>
         <spirit:portMap>
           <spirit:logicalPort>
+            <spirit:name>AWPROT</spirit:name>
+          </spirit:logicalPort>
+          <spirit:physicalPort>
+            <spirit:name>m_axi_pcie_awprot</spirit:name>
+          </spirit:physicalPort>
+        </spirit:portMap>
+        <spirit:portMap>
+          <spirit:logicalPort>
             <spirit:name>WDATA</spirit:name>
           </spirit:logicalPort>
           <spirit:physicalPort>
@@ -30286,6 +30410,14 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
           </spirit:logicalPort>
           <spirit:physicalPort>
             <spirit:name>m_axi_pcie_arready</spirit:name>
+          </spirit:physicalPort>
+        </spirit:portMap>
+        <spirit:portMap>
+          <spirit:logicalPort>
+            <spirit:name>ARPROT</spirit:name>
+          </spirit:logicalPort>
+          <spirit:physicalPort>
+            <spirit:name>m_axi_pcie_arprot</spirit:name>
           </spirit:physicalPort>
         </spirit:portMap>
         <spirit:portMap>
@@ -31502,6 +31634,23 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         </spirit:wire>
       </spirit:port>
       <spirit:port>
+        <spirit:name>m_axi_mem_awprot</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left spirit:format="long">2</spirit:left>
+            <spirit:right spirit:format="long">0</spirit:right>
+          </spirit:vector>
+          <spirit:wireTypeDefs>
+            <spirit:wireTypeDef>
+              <spirit:typeName>wire</spirit:typeName>
+              <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
+              <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
+            </spirit:wireTypeDef>
+          </spirit:wireTypeDefs>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
         <spirit:name>m_axi_mem_wdata</spirit:name>
         <spirit:wire>
           <spirit:direction>out</spirit:direction>
@@ -31638,6 +31787,23 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         <spirit:name>m_axi_mem_arready</spirit:name>
         <spirit:wire>
           <spirit:direction>in</spirit:direction>
+          <spirit:wireTypeDefs>
+            <spirit:wireTypeDef>
+              <spirit:typeName>wire</spirit:typeName>
+              <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
+              <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
+            </spirit:wireTypeDef>
+          </spirit:wireTypeDefs>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
+        <spirit:name>m_axi_mem_arprot</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left spirit:format="long">2</spirit:left>
+            <spirit:right spirit:format="long">0</spirit:right>
+          </spirit:vector>
           <spirit:wireTypeDefs>
             <spirit:wireTypeDef>
               <spirit:typeName>wire</spirit:typeName>
@@ -31837,6 +32003,23 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         </spirit:wire>
       </spirit:port>
       <spirit:port>
+        <spirit:name>m_axi_pcie_awprot</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left spirit:format="long">2</spirit:left>
+            <spirit:right spirit:format="long">0</spirit:right>
+          </spirit:vector>
+          <spirit:wireTypeDefs>
+            <spirit:wireTypeDef>
+              <spirit:typeName>wire</spirit:typeName>
+              <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
+              <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
+            </spirit:wireTypeDef>
+          </spirit:wireTypeDefs>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
         <spirit:name>m_axi_pcie_wdata</spirit:name>
         <spirit:wire>
           <spirit:direction>out</spirit:direction>
@@ -31973,6 +32156,23 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         <spirit:name>m_axi_pcie_arready</spirit:name>
         <spirit:wire>
           <spirit:direction>in</spirit:direction>
+          <spirit:wireTypeDefs>
+            <spirit:wireTypeDef>
+              <spirit:typeName>wire</spirit:typeName>
+              <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
+              <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
+            </spirit:wireTypeDef>
+          </spirit:wireTypeDefs>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
+        <spirit:name>m_axi_pcie_arprot</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left spirit:format="long">2</spirit:left>
+            <spirit:right spirit:format="long">0</spirit:right>
+          </spirit:vector>
           <spirit:wireTypeDefs>
             <spirit:wireTypeDef>
               <spirit:typeName>wire</spirit:typeName>
@@ -32642,6 +32842,14 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         </spirit:portMap>
         <spirit:portMap>
           <spirit:logicalPort>
+            <spirit:name>AWPROT</spirit:name>
+          </spirit:logicalPort>
+          <spirit:physicalPort>
+            <spirit:name>m_axi_mem_awprot</spirit:name>
+          </spirit:physicalPort>
+        </spirit:portMap>
+        <spirit:portMap>
+          <spirit:logicalPort>
             <spirit:name>WDATA</spirit:name>
           </spirit:logicalPort>
           <spirit:physicalPort>
@@ -32718,6 +32926,14 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
           </spirit:logicalPort>
           <spirit:physicalPort>
             <spirit:name>m_axi_mem_arready</spirit:name>
+          </spirit:physicalPort>
+        </spirit:portMap>
+        <spirit:portMap>
+          <spirit:logicalPort>
+            <spirit:name>ARPROT</spirit:name>
+          </spirit:logicalPort>
+          <spirit:physicalPort>
+            <spirit:name>m_axi_mem_arprot</spirit:name>
           </spirit:physicalPort>
         </spirit:portMap>
         <spirit:portMap>
@@ -32856,6 +33072,14 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         </spirit:portMap>
         <spirit:portMap>
           <spirit:logicalPort>
+            <spirit:name>AWPROT</spirit:name>
+          </spirit:logicalPort>
+          <spirit:physicalPort>
+            <spirit:name>m_axi_pcie_awprot</spirit:name>
+          </spirit:physicalPort>
+        </spirit:portMap>
+        <spirit:portMap>
+          <spirit:logicalPort>
             <spirit:name>WDATA</spirit:name>
           </spirit:logicalPort>
           <spirit:physicalPort>
@@ -32932,6 +33156,14 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
           </spirit:logicalPort>
           <spirit:physicalPort>
             <spirit:name>m_axi_pcie_arready</spirit:name>
+          </spirit:physicalPort>
+        </spirit:portMap>
+        <spirit:portMap>
+          <spirit:logicalPort>
+            <spirit:name>ARPROT</spirit:name>
+          </spirit:logicalPort>
+          <spirit:physicalPort>
+            <spirit:name>m_axi_pcie_arprot</spirit:name>
           </spirit:physicalPort>
         </spirit:portMap>
         <spirit:portMap>
@@ -34148,6 +34380,23 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         </spirit:wire>
       </spirit:port>
       <spirit:port>
+        <spirit:name>m_axi_mem_awprot</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left spirit:format="long">2</spirit:left>
+            <spirit:right spirit:format="long">0</spirit:right>
+          </spirit:vector>
+          <spirit:wireTypeDefs>
+            <spirit:wireTypeDef>
+              <spirit:typeName>std_logic_vector</spirit:typeName>
+              <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
+              <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
+            </spirit:wireTypeDef>
+          </spirit:wireTypeDefs>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
         <spirit:name>m_axi_mem_wdata</spirit:name>
         <spirit:wire>
           <spirit:direction>out</spirit:direction>
@@ -34287,6 +34536,23 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
           <spirit:wireTypeDefs>
             <spirit:wireTypeDef>
               <spirit:typeName>std_logic</spirit:typeName>
+              <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
+              <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
+            </spirit:wireTypeDef>
+          </spirit:wireTypeDefs>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
+        <spirit:name>m_axi_mem_arprot</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left spirit:format="long">2</spirit:left>
+            <spirit:right spirit:format="long">0</spirit:right>
+          </spirit:vector>
+          <spirit:wireTypeDefs>
+            <spirit:wireTypeDef>
+              <spirit:typeName>std_logic_vector</spirit:typeName>
               <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
               <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
             </spirit:wireTypeDef>
@@ -34483,6 +34749,23 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
         </spirit:wire>
       </spirit:port>
       <spirit:port>
+        <spirit:name>m_axi_pcie_awprot</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left spirit:format="long">2</spirit:left>
+            <spirit:right spirit:format="long">0</spirit:right>
+          </spirit:vector>
+          <spirit:wireTypeDefs>
+            <spirit:wireTypeDef>
+              <spirit:typeName>std_logic_vector</spirit:typeName>
+              <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
+              <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
+            </spirit:wireTypeDef>
+          </spirit:wireTypeDefs>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
         <spirit:name>m_axi_pcie_wdata</spirit:name>
         <spirit:wire>
           <spirit:direction>out</spirit:direction>
@@ -34622,6 +34905,23 @@ exports[`component.xml content matches snapshot for every Xilinx fixture 1`] = `
           <spirit:wireTypeDefs>
             <spirit:wireTypeDef>
               <spirit:typeName>std_logic</spirit:typeName>
+              <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
+              <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
+            </spirit:wireTypeDef>
+          </spirit:wireTypeDefs>
+        </spirit:wire>
+      </spirit:port>
+      <spirit:port>
+        <spirit:name>m_axi_pcie_arprot</spirit:name>
+        <spirit:wire>
+          <spirit:direction>out</spirit:direction>
+          <spirit:vector>
+            <spirit:left spirit:format="long">2</spirit:left>
+            <spirit:right spirit:format="long">0</spirit:right>
+          </spirit:vector>
+          <spirit:wireTypeDefs>
+            <spirit:wireTypeDef>
+              <spirit:typeName>std_logic_vector</spirit:typeName>
               <spirit:viewNameRef>xilinx_anylanguagesynthesis</spirit:viewNameRef>
               <spirit:viewNameRef>xilinx_anylanguagebehavioralsimulation</spirit:viewNameRef>
             </spirit:wireTypeDef>
@@ -36748,7 +37048,7 @@ set_interface_property avalon_mm_slave CMSIS_SVD_VARIABLES ""
 set_interface_property avalon_mm_slave SVD_ADDRESS_GROUP ""
 
 # Type-specific properties
-set_interface_property avalon_mm_slave addressUnits BYTES
+set_interface_property avalon_mm_slave addressUnits SYMBOLS
 set_interface_property avalon_mm_slave maximumPendingReadTransactions 1
 # Ports
 add_interface_port avalon_mm_slave s_avmm_address address Input 32
@@ -36902,7 +37202,7 @@ set_interface_property avalon_mm_slave CMSIS_SVD_VARIABLES ""
 set_interface_property avalon_mm_slave SVD_ADDRESS_GROUP ""
 
 # Type-specific properties
-set_interface_property avalon_mm_slave addressUnits BYTES
+set_interface_property avalon_mm_slave addressUnits SYMBOLS
 set_interface_property avalon_mm_slave maximumPendingReadTransactions 1
 # Ports
 add_interface_port avalon_mm_slave s_avmm_address address Input 32
@@ -38201,7 +38501,7 @@ set_interface_property S_AVMM CMSIS_SVD_VARIABLES ""
 set_interface_property S_AVMM SVD_ADDRESS_GROUP ""
 
 # Type-specific properties
-set_interface_property S_AVMM addressUnits BYTES
+set_interface_property S_AVMM addressUnits SYMBOLS
 set_interface_property S_AVMM maximumPendingReadTransactions 1
 # Ports
 add_interface_port S_AVMM avs_address address Input 12
@@ -38419,7 +38719,7 @@ set_interface_property S_AVMM CMSIS_SVD_VARIABLES ""
 set_interface_property S_AVMM SVD_ADDRESS_GROUP ""
 
 # Type-specific properties
-set_interface_property S_AVMM addressUnits BYTES
+set_interface_property S_AVMM addressUnits SYMBOLS
 set_interface_property S_AVMM maximumPendingReadTransactions 1
 # Ports
 add_interface_port S_AVMM avs_address address Input 12
@@ -38732,6 +39032,7 @@ add_interface_port M_AXI m_axi_awid awid Output 1
 add_interface_port M_AXI m_axi_awaddr awaddr Output 40
 add_interface_port M_AXI m_axi_awvalid awvalid Output 1
 add_interface_port M_AXI m_axi_awready awready Input 1
+add_interface_port M_AXI m_axi_awprot awprot Output 3
 add_interface_port M_AXI m_axi_awlen awlen Output 8
 add_interface_port M_AXI m_axi_awsize awsize Output 3
 add_interface_port M_AXI m_axi_awburst awburst Output 2
@@ -38750,6 +39051,7 @@ add_interface_port M_AXI m_axi_arid arid Output 1
 add_interface_port M_AXI m_axi_araddr araddr Output 40
 add_interface_port M_AXI m_axi_arvalid arvalid Output 1
 add_interface_port M_AXI m_axi_arready arready Input 1
+add_interface_port M_AXI m_axi_arprot arprot Output 3
 add_interface_port M_AXI m_axi_arlen arlen Output 8
 add_interface_port M_AXI m_axi_arsize arsize Output 3
 add_interface_port M_AXI m_axi_arburst arburst Output 2
@@ -39140,6 +39442,7 @@ add_interface_port M_AXI m_axi_awid awid Output 1
 add_interface_port M_AXI m_axi_awaddr awaddr Output 40
 add_interface_port M_AXI m_axi_awvalid awvalid Output 1
 add_interface_port M_AXI m_axi_awready awready Input 1
+add_interface_port M_AXI m_axi_awprot awprot Output 3
 add_interface_port M_AXI m_axi_awlen awlen Output 8
 add_interface_port M_AXI m_axi_awsize awsize Output 3
 add_interface_port M_AXI m_axi_awburst awburst Output 2
@@ -39158,6 +39461,7 @@ add_interface_port M_AXI m_axi_arid arid Output 1
 add_interface_port M_AXI m_axi_araddr araddr Output 40
 add_interface_port M_AXI m_axi_arvalid arvalid Output 1
 add_interface_port M_AXI m_axi_arready arready Input 1
+add_interface_port M_AXI m_axi_arprot arprot Output 3
 add_interface_port M_AXI m_axi_arlen arlen Output 8
 add_interface_port M_AXI m_axi_arsize arsize Output 3
 add_interface_port M_AXI m_axi_arburst arburst Output 2
@@ -40600,6 +40904,7 @@ set_interface_property memory_port SVD_ADDRESS_GROUP ""
 add_interface_port memory_port m_axi_mem_awaddr awaddr Output 32
 add_interface_port memory_port m_axi_mem_awvalid awvalid Output 1
 add_interface_port memory_port m_axi_mem_awready awready Input 1
+add_interface_port memory_port m_axi_mem_awprot awprot Output 3
 add_interface_port memory_port m_axi_mem_wdata wdata Output 32
 add_interface_port memory_port m_axi_mem_wstrb wstrb Output 4
 add_interface_port memory_port m_axi_mem_wvalid wvalid Output 1
@@ -40610,6 +40915,7 @@ add_interface_port memory_port m_axi_mem_bready bready Output 1
 add_interface_port memory_port m_axi_mem_araddr araddr Output 32
 add_interface_port memory_port m_axi_mem_arvalid arvalid Output 1
 add_interface_port memory_port m_axi_mem_arready arready Input 1
+add_interface_port memory_port m_axi_mem_arprot arprot Output 3
 add_interface_port memory_port m_axi_mem_rdata rdata Input 32
 add_interface_port memory_port m_axi_mem_rresp rresp Input 2
 add_interface_port memory_port m_axi_mem_rvalid rvalid Input 1
@@ -40668,6 +40974,7 @@ set_interface_property pcie_interface SVD_ADDRESS_GROUP ""
 add_interface_port pcie_interface m_axi_pcie_awaddr awaddr Output 32
 add_interface_port pcie_interface m_axi_pcie_awvalid awvalid Output 1
 add_interface_port pcie_interface m_axi_pcie_awready awready Input 1
+add_interface_port pcie_interface m_axi_pcie_awprot awprot Output 3
 add_interface_port pcie_interface m_axi_pcie_wdata wdata Output 32
 add_interface_port pcie_interface m_axi_pcie_wstrb wstrb Output 4
 add_interface_port pcie_interface m_axi_pcie_wvalid wvalid Output 1
@@ -40678,6 +40985,7 @@ add_interface_port pcie_interface m_axi_pcie_bready bready Output 1
 add_interface_port pcie_interface m_axi_pcie_araddr araddr Output 32
 add_interface_port pcie_interface m_axi_pcie_arvalid arvalid Output 1
 add_interface_port pcie_interface m_axi_pcie_arready arready Input 1
+add_interface_port pcie_interface m_axi_pcie_arprot arprot Output 3
 add_interface_port pcie_interface m_axi_pcie_rdata rdata Input 32
 add_interface_port pcie_interface m_axi_pcie_rresp rresp Input 2
 add_interface_port pcie_interface m_axi_pcie_rvalid rvalid Input 1
@@ -41020,6 +41328,7 @@ set_interface_property memory_port SVD_ADDRESS_GROUP ""
 add_interface_port memory_port m_axi_mem_awaddr awaddr Output 32
 add_interface_port memory_port m_axi_mem_awvalid awvalid Output 1
 add_interface_port memory_port m_axi_mem_awready awready Input 1
+add_interface_port memory_port m_axi_mem_awprot awprot Output 3
 add_interface_port memory_port m_axi_mem_wdata wdata Output 32
 add_interface_port memory_port m_axi_mem_wstrb wstrb Output 4
 add_interface_port memory_port m_axi_mem_wvalid wvalid Output 1
@@ -41030,6 +41339,7 @@ add_interface_port memory_port m_axi_mem_bready bready Output 1
 add_interface_port memory_port m_axi_mem_araddr araddr Output 32
 add_interface_port memory_port m_axi_mem_arvalid arvalid Output 1
 add_interface_port memory_port m_axi_mem_arready arready Input 1
+add_interface_port memory_port m_axi_mem_arprot arprot Output 3
 add_interface_port memory_port m_axi_mem_rdata rdata Input 32
 add_interface_port memory_port m_axi_mem_rresp rresp Input 2
 add_interface_port memory_port m_axi_mem_rvalid rvalid Input 1
@@ -41088,6 +41398,7 @@ set_interface_property pcie_interface SVD_ADDRESS_GROUP ""
 add_interface_port pcie_interface m_axi_pcie_awaddr awaddr Output 32
 add_interface_port pcie_interface m_axi_pcie_awvalid awvalid Output 1
 add_interface_port pcie_interface m_axi_pcie_awready awready Input 1
+add_interface_port pcie_interface m_axi_pcie_awprot awprot Output 3
 add_interface_port pcie_interface m_axi_pcie_wdata wdata Output 32
 add_interface_port pcie_interface m_axi_pcie_wstrb wstrb Output 4
 add_interface_port pcie_interface m_axi_pcie_wvalid wvalid Output 1
@@ -41098,6 +41409,7 @@ add_interface_port pcie_interface m_axi_pcie_bready bready Output 1
 add_interface_port pcie_interface m_axi_pcie_araddr araddr Output 32
 add_interface_port pcie_interface m_axi_pcie_arvalid arvalid Output 1
 add_interface_port pcie_interface m_axi_pcie_arready arready Input 1
+add_interface_port pcie_interface m_axi_pcie_arprot arprot Output 3
 add_interface_port pcie_interface m_axi_pcie_rdata rdata Input 32
 add_interface_port pcie_interface m_axi_pcie_rresp rresp Input 2
 add_interface_port pcie_interface m_axi_pcie_rvalid rvalid Input 1

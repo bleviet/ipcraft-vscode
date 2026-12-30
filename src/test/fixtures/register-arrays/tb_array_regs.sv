@@ -8,7 +8,8 @@
 // Address map: CTRL 0x00; CH (group array, 3 x 0x20) at 0x10 with CFG +0x0,
 // STAT +0x4, EVT +0x8, CMD +0xC (+0x10..+0x1C is padding inside the stride);
 // SAMPLE 0x100 (4), FLAGS 0x110 (2), SCRATCH 0x120 (2) with a stride of 4;
-// TAIL 0x140.
+// TAIL 0x140. Registers without fields: RAW 0x130 (2), RAWIN 0x138 (2) and
+// PAIR (group array, 2 x 8) at 0x150 with WORD +0x0 and LIVE +0x4.
 //
 // regs_in is driven only through a clocked shadow register (regs_in_next -> regs_in),
 // as in tb_daq_regs.sv.
@@ -88,6 +89,9 @@ module tb_array_regs;
     chk_rd("RST_CFG2", ch(2, 0), 32'h00000005);
     chk_rd("RST_TAIL", 'h140, 32'h0000CAFE);
     chk_rd("RST_SCRATCH0", 'h120, 32'h00000000);
+    chk_rd("RST_RAW0", 'h130, 32'h5A000001);
+    chk_rd("RST_RAW1", 'h134, 32'h5A000001);
+    chk_rd("RST_PAIR_WORD1", 'h158, 32'h00000000);
 
     // Read-write element register: writing instance 1 leaves 0 and 2 alone
     bus_write(ch(1, 0), 32'h00000233);
@@ -223,6 +227,29 @@ module tb_array_regs;
     chk_rd("FLAT_SCRATCH1", 'h124, 32'hDEADBEEF);
     check("FLAT_OUT_SCRATCH1", out_scratch(1), 32'hDEADBEEF);
     check("FLAT_OUT_SCRATCH0", out_scratch(0), 32'h00000000);
+
+    // Registers without fields: the whole word is the value
+    bus_write('h134, 32'h12345678);
+    chk_rd("RAW0_UNTOUCHED", 'h130, 32'h5A000001);
+    chk_rd("RAW1", 'h134, 32'h12345678);
+    bus_write('h134, 32'hFFFFFFFF, 4'b0010);
+    chk_rd("RAW1_BYTE", 'h134, 32'h1234FF78);
+    check("OUT_RAW0", out_raw(0), 32'h5A000001);
+    check("OUT_RAW1", out_raw(1), 32'h1234FF78);
+    hw_rawin(0, 32'h0BADF00D);
+    hw_rawin(1, 32'hC0FFEE01);
+    hw_pair_live(1, 32'h89ABCDEF);
+    tick(3);
+    bus_write('h13C, 32'h00000000);
+    chk_rd("RAWIN0", 'h138, 32'h0BADF00D);
+    chk_rd("RAWIN1_READ_ONLY", 'h13C, 32'hC0FFEE01);
+    bus_write('h158, 32'h76543210);
+    chk_rd("PAIR_WORD0_UNTOUCHED", 'h150, 32'h00000000);
+    chk_rd("PAIR_WORD1", 'h158, 32'h76543210);
+    chk_rd("PAIR_LIVE0", 'h154, 32'h00000000);
+    chk_rd("PAIR_LIVE1", 'h15C, 32'h89ABCDEF);
+    check("OUT_PAIR_WORD0", out_pair_word(0), 32'h00000000);
+    check("OUT_PAIR_WORD1", out_pair_word(1), 32'h76543210);
 
     // Scalars before and after the arrays
     bus_write('h00, 32'h00000001);

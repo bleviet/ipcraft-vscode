@@ -5,7 +5,8 @@ import { Logger } from '../utils/Logger';
 
 const logger = new Logger('BusDefScanCache');
 
-const CACHE_VERSION = 1;
+/** Increase it when a parser gives another record for the same file. */
+const CACHE_VERSION = 2;
 
 export interface BusDefScanCacheEntry {
   mtimeMs: number;

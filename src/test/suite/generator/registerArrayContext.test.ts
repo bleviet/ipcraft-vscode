@@ -167,7 +167,15 @@ describe('register array style in the template context and generated VHDL', () =
     expect(pkg).toContain('  } regs_sw2hw_t;');
     expect(pkg).not.toContain('ch_0_');
 
-    expect(regs).toContain('for (genvar k = 0; k < C_ARR_CH_COUNT; k++) begin : g_wr_ch');
+    expect(regs).toContain('for (k = 0; k < C_ARR_CH_COUNT; k++) begin : g_wr_ch');
+    // Quartus rejects `for (genvar k = 0; ...)`, and a loop outside generate ... endgenerate.
+    const lines = regs.split('\n').map((line) => line.trim());
+    const loops = lines.flatMap((line, i) => (line.startsWith('for (k = 0;') ? [i] : []));
+    expect(loops.length).toBeGreaterThan(3);
+    expect(loops.map((i) => lines[i - 1])).toEqual(loops.map(() => 'generate'));
+    expect(lines.filter((line) => line === 'endgenerate')).toHaveLength(loops.length);
+    expect(regs.match(/genvar/g)).toHaveLength(1);
+    expect(regs).toContain('  genvar k;');
     expect(regs).toContain("wr_addr == C_ADDR_WIDTH'(REG_CH_EVT_ADDR + k * C_ARR_CH_STRIDE)");
     expect(regs).toContain("regs.ch[k].evt.done <= 1'b1;");
     expect(regs).toContain('REG_CH_EVT_ADDR: rd_data_int <= rdw_ch_evt[v_rd_idx_ch];');
@@ -177,6 +185,26 @@ describe('register array style in the template context and generated VHDL', () =
     for (const i of [0, 1, 2, 3]) {
       expect(core).toContain('regs_out.sample[' + i + "].cnt <= 16'd7;");
     }
+  });
+
+  it('renders a register without fields as a struct with the member value (SystemVerilog)', async () => {
+    const flat = await generate('flat', 'systemverilog', IP_YAML_SV);
+    expect(flat['rtl/array_regs_pkg.sv']).toMatch(
+      /typedef struct packed \{\n    logic \[C_DATA_WIDTH-1:0\] value;\n  \} raw_0_t;/
+    );
+    expect(flat['rtl/array_regs_regs.sv']).toContain("regs.raw_0.value <= 32'd1509949441;");
+    expect(flat['rtl/array_regs_regs.sv']).toContain(
+      'REG_RAW_0_ADDR: regs.raw_0.value <= apply_wstrb(regs.raw_0.value, wr_data, wr_strb);'
+    );
+
+    // Icarus Verilog writes a whole element, `regs.raw[k] <= ...`, to the wrong bits.
+    const indexed = (await generate('indexed', 'systemverilog', IP_YAML_SV))[
+      'rtl/array_regs_regs.sv'
+    ];
+    expect(indexed).toContain('regs.raw[k].value <= apply_wstrb(regs.raw[k].value,');
+    expect(indexed).toContain('assign rdw_rawin[k] = regs_in.rawin[k].value;');
+    expect(indexed).toContain('regs.pair[k].word.value <= apply_wstrb(');
+    expect(indexed).not.toMatch(/regs\.raw\[k\] <=/);
   });
 
   it('renders the same SystemVerilog for both styles when there are no arrays', async () => {

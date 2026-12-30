@@ -3,9 +3,9 @@
     Register arrays in both HDL styles. CH is a group array (3 instances,
     stride 0x20, instance 0 at 0x10) whose element uses 0x0..0xC and leaves
     0x10..0x1C unused (padding inside the stride). SAMPLE, FLAGS and SCRATCH
-    are flat arrays with fields. Variant of array_regs.mm.yml for SystemVerilog,
-    without the field-less RAW array (a register without fields has no struct type
-    in the SystemVerilog package, indexed or flat).
+    are flat arrays with fields. Variant of array_regs.mm.yml for SystemVerilog
+    with more registers without fields: RAW and RAWIN are flat arrays, PAIR is a
+    group array.
   addressBlocks:
   - name: REGS
     baseAddress: 0
@@ -107,6 +107,31 @@
       - name: VALUE
         bits: '[31:0]'
         access: read-write
+    - name: RAW
+      offset: 0x130
+      count: 2
+      stride: 4
+      access: read-write
+      resetValue: 0x5A000001
+      description: Flat array of read-write registers without fields
+    - name: RAWIN
+      offset: 0x138
+      count: 2
+      stride: 4
+      access: read-only
+      description: Flat array of read-only registers without fields
+    - name: PAIR
+      offset: 0x150
+      count: 2
+      stride: 8
+      description: Group array of registers without fields
+      registers:
+      - name: WORD
+        offset: 0x0
+        access: read-write
+      - name: LIVE
+        offset: 0x4
+        access: read-only
     - name: TAIL
       offset: 0x140
       description: Scalar after the arrays

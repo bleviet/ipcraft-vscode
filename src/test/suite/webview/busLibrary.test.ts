@@ -3,8 +3,10 @@ import { normalizeBusLibrary } from '../../../shared/busContracts';
 import {
   listBuiltinBusTypes,
   listLibraryBusTypes,
+  lookupBusDef,
   portNameCandidates,
 } from '../../../webview/ipcore/utils/busLibrary';
+import { builtinBusLibrary } from '../../helpers/busLibrary';
 
 function definition(busType: BusType, sourceKind: 'builtin' | 'workspace') {
   const definitions = {
@@ -43,6 +45,16 @@ describe('bus library presentation', () => {
       { suffix: 'read', roleSuffix: 'read', polarity: 'activeHigh', isDefaultRole: true },
       { suffix: 'read_n', roleSuffix: 'read_n', polarity: 'activeLow' },
     ]);
+  });
+
+  it('looks up the presence of a port for a mode, or for both modes without one', () => {
+    const awprot = (mode?: string) =>
+      lookupBusDef('ipcraft:busif:axi4_lite:1.0', builtinBusLibrary(), mode)?.find(
+        (port) => port.name === 'AWPROT'
+      )?.presence;
+    expect(awprot('master')).toBe('required');
+    expect(awprot('slave')).toBe('optional');
+    expect(awprot()).toBe('optional');
   });
 
   it('classifies definitions by source metadata instead of canonical VLNV allowlists', () => {

@@ -1,9 +1,10 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { GroupingMappingStep } from '../../../webview/ipcore/components/canvas/GroupingMappingStep';
-import type { BusPortDef } from '../../../webview/ipcore/utils/busLibrary';
+import { lookupBusDef, type BusPortDef } from '../../../webview/ipcore/utils/busLibrary';
 import type { IpCore } from '../../../webview/types/ipCore';
 import type { GroupAsStandardOptions } from '../../../webview/ipcore/hooks/useGroupPorts';
+import { builtinBusLibrary } from '../../helpers/busLibrary';
 
 const PORT_DEFS: BusPortDef[] = [
   {
@@ -42,6 +43,41 @@ describe('GroupingMappingStep', () => {
     const cells = row?.querySelectorAll('td');
     expect(cells?.[1].querySelector('select')?.getAttribute('aria-label')).toBeNull();
     expect(cells?.[2].querySelector('select')?.getAttribute('aria-label')).toBe('read polarity');
+  });
+
+  it('requires AWPROT only while the mode is master', () => {
+    const onConfirm = jest.fn<void, [GroupAsStandardOptions]>();
+    const library = builtinBusLibrary();
+    const busType = 'ipcraft:busif:axi4_lite:1.0';
+    const ports = library.definitions.AXI4_LITE.ports
+      .filter((port) => port.role !== 'clock' && port.role !== 'reset' && port.name !== 'ARPROT')
+      .map((port) => ({ name: `axi_${port.name.toLowerCase()}`, direction: 'inout', width: 1 }));
+    render(
+      <GroupingMappingStep
+        ipCore={{ ports } as unknown as IpCore}
+        busType={busType}
+        busLabel="AXI4-Lite"
+        selectedPortIndices={ports.map((_, i) => i)}
+        initialPrefix="axi_"
+        initialMode="slave"
+        onConfirm={onConfirm}
+        onCancel={jest.fn()}
+        busDefs={(type, mode) => lookupBusDef(type, library, mode)}
+      />
+    );
+    const requiredMark = (name: string) =>
+      screen.getByText(name).closest('tr')?.querySelector('td:last-child')?.textContent;
+    const setMode = (mode: string) =>
+      fireEvent.change(screen.getByDisplayValue(/^(Slave|Master)$/i), { target: { value: mode } });
+
+    expect([requiredMark('AWPROT'), requiredMark('ARPROT')]).toEqual(['', '']);
+    setMode('master');
+    expect([requiredMark('AWPROT'), requiredMark('ARPROT')]).toEqual(['✓', '✓']);
+    expect(screen.getByText(/Confirm/).closest('button')).toBeDisabled();
+    setMode('slave');
+    expect([requiredMark('AWPROT'), requiredMark('ARPROT')]).toEqual(['', '']);
+    fireEvent.click(screen.getByText(/Confirm/));
+    expect(onConfirm.mock.calls[0][0].useOptionalPorts).toEqual(['AWPROT']);
   });
 
   describe('port field metadata', () => {

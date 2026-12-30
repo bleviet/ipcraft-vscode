@@ -292,6 +292,10 @@ export interface BusContractPort {
   width?: number | NonEmptyString;
   direction?: 'in' | 'out';
   presence?: 'required' | 'optional';
+  /**
+   * Presence of the port in the producer mode of the contract, when it differs from presence. For example, an AXI4 master must have AWPROT, but a slave can omit it.
+   */
+  producerPresence?: 'required' | 'optional';
   role?: NonEmptyString;
   polarity?: PortPolarity;
   widthPolicy?: 'root' | 'derived' | 'fixed';

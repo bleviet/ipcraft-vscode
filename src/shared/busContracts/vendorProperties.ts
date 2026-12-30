@@ -37,6 +37,8 @@ export function importVendorContractMetadata(input: {
   symbolicProperties?: ReadonlySet<string>;
   /** Literal values written before a computed override; used when the override is not a literal. */
   staticProperties?: ReadonlyMap<string, string>;
+  /** Skip a written value of the wrong type with a warning instead of an error. */
+  skipInvalidLiterals?: boolean;
   dataWidth?: number | string;
   location: string;
 }): VendorContractMetadata {
@@ -46,6 +48,7 @@ export function importVendorContractMetadata(input: {
     mirroredProperties,
     symbolicProperties,
     staticProperties,
+    skipInvalidLiterals = false,
     dataWidth,
     location,
   } = input;
@@ -54,7 +57,8 @@ export function importVendorContractMetadata(input: {
   // Vendor files often compute standard properties from parameters
   // (`dataBitsPerSymbol [get_parameter_value BPS]`), usually in an elaboration callback
   // after a static default. A computed value that is not a literal falls back to that
-  // static default, or is skipped, with a warning. Written literals stay strict.
+  // static default, or is skipped, with a warning. Written literals stay strict, unless the
+  // caller sets skipInvalidLiterals.
   const literalOrSkip = <T>(
     raw: string | undefined,
     name: string,
@@ -64,19 +68,35 @@ export function importVendorContractMetadata(input: {
       return undefined;
     }
     const valueLocation = `${location}.parameters.${name}`;
+    const parseLiteral = (literal: string): T | undefined => {
+      try {
+        return parse(literal, name, valueLocation);
+      } catch (error) {
+        if (skipInvalidLiterals) {
+          return undefined;
+        }
+        throw error;
+      }
+    };
+    const advice = `was not imported; set ${name} in the .ip.yml if needed.`;
     if (!symbolicProperties?.has(name)) {
-      return parse(raw, name, valueLocation);
+      const value = parseLiteral(raw);
+      if (value === undefined) {
+        warnings.push(`${valueLocation}: value '${raw}' is not valid and ${advice}`);
+      }
+      return value;
     }
     try {
       return parse(raw, name, valueLocation);
     } catch {
       const fallback = staticProperties?.get(name);
+      const value = fallback === undefined ? undefined : parseLiteral(fallback);
       warnings.push(
-        fallback === undefined
-          ? `${valueLocation}: computed value '${raw}' is not a literal and was not imported; set ${name} in the .ip.yml if needed.`
+        value === undefined
+          ? `${valueLocation}: computed value '${raw}' is not a literal and ${advice}`
           : `${valueLocation}: computed value '${raw}' is not a literal; imported the static default '${fallback}'.`
       );
-      return fallback === undefined ? undefined : parse(fallback, name, valueLocation);
+      return value;
     }
   };
   const currentSymbolWidthRaw = isSymbolLane ? rawProperties.get('dataBitsPerSymbol') : undefined;

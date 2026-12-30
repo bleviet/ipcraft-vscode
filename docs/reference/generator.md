@@ -96,15 +96,103 @@ settings. Commands may ask for a missing part or device.
 Project creation is a separate choice. For example, Vivado packaging can be
 generated without creating an out-of-context synthesis project.
 
+Platform Designer stops with `Missing required signal(s): awprot, arprot` when
+an AXI interface lacks a signal that it requires:
+
+| Interface | Signals | Quartus 21.1.1 | Quartus 25.1 | IPCraft |
+|---|---|---|---|---|
+| AXI4-Lite slave | `AWPROT`, `ARPROT` | Required | Optional | Optional |
+| AXI4-Lite master | `AWPROT`, `ARPROT` | Required | Required | Required |
+| AXI4 master | `AWPROT`, `ARPROT`, `WLAST` | Required | Required | Required |
+
+IPCraft shows a warning when it generates a `_hw.tcl` for an AXI4-Lite slave
+without them. To use the core in an older version, add the signals to the slave
+in the `.ip.yml` and generate the core again:
+
+```yaml
+useOptionalPorts: [AWPROT, ARPROT]
+```
+
+The signals are then ports of the top level, too. The generated register
+interface does not use them.
+
+A master always has the signals, as the Arm AXI specification requires. Your
+HDL has to drive them, like the other outputs of the master. The value `000` of
+`AWPROT` and `ARPROT` means an unprivileged, secure data access. Set bit 1 to
+`1` for a non-secure access. To leave a signal out, for example because the
+master only reads, list it in `absentPorts` of the interface.
+
+### Several reads or writes on the way (Avalon-MM)
+
+An Avalon-MM interface with `readdatavalid` can start a read before the data of
+the last one has arrived. The `_hw.tcl` tells Platform Designer how many
+transactions can be on the way. Set the numbers in the `.ip.yml`:
+
+```yaml
+- name: mem
+  type: ipcraft:busif:avalon_mm:1.0
+  mode: master
+  useOptionalPorts: [address, read, readdata, readdatavalid, waitrequest]
+  interfaceProperties:
+    maximumPendingReadTransactions: 32
+```
+
+| Property | Without it, the `_hw.tcl` has |
+|---|---|
+| `maximumPendingReadTransactions` | `1` with `readdatavalid`, `0` without |
+| `maximumPendingWriteTransactions` | No line, so Platform Designer uses its own default |
+
+Both work for masters and slaves. A value is a whole number from 0, or an
+expression with the parameters of the core, such as `FIFO_DEPTH * 2`.
+
+Set the number of reads for a master that does not wait for each answer. With
+the value `1`, Platform Designer does not build the logic that keeps the read
+data in order when the master changes from one slave to another. Data can then
+arrive in the wrong order.
+
+The `_hw.tcl` importer reads both properties. A value that it cannot read, such
+as a calculation in Tcl, is left out with a warning.
+
 ## Bus selection
 
-The generator uses the memory-mapped interface linked through `memoryMapRef`.
-Supported built-in register wrappers include AXI4-Lite and Avalon
-Memory-Mapped.
+The generator connects the registers to the first memory-mapped slave in
+`busInterfaces`. If the core has several, list the one with the `memoryMapRef`
+of the registers first. IPCraft has register wrappers for two buses:
+
+| Bus | Wrapper |
+|---|---|
+| AXI4-Lite | `<name>_axil` |
+| Avalon-MM | `<name>_avmm` |
+
+For a register interface with another bus, such as AXI4, generating stops with
+an error. Change the type of the interface to `ipcraft:busif:axi4_lite:1.0`:
+Vivado and Platform Designer connect an AXI4-Lite slave to AXI4 masters by
+themselves. Or use a [scaffold pack](../how-to/customizing-generated-files-with-scaffold-packs.md)
+with a wrapper of your own. The error names the template that the pack needs, for
+example `bus_axi4.sv.j2`.
 
 Use a full interface identity when possible, such as
 `ipcraft:busif:axi4_lite:1.0`. IPCraft normalizes supported short names before
 choosing templates.
+
+### Addresses outside the registers (AXI4-Lite)
+
+The AXI4-Lite wrapper answers an address after the last register with `SLVERR`.
+A write there changes no register, and a read returns 0.
+
+The wrapper compares the lowest 12 bits of the address (4 KB), or more if the
+registers need more. It does not compare the bits above, because Vivado connects
+the full address with the base address of the core. This has two limits:
+
+- **Addresses 4 KB or more away.** If the address port has more bits than the
+  wrapper compares, such an address still reaches a register. For example, with
+  two registers and a 32-bit port, `0x1000` is register `0x0` again.
+- **Offsets that are not a multiple of 4 KB.** For registers of more than 4 KB
+  it is the next power of two, for example 8 KB. A core at such an offset answers
+  with `SLVERR`, unless its address port is so narrow that it does not get the
+  offset. Vivado does not choose such an offset by itself, but accepts one for a
+  range of less than 4 KB (down to 128 bytes) that you set by hand. Platform
+  Designer passes only the address inside the core, so it is not affected.
 
 ### Registered AXI4-Lite writes (VHDL)
 
@@ -129,6 +217,83 @@ multicycle constraint.
 A wrapper of your own that sets `G_REG_WRITE => true` must hold `wr_addr`,
 `wr_data` and `wr_strb` stable until the register write and must account for
 the extra cycle.
+
+## Clocks and resets
+
+The top level has a port for every clock and reset of the `.ip.yml`, with its
+name and polarity. The core (`<name>_core`) gets all of them:
+
+| In the `.ip.yml` | Port of the core |
+|---|---|
+| First clock | `clk` |
+| First reset | `rst`, always active-high: the top level inverts an active-low reset |
+| Every further clock | Its own name |
+| Every further reset | Its own name and polarity: an active-low reset stays active-low |
+
+The first clock and the first reset also drive the bus wrapper and the
+registers. Signals between the registers and logic with another clock need a
+clock domain crossing, which you write in the core.
+
+A further clock must not be named `clk`, and a further reset must not be named
+`rst`, because the core has these ports already. In VHDL this includes `CLK` and
+`Rst`. Generation stops with an error then, also if the core is a file of your
+own (see [Reserved words](#reserved-words)).
+
+In VHDL, the top level has no core at all if the IP core has a memory-mapped
+slave and ports of its own, but no registers. So further clocks and resets are
+not connected either. The ports are connected to the bus wrapper instead. With
+AXI4-Lite, the wrapper only sets the outputs to 0 until you write its logic. With
+Avalon-MM, this VHDL does not compile yet.
+
+If you add a clock or a reset to a core whose `<name>_core` file is your own
+(`managed: false`), add the port there, too. Otherwise the generated top level
+does not compile.
+
+## Reserved words
+
+Names from the YAML that are reserved words of the generated language (VHDL-2008
+or SystemVerilog-2017) are handled by what they name:
+
+| Name | Result |
+|---|---|
+| Field, or register outside an indexed or banked array | Gets the suffix `_reg` in the HDL: field `INPUT` is `regs_in.ctrl.input_reg` in SystemVerilog, and stays `input` in VHDL, where it is not reserved |
+| Field named like one of the methods below, in SystemVerilog only | Gets the suffix `_reg`, too: field `FIRST` is `regs_in.ctrl.first_reg` |
+| Array and the registers inside it, when generated with array types | Gets the suffix `_reg` for a word of either language (see [Register arrays](#register-arrays)) |
+| Core, clock, reset, port, parameter | Generation stops with an error that has all such names, because they are the interface of the core |
+
+Quartus Prime does not compile a struct whose field has the name of one of these
+methods, although the name is legal in SystemVerilog: `first`, `last`, `next`,
+`prev`, `num`, `name`, `len`, `putc`, `getc`, `toupper`, `tolower`, `compare`,
+`icompare`, `substr`, `atoi`, `atohex`, `atobin`, `atoreal`, `itoa`, `octtoa`,
+`bintoa`, `realtoa`, `sum`, `product`. Registers, ports and parameters may have
+these names. Only `next` is also a reserved word, in VHDL, so the rules of the
+table for reserved words apply to it there and in arrays.
+
+Names with a prefix or suffix, such as `input_pulse` or `C_REG_SELECT_ADDR`, are
+valid and stay. Documentation, vendor files and tests keep the names of the YAML.
+Generation also stops when a new name is already taken, for example with the
+fields `INPUT` and `INPUT_REG` in one register.
+
+A name that one entity, module, record or struct declares twice also stops
+generation. VHDL ignores the case of names, SystemVerilog does not. The
+generated HDL has ports of its own, which count, too:
+
+- The core (`<name>_core`) always has `clk` and `rst`, and `regs_in` and
+  `regs_out` for its registers, whatever the clock and reset are named in the
+  `.ip.yml`.
+- The top level has `clk` or `rst` if the `.ip.yml` declares no clock or reset.
+
+Give a signal with such a name a prefix or another name, for example the `clk` of
+a conduit without a prefix.
+
+IPCraft reads these names from the HDL files it generates for the selected
+language, so a scaffold pack whose templates change a name decides what is valid.
+Hand-written HDL, also a file marked `managed: false` in `fileSets`, is not
+checked and can still be packaged. But a generated top level that connects two
+signals to the same port of a hand-written core is an error. In a template of
+your own, a SystemVerilog port list or struct with macros or `ifdef` is not
+checked either, and in a Verilog file (`.v`, `.vh`) only names declared twice
+are reported.
 
 ## Register arrays
 
@@ -214,12 +379,16 @@ has its own write process whose write address is `REG_<element>_ADDR + k *
 C_ARR_<array>_STRIDE` and its own read word, and the read process selects the
 instance from the read address. The interface, the address map and the behavior
 are the same as in VHDL, and the generate loops are not visible to the core.
-A register without fields has no struct type in the SystemVerilog package, in
-either style. In a banked array the write address is the window address and the write
+In a banked array the write address is the window address and the write
 condition compares the selector field with `k`.
+
+A register without fields is the whole bus word. In SystemVerilog its struct has
+the one member `value`, for example `regs_in.scratch.value`; in VHDL the register
+itself is a `std_logic_vector`, `regs_in.scratch`.
 
 A register inside a group array whose name is a reserved word of VHDL or
 SystemVerilog, such as `PARAMETER`, becomes the record member `parameter_reg`.
+Its fields follow the rule for fields in [Reserved words](#reserved-words).
 
 An array is indexed only when the indexed shape describes the same address map
 as the flat one. It stays unrolled, with the flat names (`CHANNEL_0_GAIN`, ...)
@@ -313,7 +482,7 @@ Common template values:
 | `register_array_style` | `flat` or `indexed`: the style of direct arrays. A banked array is always rendered with array types |
 | `register_arrays` | One entry per register array rendered with array types (one that stays unrolled has none): `name` (the prefixed array name, without `_<i>`), `count`, `stride`, `offset` (byte address of instance 0, or of the window of a banked array), `kind` (`group` or `flat`) and `selector` (`{ register, field, width }` of a banked array, else `null`) |
 | `indexed` | The same lists as the top-level `registers`, `sw_registers`, `hw_registers`, `w1c_registers`, `sc_registers`, `cos_registers` and `mixed_registers`, but with one register per element register of an array (carrying `array`: `name`, `member`, `count`, `stride`, `offset`) instead of one per instance. Scalar registers are unchanged. Equal to the flat lists when `register_arrays` is empty |
-| `address_word_addressed` | Whether the Avalon-MM `address` port is word-addressed, that is narrower than `addr_width` (also set on each expanded bus interface) |
+| `address_word_addressed` | Whether the Avalon-MM `address` port is word-addressed, that is narrower than `addr_width` (also set on each expanded bus interface, always `false` for a master) |
 | `address_shift` | `log2` of the bytes per data word when `address_word_addressed`, else 0; the wrapper shifts the port value left by it, and a testbench drives byte offset `>>` it |
 | `bus_ports`, `user_ports` | Physical interface and standalone ports |
 | `interrupt_ports` | Interrupt signals with resolved bus-interface and clock associations |
@@ -322,6 +491,7 @@ Common template values:
 | `xgui_pages` | Parameter `uiPage`/`uiGroup` layout as a page-group-parameter tree, for the Vivado xGUI |
 | `display_items` | The same layout flattened into Platform Designer `add_display_item` records |
 | `clock_port`, `reset_port` | Primary clock and reset names |
+| `secondary_clocks`, `secondary_resets` | All further clocks and resets, which are ports of the top level and of the core |
 
 A scaffold pack can declare the template-data version it needs with
 `apiVersion` in `scaffold.yml`, for example `^1.0`. IPCraft checks that range

@@ -37,7 +37,8 @@ type PortRecord = Record<string, unknown>;
  * True when an interface's `address` port is narrower than the register file's byte address
  * (`addr_width`): it can only carry a word address (`portWidthOverrides.address`), with the
  * byte-lane bits missing. The one rule behind the bus wrapper, the generated testbench and the
- * Platform Designer `addressUnits`.
+ * Platform Designer `addressUnits`. It applies to slaves only: the address of a master does not
+ * select a register of this core.
  */
 function hasWordAddressPort(ports: readonly PortRecord[], addrWidth: number): boolean {
   const width = Number(ports.find((port) => port.logical_name === 'address')?.width);
@@ -49,7 +50,7 @@ export interface WordAddressing {
   address_word_addressed: boolean;
   /** log2 of the bytes per data word when word-addressed, else 0. */
   address_shift: number;
-  /** The expanded interfaces, each flagged with `address_word_addressed` by the same rule. */
+  /** The expanded interfaces, each slave flagged with `address_word_addressed` by the same rule. */
   expanded_bus_interfaces: PortRecord[];
 }
 
@@ -66,7 +67,9 @@ export function resolveWordAddressing(input: {
     address_shift: wordAddressed ? Math.round(Math.log2(regWidth)) : 0,
     expanded_bus_interfaces: expandedBusInterfaces.map((iface) => ({
       ...iface,
-      address_word_addressed: hasWordAddressPort((iface.ports as PortRecord[]) ?? [], addrWidth),
+      address_word_addressed:
+        iface.is_consumer === true &&
+        hasWordAddressPort((iface.ports as PortRecord[]) ?? [], addrWidth),
     })),
   };
 }

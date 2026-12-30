@@ -30,7 +30,7 @@ set_module_property REPORT_HIERARCHY false
 {% set elab_needed = elaborate_port_widths | length > 0 %}
 {% for iface in expanded_bus_interfaces %}
 {% for prop in iface.interface_properties or [] %}
-{% if prop.tcl_elaborate_value and iface.altera_type == 'avalon_streaming' %}
+{% if prop.tcl_elaborate_value and iface.altera_type in ['avalon', 'avalon_streaming'] %}
 {% set elab_needed = true %}
 {% endif %}
 {% endfor %}
@@ -139,16 +139,22 @@ set_interface_property {{ iface.name }} SVD_ADDRESS_GROUP ""
 # Type-specific properties
 {% if altera_type == 'avalon' %}
 {% set address_port = (iface.ports | selectattr('logical_name', 'equalto', 'address') | list) %}
-{#- portWidthOverrides.address may declare a narrower, WORD-addressed port
-    (Platform Designer's interconnect generator cannot build a translator
-    between a BYTES custom Avalon-MM slave and altera_nios2_gen2's
-    data_master). bus_avmm.vhdl.j2 reconstructs the byte address by
-    zero-padding the word address's low bits in that case, so the declared
-    addressUnits must agree -- BYTES/WORDS mismatched against the actual
-    port width silently breaks address decode on hardware. -#}
-set_interface_property {{ iface.name }} addressUnits {{ "WORDS" if iface.address_word_addressed | default(false) else "BYTES" }}
+{#- Platform Designer calls byte addresses SYMBOLS. It takes an unknown value
+    such as BYTES without a message, but then a master gets 4 times its address
+    and no translator to a slave can be built.
+    portWidthOverrides.address may declare a narrower, WORD-addressed port on a
+    slave. The bus wrapper reconstructs the byte address by zero-padding the
+    word address's low bits in that case, so the declared addressUnits must
+    agree -- SYMBOLS/WORDS mismatched against the actual port width silently
+    breaks address decode on hardware. -#}
+set_interface_property {{ iface.name }} addressUnits {{ "WORDS" if iface.address_word_addressed | default(false) else "SYMBOLS" }}
+{% set pending_writes = (iface.interface_properties | selectattr('name', 'equalto', 'maximumPendingWriteTransactions') | list) %}
+{% if pending_writes | length > 0 %}
+set_interface_property {{ iface.name }} maximumPendingWriteTransactions {{ pending_writes[0].tcl_value }}
+{% endif %}
+{% set pending_reads = (iface.interface_properties | selectattr('name', 'equalto', 'maximumPendingReadTransactions') | list) %}
 {% set readdatavalid_port = (iface.ports | selectattr('logical_name', 'equalto', 'readdatavalid') | list) %}
-set_interface_property {{ iface.name }} maximumPendingReadTransactions {% if readdatavalid_port | length > 0 %}1{% else %}0{% endif %}
+set_interface_property {{ iface.name }} maximumPendingReadTransactions {% if pending_reads | length > 0 %}{{ pending_reads[0].tcl_value }}{% elif readdatavalid_port | length > 0 %}1{% else %}0{% endif %}
 {% elif altera_type == 'avalon_streaming' %}
 {% for prop in iface.interface_properties %}
 set_interface_property {{ iface.name }} {{ prop.name }} {{ prop.tcl_value }}
@@ -211,7 +217,7 @@ proc elaborate {} {
 {% endfor %}
 {% for iface in expanded_bus_interfaces %}
 {% for prop in iface.interface_properties or [] %}
-{% if prop.tcl_elaborate_value and iface.altera_type == 'avalon_streaming' %}
+{% if prop.tcl_elaborate_value and iface.altera_type in ['avalon', 'avalon_streaming'] %}
     set_interface_property {{ iface.name }} {{ prop.name }} {{ prop.tcl_elaborate_value }}
 {% endif %}
 {% endfor %}

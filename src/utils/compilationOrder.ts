@@ -344,6 +344,12 @@ export function hdlLanguageFromPath(filePath: string): HdlLanguage | undefined {
   return undefined;
 }
 
+/** True for an HDL file of the language a run generates. Verilog counts as SystemVerilog. */
+export function isHdlFileOf(filePath: string, language: 'vhdl' | 'systemverilog'): boolean {
+  const fileLanguage = hdlLanguageFromPath(filePath);
+  return fileLanguage !== undefined && (fileLanguage === 'vhdl') === (language === 'vhdl');
+}
+
 /** One `fileSets[].files[]` entry, resolved to compilation order. */
 export interface FileSetRtlFile {
   /** Path as declared in the .ip.yml fileSet, relative to ipCoreDir. */

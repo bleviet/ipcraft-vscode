@@ -499,7 +499,7 @@ export interface ExpandedBusInterface {
   rawPortMaps?: RawPortMap[];
   ports?: BusPort[];
   /**
-   * Same rule as the top-level address_word_addressed, for this interface's own address port.
+   * Same rule as the top-level address_word_addressed, for the address port of this interface. Always false for a master.
    */
   address_word_addressed?: boolean;
   [k: string]: unknown;

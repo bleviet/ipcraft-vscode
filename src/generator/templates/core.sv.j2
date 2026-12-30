@@ -32,7 +32,23 @@ module {{ entity_name }}_core{% if has_memory_mapped_slave %} import {{ entity_n
   // Clock and reset
   input  logic clk,
 {% set has_regs_in = hw_registers | length > 0 or w1c_registers | length > 0 or sc_registers | length > 0 or cos_registers | length > 0 or mixed_registers | length > 0 %}
-  input  logic rst{% if sw_registers | length > 0 or has_regs_in or core_bus_ports | length > 0 or user_ports | length > 0 or interrupt_ports | length > 0 %},{% endif %}
+{# Each of these lines ends without a line break: what follows in the list starts with one. -#}
+{% set has_more_ports = sw_registers | length > 0 or has_regs_in or core_bus_ports | length > 0 or user_ports | length > 0 or interrupt_ports | length > 0 %}
+  input  logic rst{% if secondary_clocks | length or secondary_resets | length or has_more_ports %},{% endif %}
+{% for clk in secondary_clocks %}
+
+  input  logic {{ clk.name }}{% if not loop.last or secondary_resets | length or has_more_ports %},{% endif %}
+{% endfor %}
+{% if secondary_resets | length %}
+
+  // Further resets keep their polarity: an active-low reset is active-low here, too
+{% for rst in secondary_resets %}
+{% if not loop.first %}
+
+{% endif %}
+  input  logic {{ rst.name }}{% if not loop.last or has_more_ports %},{% endif %}
+{% endfor %}
+{% endif %}
 {% if sw_registers | length > 0 or has_regs_in %}
 
   // Register interface (struct-based)
@@ -87,11 +103,11 @@ module {{ entity_name }}_core{% if has_memory_mapped_slave %} import {{ entity_n
 {% if reg.fields | length %}
 {% for field in reg.fields %}
 {% if not reg.array or field.reset_value %}
-      {{ sv.ref('regs_out', reg, '', i) }}.{{ field.name | lower }} <= {{ field.width }}'d{{ field.reset_value | default(0) }};
+      {{ sv.ref('regs_out', reg, '', i) }}.{{ field.name | lower | sv_field_ident }} <= {{ field.width }}'d{{ field.reset_value | default(0) }};
 {% endif %}
 {% endfor %}
 {% else %}
-      {{ sv.ref('regs_out', reg, '', i) }} <= {{ data_width }}'d{{ reg.reset_value | default(0) }};
+      {{ sv.ref('regs_out', reg, '', i) }}.value <= {{ data_width }}'d{{ reg.reset_value | default(0) }};
 {% endif %}
 {% endfor %}
 {% endfor %}
@@ -99,7 +115,7 @@ module {{ entity_name }}_core{% if has_memory_mapped_slave %} import {{ entity_n
 {% for i in range(reg.array.count if reg.array else 1) %}
 {% for field in reg.val_fields %}
 {% if not reg.array or field.reset_value %}
-      {{ sv.ref('regs_out', reg, '_val', i) }}.{{ field.name | lower }} <= {{ field.width }}'d{{ field.reset_value | default(0) }};
+      {{ sv.ref('regs_out', reg, '_val', i) }}.{{ field.name | lower | sv_field_ident }} <= {{ field.width }}'d{{ field.reset_value | default(0) }};
 {% endif %}
 {% endfor %}
 {% endfor %}

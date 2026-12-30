@@ -3,6 +3,7 @@ import * as yaml from 'js-yaml';
 import { DOMParser } from '@xmldom/xmldom';
 import {
   canonicalizeBusType,
+  contractForMode,
   importVendorContractMetadata,
   isDeclarativeContract,
   reconcileObservedBusPorts,
@@ -586,8 +587,8 @@ export function parseComponentXmlText(
       entry.memoryMapRef = memoryMapRef;
     }
 
-    const busDef = canonicalizeBusType(busType, options.busLibrary)?.contract.ports;
-    if (busDef) {
+    if (contractMatch) {
+      const busDef = contractForMode(contractMatch.contract, mode).ports;
       const logPorts = logicalPortNames(busIf);
       const folded =
         busType === AVALON_MM_BUS

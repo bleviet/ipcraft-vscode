@@ -7,6 +7,9 @@ import {
   ljust,
   latexescape,
   hdlIdent,
+  vhdlIdent,
+  svIdent,
+  svFieldIdent,
   indentLines,
 } from '../../../generator/templateFilters';
 
@@ -120,6 +123,43 @@ describe('templateFilters', () => {
     it('leaves other names unchanged', () => {
       expect(hdlIdent('gain')).toBe('gain');
       expect(hdlIdent('parameter_x')).toBe('parameter_x');
+    });
+  });
+
+  describe('vhdlIdent and svIdent', () => {
+    it('suffix the words of their own language only', () => {
+      expect([vhdlIdent('signal'), svIdent('signal')]).toEqual(['signal_reg', 'signal']);
+      expect([vhdlIdent('input'), svIdent('input')]).toEqual(['input', 'input_reg']);
+      expect([vhdlIdent('or'), svIdent('or')]).toEqual(['or_reg', 'or_reg']);
+      expect([vhdlIdent('gain'), svIdent('gain')]).toEqual(['gain', 'gain']);
+    });
+
+    it('ignore the case in VHDL only: SystemVerilog keywords are lower case', () => {
+      expect(vhdlIdent('Signal')).toBe('Signal_reg');
+      expect(svIdent('INPUT')).toBe('INPUT');
+    });
+  });
+
+  describe('svFieldIdent', () => {
+    it('suffixes the reserved words and the method names that Quartus rejects', () => {
+      expect(svFieldIdent('input')).toBe('input_reg');
+      for (const name of ['first', 'last', 'next', 'len', 'atoi', 'realtoa', 'sum', 'product']) {
+        expect(svFieldIdent(name)).toBe(`${name}_reg`);
+      }
+    });
+
+    it('keeps other names, also of methods that Quartus accepts, and other cases', () => {
+      for (const name of ['gain', 'min', 'max', 'size', 'find', 'NEXT', 'next_value']) {
+        expect(svFieldIdent(name)).toBe(name);
+      }
+    });
+
+    it('does not make the names invalid elsewhere', () => {
+      expect([svIdent('next'), svIdent('first'), vhdlIdent('first')]).toEqual([
+        'next',
+        'first',
+        'first',
+      ]);
     });
   });
 

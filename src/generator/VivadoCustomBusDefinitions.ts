@@ -23,6 +23,8 @@ export interface CustomBusInfo {
 /**
  * The IP-XACT bus information for an IPCraft contract. It declares every polarity role
  * as a logical port, so per-IP and globally installed copies of one VLNV are identical.
+ * Clock and reset ports are left out, by role as in `projectResolvedBusPorts`: they are
+ * ports of the component, so component.xml maps none of them.
  */
 export function customBusInfoFromContract(contract: BusDefinitionContract): CustomBusInfo {
   const [vendor, library, name, version] = contract.canonicalVlnv.split(':');
@@ -32,17 +34,20 @@ export function customBusInfoFromContract(contract: BusDefinitionContract): Cust
     name,
     version,
     description: `${contract.displayName} interface`,
-    ports: contract.ports.map((port) => ({
-      name: port.name,
-      width: port.width,
-      widthPolicy: port.widthPolicy,
-      direction: port.direction,
-      presence: port.presence,
-      interfaceRoles: port.polarity
-        ? [port.polarity.roles.activeHigh, port.polarity.roles.activeLow]
-        : [port.name],
-      ...(port.role === 'data' || port.role === 'byteQualifier' ? { role: port.role } : {}),
-    })),
+    ports: contract.ports
+      .filter((port) => port.role !== 'clock' && port.role !== 'reset')
+      .map((port) => ({
+        name: port.name,
+        width: port.width,
+        widthPolicy: port.widthPolicy,
+        direction: port.direction,
+        presence: port.presence,
+        producerPresence: port.producerPresence,
+        interfaceRoles: port.polarity
+          ? [port.polarity.roles.activeHigh, port.polarity.roles.activeLow]
+          : [port.name],
+        ...(port.role === 'data' || port.role === 'byteQualifier' ? { role: port.role } : {}),
+      })),
     isAddressable: contract.interfaceKind === 'memoryMapped',
     source: contract.artifactSource,
   };
@@ -96,11 +101,10 @@ export function renderAbstractionDefinitionXml(busInfo: CustomBusInfo): string {
 
   for (const port of busInfo.ports) {
     const canonicalName = String(port.name);
-    if (['ACLK', 'ARESETn', 'clk', 'reset'].includes(canonicalName)) {
-      continue;
-    }
     const interfaceRoles = port.interfaceRoles ?? [canonicalName];
     const presence = interfaceRoles.length > 1 ? 'optional' : (port.presence ?? 'required');
+    const masterPresence =
+      interfaceRoles.length > 1 ? 'optional' : (port.producerPresence ?? presence);
     const masterDirection = port.direction ?? 'out';
     const slaveDirection = masterDirection === 'out' ? 'in' : 'out';
     // The abstraction is shared by every interface of this VLNV, so only widths
@@ -115,7 +119,7 @@ export function renderAbstractionDefinitionXml(busInfo: CustomBusInfo): string {
       lines.push(`      <spirit:logicalName>${escapeXml(logicalName)}</spirit:logicalName>`);
       lines.push('      <spirit:wire>');
       lines.push('        <spirit:onMaster>');
-      lines.push(`          <spirit:presence>${escapeXml(presence)}</spirit:presence>`);
+      lines.push(`          <spirit:presence>${escapeXml(masterPresence)}</spirit:presence>`);
       lines.push(...widthLine);
       lines.push(`          <spirit:direction>${escapeXml(masterDirection)}</spirit:direction>`);
       lines.push('        </spirit:onMaster>');
@@ -149,7 +153,9 @@ export function generateCustomBusDefs(
       parameters: (ipCore.parameters ?? []) as unknown as Parameter[],
       library: busLibrary,
     });
-    const contract = resolution.match?.contract;
+    // The files describe both sides, so they need the library's contract, not the one that
+    // `resolution` has for the mode of this interface.
+    const contract = canonicalizeBusType(ifaceType, busLibrary)?.contract;
     if (
       !contract ||
       seen.has(contract.canonicalVlnv) ||

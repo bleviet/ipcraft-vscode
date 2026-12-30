@@ -99,6 +99,21 @@ describe('parseVivadoInterfaceFiles', () => {
     ]);
   });
 
+  it.each([
+    ['required', 'optional', { presence: 'optional', producerPresence: 'required' }],
+    ['optional', 'required', { presence: 'required', producerPresence: 'optional' }],
+    ['required', 'required', { presence: 'required' }],
+    // A side that must not have the port says nothing about the presence on the other side.
+    ['required', 'illegal', { presence: 'required' }],
+  ])('keeps the presence of both sides: %s on a master, %s on a slave', (master, slave, port) => {
+    const xml = FIFO_WRITE_RTL_XML.replace(
+      /(<spirit:onMaster>\s*<spirit:presence>)\w+([^]*?<spirit:onSlave>\s*<spirit:presence>)\w+/,
+      `$1${master}$2${slave}`
+    );
+    const [result] = parseVivadoInterfaceFiles([FIFO_WRITE_BUSDEF_XML, xml]);
+    expect(result.ports[0]).toEqual({ name: 'WR_DATA', direction: 'out', ...port });
+  });
+
   it('works regardless of file order', () => {
     const result = parseVivadoInterfaceFiles([FIFO_WRITE_RTL_XML, FIFO_WRITE_BUSDEF_XML]);
     expect(result).toHaveLength(1);

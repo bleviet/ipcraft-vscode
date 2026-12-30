@@ -3,6 +3,8 @@ import * as path from 'path';
 import * as yaml from 'js-yaml';
 import {
   canonicalizeBusType,
+  contractForMode,
+  dataLaneKind,
   importVendorContractMetadata,
   reconcileObservedBusPorts,
   type NormalizedBusLibrary,
@@ -710,19 +712,18 @@ export function parseHwTclContent(
         rawProperties: bi.properties,
         symbolicProperties: bi.symbolicProperties,
         staticProperties: bi.staticProperties,
+        // A wrong symbol layout changes the data. Other properties are optional, and Quartus comes
+        // with a component that writes a parameter name without get_parameter_value there.
+        skipInvalidLiterals: dataLaneKind(contractMatch.contract) !== 'symbol',
         dataWidth,
         location: `${tclPath}: interface '${bi.name}'`,
       });
       Object.assign(entry, metadata);
       metadataWarnings.forEach(warn);
-    }
-
-    const busDef = contractMatch?.contract.ports;
-    if (busDef) {
       Object.assign(
         entry,
         reconcileObservedBusPorts(
-          busDef,
+          contractForMode(contractMatch.contract, mode).ports,
           bi.ports.map((port) => ({
             logicalName: port.logicalName,
             physicalName: port.portName,

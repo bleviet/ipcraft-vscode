@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import type { IpCore, BusInterface, ConduitPort, Port, PortField } from '../../types/ipCore';
 import type { BusPortDef } from '../utils/busLibrary';
+import type { BusDefinitionLookup } from '../utils/protocolMatcher';
 import { BUS_VLNV } from '../../../shared/busVlnv';
 import { fieldsProp, mergePortFields, portFieldsForLogical } from '../utils/portFieldTransfer';
 
@@ -111,7 +112,7 @@ export interface GroupAsConduitOptions {
 export function useGroupPorts(
   ipCore: IpCore,
   batchUpdate: BatchUpdate,
-  busDefs?: (type: string) => BusPortDef[] | null
+  busDefs?: BusDefinitionLookup
 ) {
   const groupAsStandard = useCallback(
     (opts: GroupAsStandardOptions) => {
@@ -264,7 +265,7 @@ export function useGroupPorts(
         }
       } else {
         // ── Standard protocol: reconstruct ports from signal definitions ──
-        const signalDefs: BusPortDef[] | null = busDefs?.(bus.type) ?? null;
+        const signalDefs: BusPortDef[] | null = busDefs?.(bus.type, bus.mode) ?? null;
         if (signalDefs) {
           const prefix = bus.physicalPrefix ?? '';
           const widthOverrides =

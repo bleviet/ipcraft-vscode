@@ -37,7 +37,17 @@ entity {{ entity_name }}_core is
     -- Clock and reset
     clk : in std_logic;
 {% set has_regs_in = hw_registers | length > 0 or w1c_registers | length > 0 or sc_registers | length > 0 or cos_registers | length > 0 or mixed_registers | length > 0 %}
-    rst : in std_logic{{ ";" if sw_registers | length > 0 or has_regs_in or core_bus_interfaces | length or user_ports | length or interrupt_ports | length else "" }}
+{% set has_more_ports = sw_registers | length > 0 or has_regs_in or core_bus_interfaces | length or user_ports | length or interrupt_ports | length %}
+    rst : in std_logic{{ ";" if secondary_clocks | length or secondary_resets | length or has_more_ports else "" }}
+{% for clk in secondary_clocks %}
+    {{ clk.name }} : in std_logic{{ ";" if not loop.last or secondary_resets | length or has_more_ports else "" }}
+{% endfor %}
+{% if secondary_resets | length %}
+    -- Further resets keep their polarity: an active-low reset is active-low here, too
+{% for rst in secondary_resets %}
+    {{ rst.name }} : in std_logic{{ ";" if not loop.last or has_more_ports else "" }}
+{% endfor %}
+{% endif %}
 
 {% if sw_registers | length > 0 or has_regs_in %}
     -- Register interface (record-based)

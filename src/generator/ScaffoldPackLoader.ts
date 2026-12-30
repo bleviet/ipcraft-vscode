@@ -149,6 +149,27 @@ function parseGeneration(raw: unknown, packName: string): ScaffoldPackGeneration
   return { indentation };
 }
 
+/** The folder with the scaffold packs of the workspace `root`. */
+export const workspacePacksDir = (root: string): string =>
+  path.join(root, '.vscode', 'ipcraft', 'packs');
+
+/**
+ * The existing pack folders of `startDir` and of every folder above it, nearest first. The command
+ * line has no workspace folder, so it finds the workspace of a core this way.
+ */
+export function findWorkspacePackDirs(startDir: string): string[] {
+  const dirs: string[] = [];
+  let current = path.resolve(startDir);
+  for (;;) {
+    dirs.push(workspacePacksDir(current));
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return dirs.filter((dir) => fs.existsSync(dir));
+    }
+    current = parent;
+  }
+}
+
 export class ScaffoldPackLoader {
   private readonly builtinPacksDir: string;
 

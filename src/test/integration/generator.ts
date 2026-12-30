@@ -22,6 +22,7 @@
 import * as path from 'path';
 import * as nodefs from 'fs';
 import * as nodefsp from 'fs/promises';
+import { parseDocument } from 'yaml';
 import { IpCoreScaffolder, collectRtlAbsPaths } from '../../generator/IpCoreScaffolder';
 import { TemplateLoader } from '../../generator/TemplateLoader';
 import { Logger } from '../../utils/Logger';
@@ -56,6 +57,7 @@ export interface Fixture {
   yamlPath: string;
   outputDir: string;
   success: boolean;
+  warnings: string[];
   files: Record<string, string>;
   /**
    * Real, production-computed RTL compile order (relative to outputDir), from the same
@@ -198,6 +200,7 @@ export async function generateFixtures(
         yamlPath,
         outputDir,
         success: result.success,
+        warnings: result.warnings ?? [],
         files: result.files ?? {},
         rtlOrder,
       });
@@ -210,6 +213,54 @@ export async function generateFixtures(
 
   cache.set(registerArrayStyle, fixtures);
   return fixtures;
+}
+
+/**
+ * The fixture generated from a copy of its YAML whose AXI4-Lite slaves have AWPROT and ARPROT, as
+ * the generator recommends for older versions of Platform Designer.
+ */
+export async function withAxiProtectionPorts(fixture: Fixture): Promise<Fixture> {
+  const outputDir = path.join(FIXTURE_BASE, 'axi-prot', ...fixture.name.split('/'));
+  const sourceDir = `${outputDir}_src`;
+  await nodefsp.cp(path.dirname(fixture.yamlPath), sourceDir, { recursive: true });
+  const yamlPath = path.join(sourceDir, path.basename(fixture.yamlPath));
+  const document = parseDocument(await nodefsp.readFile(yamlPath, 'utf8'));
+  const { busInterfaces } = document.toJS() as {
+    busInterfaces: Array<{ type: string; mode: string; useOptionalPorts?: string[] }>;
+  };
+  busInterfaces.forEach(({ type, mode, useOptionalPorts = [] }, i) => {
+    if (type.includes(':axi4_lite:') && mode === 'slave') {
+      document.setIn(
+        ['busInterfaces', i, 'useOptionalPorts'],
+        [...new Set([...useOptionalPorts, 'AWPROT', 'ARPROT'])]
+      );
+    }
+  });
+  await nodefsp.writeFile(yamlPath, document.toString());
+
+  const logger = { info() {}, warn() {}, error() {}, debug() {} } as unknown as Logger;
+  const scaffolder = new IpCoreScaffolder(
+    logger,
+    new TemplateLoader(logger, GENERATOR_TEMPLATES),
+    devResourceRoots(REPO_ROOT)
+  );
+  const result = await scaffolder.generateAll(yamlPath, outputDir, {
+    targets: ['quartus'],
+    includeRegs: true,
+    includeTestbench: false,
+    hdlLanguage: fixture.name.endsWith('_sv') ? 'systemverilog' : 'vhdl',
+  });
+  if (!result.success) {
+    throw new Error(`Generation failed for ${fixture.name}: ${result.error}`);
+  }
+  return {
+    ...fixture,
+    yamlPath,
+    outputDir,
+    warnings: result.warnings ?? [],
+    files: result.files ?? {},
+    rtlOrder: [],
+  };
 }
 
 /** Return all fixtures that produced a component.xml (Xilinx/Vivado output). */

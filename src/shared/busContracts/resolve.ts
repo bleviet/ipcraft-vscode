@@ -7,6 +7,7 @@ import { deriveOperation, resolveToFixpoint, sameResolution } from './derivation
 import { createParameterContext, expressionsEqual, resolveNumericValue } from './expression';
 import { resolveProperties } from './propertyResolution';
 import { canonicalizeBusInterfacePorts } from './polarity';
+import { contractForMode } from './presence';
 import type {
   BusConformanceDiagnostic,
   BusDefinitionContract,
@@ -148,12 +149,13 @@ function polarityOverrideDiagnostic(
 }
 
 export function resolveBusInterface(input: ResolveBusInterfaceInput): BusInterfaceResolution {
-  const match = canonicalizeBusType(input.busInterface.type, input.library);
-  if (!match) {
+  const libraryMatch = canonicalizeBusType(input.busInterface.type, input.library);
+  if (!libraryMatch) {
     return emptyResolution();
   }
 
-  const { contract } = match;
+  const contract = contractForMode(libraryMatch.contract, input.busInterface.mode);
+  const match = { ...libraryMatch, contract };
   const { busInterface: canonicalBusInterface } = canonicalizeBusInterfacePorts(
     contract,
     input.busInterface,

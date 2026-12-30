@@ -1,6 +1,7 @@
 import { BUS_VLNV } from '../../../shared/busVlnv';
 import {
   canonicalizeBusType,
+  contractForMode,
   type CanonicalPortRole,
   type NormalizedBusLibrary,
   type NormalizedBusPort,
@@ -14,6 +15,8 @@ export interface BusPortDef {
   width?: number | string;
   direction?: 'in' | 'out';
   presence: 'required' | 'optional';
+  /** Replaces `presence` in the producer mode. */
+  producerPresence?: 'required' | 'optional';
   role: CanonicalPortRole;
   polarity?: NormalizedPortPolarity;
   widthPolicy?: NormalizedBusPort['widthPolicy'];
@@ -41,15 +44,17 @@ function listBusTypes(
     }));
 }
 
+/** The ports of a bus type. Their `presence` is the one for `mode`, if given. */
 export function lookupBusDef(
   busType: string,
-  library: NormalizedBusLibrary | undefined
+  library: NormalizedBusLibrary | undefined,
+  mode?: string
 ): BusPortDef[] | null {
   if (busType === BUS_VLNV.CONDUIT) {
     return [];
   }
   const contract = matchContract(busType, library);
-  return contract ? contract.ports.map((port) => ({ ...port })) : null;
+  return contract ? contractForMode(contract, mode).ports.map((port) => ({ ...port })) : null;
 }
 
 export function isConduitType(busType: string, library: NormalizedBusLibrary | undefined): boolean {

@@ -209,6 +209,11 @@ export async function runGenerator(
     }
     mergedPaths = new Set(decision.mergedPaths);
     chosenActions = decision.actions;
+  } else {
+    // Without files there is no staging view, which otherwise shows the warnings.
+    for (const warning of dryResult.warnings ?? []) {
+      void vscode.window.showWarningMessage(warning);
+    }
   }
 
   // Phase 4: Write new files unconditionally; write modified files according to

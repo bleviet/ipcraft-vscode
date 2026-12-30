@@ -133,9 +133,9 @@ describe('resolveWordAddressing', () => {
     const result = resolveWordAddressing({
       busPorts: port(32),
       expandedBusInterfaces: [
-        { name: 'S_WORD', ports: port(2) },
-        { name: 'S_BYTE', ports: port(32) },
-        { name: 'S_NONE', ports: [] },
+        { name: 'S_WORD', is_consumer: true, ports: port(2) },
+        { name: 'S_BYTE', is_consumer: true, ports: port(32) },
+        { name: 'S_NONE', is_consumer: true, ports: [] },
       ],
       addrWidth: 4,
       regWidth: 4,
@@ -146,5 +146,15 @@ describe('resolveWordAddressing', () => {
       false,
     ]);
     expect(result.expanded_bus_interfaces[0].name).toBe('S_WORD');
+  });
+
+  it('never flags a master: its address is a byte address of any width', () => {
+    const result = resolveWordAddressing({
+      busPorts: port(32),
+      expandedBusInterfaces: [{ name: 'M_MEM', is_consumer: false, ports: port(10) }],
+      addrWidth: 12,
+      regWidth: 4,
+    });
+    expect(result.expanded_bus_interfaces[0].address_word_addressed).toBe(false);
   });
 });

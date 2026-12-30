@@ -9,7 +9,12 @@ import { resolveVivadoCacheVersion } from '../services/VivadoCacheVersion';
 import { getWorkspaceBusDefinitionScanner } from '../services/WorkspaceBusDefinitionScanner';
 import { TemplateLoader } from './TemplateLoader';
 import { writeBaselines } from './generationBaseline';
-import { resolveScaffoldOutputPath, ScaffoldPackLoader } from './ScaffoldPackLoader';
+import {
+  findWorkspacePackDirs,
+  resolveScaffoldOutputPath,
+  ScaffoldPackLoader,
+  workspacePacksDir,
+} from './ScaffoldPackLoader';
 import {
   getBusTypeForTemplate,
   hasMemoryMappedConsumerInterface,
@@ -24,9 +29,13 @@ import {
   vendorVersionWarning,
 } from './validation/versionDiagnostics';
 import { checkSelectorsForGeneration } from './validation/selectorDiagnostics';
+import { missingBusWrapperError } from './missingBusWrapper';
+import { checkHdlNames } from './validation/reservedNames';
 import { buildVersionTemplateContext, ipCoreVersionInfo } from './versionContext';
 import { IpCoreSchemaValidationError, loadIpCoreData } from './loadIpCore';
 import { sortByCompilationOrder, hdlLanguageFromPath } from '../utils/compilationOrder';
+import { platformDesignerPortWarnings } from '../services/toolchains/platformDesignerPorts';
+import { mapBusTypeToAltera } from '../services/toolchains/QuartusToolchain';
 import { getToolchain } from '../services/toolchains/registry';
 import { generateTestbenchFiles, DEFAULT_FRAMEWORK, DEFAULT_ENGINE } from './testbench';
 import {
@@ -34,6 +43,7 @@ import {
   CONTRACT_VERSION,
   checkPackApiVersion,
   checkPackRequirements,
+  packLanguageWarning,
 } from './contract';
 import type { TemplateContext } from './contract';
 import { BUS_REGISTRY } from './buses/builtin';
@@ -88,6 +98,19 @@ export async function applyExecutableMode(fullPath: string, logger: Logger): Pro
 const SIM_PREFIXES = ['tb/', 'sim/', 'simulation/', 'testbench/', 'test/'];
 const isSimulationPath = (p: string): boolean =>
   SIM_PREFIXES.some((prefix) => p.startsWith(prefix));
+
+/** The rendered target of a rule, or the target as it is written if it cannot be rendered. */
+function renderTarget(
+  loader: TemplateLoader,
+  target: string,
+  context: Record<string, unknown>
+): string {
+  try {
+    return loader.renderString(target, context);
+  } catch {
+    return target;
+  }
+}
 
 export class IpCoreScaffolder {
   private readonly logger: Logger;
@@ -191,7 +214,7 @@ export class IpCoreScaffolder {
       const packName =
         options.scaffoldPack ??
         (typeof ipCoreData.scaffold_pack === 'string' ? ipCoreData.scaffold_pack : undefined);
-      const workspacePackDirs = this.resolveWorkspacePackDirs();
+      const workspacePackDirs = this.resolveWorkspacePackDirs(inputPath);
       const scaffoldPackLoader = new ScaffoldPackLoader(this.resourceRoots.builtinPacksDir);
       const pack = packName
         ? scaffoldPackLoader.resolve(packName, workspacePackDirs)
@@ -247,6 +270,15 @@ export class IpCoreScaffolder {
           };
 
       if (includeVhdl) {
+        const ruleTargets = pack.files.map((rule) => renderTarget(packLoader, rule.target, rtlCtx));
+        const languageWarning = packLanguageWarning(
+          pack,
+          ruleTargets.filter((target) => !isSimulationPath(target)),
+          hdlLanguage
+        );
+        if (languageWarning) {
+          warnings.push(languageWarning);
+        }
         for (const rule of pack.files) {
           if (!packLoader.evaluateCondition(rule.condition, rtlCtx)) {
             continue;
@@ -259,6 +291,12 @@ export class IpCoreScaffolder {
             );
             continue;
           }
+          const wrapperError = packLoader.hasTemplate(sourceName)
+            ? undefined
+            : missingBusWrapperError(rule.source, sourceName, ipCoreData, this.busLibrary!);
+          if (wrapperError) {
+            return { success: false, error: wrapperError };
+          }
           files[relativePath] = packLoader.render(sourceName, rtlCtx);
           if (rule.managed === false) {
             packManagedFalse.add(relativePath);
@@ -267,6 +305,17 @@ export class IpCoreScaffolder {
             executableTargets.add(relativePath);
           }
         }
+      }
+      const nameError = checkHdlNames(
+        Object.fromEntries(
+          Object.entries(files).filter(([relativePath]) => !userManagedPaths.has(relativePath))
+        ),
+        hdlLanguage,
+        rtlCtx,
+        ipCoreData
+      );
+      if (nameError) {
+        return { success: false, error: nameError };
       }
 
       // ── Testbench ──────────────────────────────────────────────────────────
@@ -351,6 +400,13 @@ export class IpCoreScaffolder {
         }
         const isVivado = targetId === 'vivado';
         const isQuartus = targetId === 'quartus';
+        if (isQuartus) {
+          warnings.push(
+            ...platformDesignerPortWarnings(context.expanded_bus_interfaces ?? [], (type) =>
+              mapBusTypeToAltera(type, this.busLibrary!)
+            )
+          );
+        }
         const includeProject =
           (isVivado && (options.includeVivadoProject ?? false)) ||
           (isQuartus && (options.includeQuartusProject ?? false));
@@ -530,16 +586,12 @@ export class IpCoreScaffolder {
     }
   }
 
-  private resolveWorkspacePackDirs(): string[] {
-    try {
-      const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-      if (!workspaceRoot) {
-        return [];
-      }
-      return [path.join(workspaceRoot, '.vscode', 'ipcraft', 'packs')];
-    } catch {
-      return [];
-    }
+  /** The packs of the VS Code workspace; without one (command line), those above the .ip.yml. */
+  private resolveWorkspacePackDirs(inputPath: string): string[] {
+    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    return workspaceRoot
+      ? [workspacePacksDir(workspaceRoot)]
+      : findWorkspacePackDirs(path.dirname(inputPath));
   }
 
   private async ensureBusDefinitions(inputPath: string, ipCoreData: IpCoreData): Promise<void> {
@@ -611,6 +663,7 @@ export class IpCoreScaffolder {
               width: port.width,
               direction: port.direction,
               presence: port.presence,
+              ...(port.producerPresence ? { producerPresence: port.producerPresence } : {}),
               ...(port.role === 'data' || port.role === 'byteQualifier' ? { role: port.role } : {}),
             })),
             ...(contract.artifactSource ? { source: contract.artifactSource } : {}),

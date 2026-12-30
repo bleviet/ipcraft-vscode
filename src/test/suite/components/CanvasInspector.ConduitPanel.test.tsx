@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { CanvasInspector } from '../../../webview/ipcore/components/canvas/CanvasInspector';
 import type { IpCore } from '../../../webview/types/ipCore';
 import type { CanvasElement } from '../../../webview/ipcore/hooks/useCanvasSelection';
+import { normalizeBusLibrary } from '../../../shared/busContracts';
 import { builtinBusLibrary } from '../../helpers/busLibrary';
 
 const BUS_SELECTION: CanvasElement = { kind: 'busInterface', index: 0, id: 'bus:0' };
@@ -15,6 +16,59 @@ function baseIpCore(bus: Record<string, unknown>): IpCore {
     busInterfaces: [bus],
   } as unknown as IpCore;
 }
+
+describe('CanvasInspector ConduitPanel — a port that only the producer must have', () => {
+  const busLibrary = normalizeBusLibrary([
+    {
+      sourceFile: '/workspace/link.yml',
+      sourceKind: 'workspace',
+      definitions: {
+        LINK: {
+          busType: { vendor: 'acme', library: 'busif', name: 'link', version: '1.0' },
+          contract: {
+            version: 1,
+            interfaceKind: 'conduit',
+            modePolicy: { producer: 'master', consumer: 'slave', aliases: {} },
+            interfaceProperties: {},
+            constraints: [],
+          },
+          ports: [
+            { name: 'DATA', width: 8, presence: 'required' },
+            { name: 'PROT', width: 3, presence: 'optional', producerPresence: 'required' },
+          ],
+        },
+      },
+    },
+  ]);
+  const renderPanel = (bus: Record<string, unknown>) =>
+    render(
+      <CanvasInspector
+        selected={BUS_SELECTION}
+        ipCore={baseIpCore({ name: 'link', type: 'acme:busif:link:1.0', ...bus })}
+        imports={{ busLibrary }}
+        onUpdate={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+  it.each([
+    ['master', 1],
+    ['slave', 0],
+  ])('has a width of a %s: %p', (mode, count) => {
+    renderPanel({ mode });
+    expect(screen.getByText('DATA')).toBeInTheDocument();
+    expect(screen.queryAllByText('PROT')).toHaveLength(count);
+  });
+
+  it('is required in the mapping dialog by the mode of the dialog, not of the interface', () => {
+    renderPanel({ mode: 'master', conduitPorts: [{ name: 'data', direction: 'out', width: 8 }] });
+    fireEvent.click(screen.getByText('Map Signals'));
+    const confirm = screen.getByText('Confirm');
+    expect(confirm).not.toBeDisabled();
+    fireEvent.change(screen.getAllByDisplayValue('Slave').at(-1)!, { target: { value: 'master' } });
+    expect(confirm).toBeDisabled();
+  });
+});
 
 describe('CanvasInspector ConduitPanel — clock/reset associations', () => {
   it('hides the Associations section for a conduit-mode interface', () => {

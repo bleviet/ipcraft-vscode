@@ -125,6 +125,8 @@ export interface NormalizedBusPort {
   width?: number | string;
   direction?: 'in' | 'out';
   presence: 'required' | 'optional';
+  /** Replaces `presence` in the producer mode; see `presence.ts`. */
+  producerPresence?: 'required' | 'optional';
   role: CanonicalPortRole;
   polarity?: NormalizedPortPolarity;
   widthPolicy: 'root' | 'derived' | 'fixed';

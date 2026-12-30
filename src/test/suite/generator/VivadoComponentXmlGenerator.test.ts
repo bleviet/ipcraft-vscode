@@ -9,6 +9,7 @@ import {
 } from '../../../generator/VivadoComponentXmlGenerator';
 import { AVALON_RTL_PORTS } from '../../../generator/vivadoBusCatalog';
 import { parseComponentXmlText as parseComponentXmlTextImpl } from '../../../parser/ComponentXmlParser';
+import { parseVivadoInterfaceFiles } from '../../../parser/VivadoInterfaceXmlParser';
 import type { BusDefinitions, IpCoreData } from '../../../generator/types';
 import type { NormalizedMemoryMap } from '../../../domain/internal.types';
 import { parseMemoryMap } from '../../../domain/parse';
@@ -768,6 +769,93 @@ describe('generateComponentXml', () => {
       expect(model).toMatch(
         /<spirit:name>dbg_trigger<\/spirit:name>\s*<spirit:wire>\s*<spirit:direction>in<\/spirit:direction>\s*<spirit:vector>\s*<spirit:left[^>]*>3</
       );
+    });
+  });
+
+  it('declares conduit signals named like a clock or reset as model ports', async () => {
+    const ip = makeIp({
+      busInterfaces: [
+        {
+          name: 'tx',
+          type: 'ipcraft:busif:conduit:1.0',
+          mode: 'conduit',
+          physicalPrefix: 'tx_',
+          conduitPorts: ['clk', 'reset', 'ACLK', 'ARESETn'].map((name) => ({
+            name,
+            direction: 'out',
+            width: 1,
+          })),
+        },
+      ],
+    });
+    const xml = await generateComponentXml(ip, BUS_DEFS);
+    const model = xml.slice(xml.indexOf('<spirit:model>'));
+    for (const name of ['tx_clk', 'tx_reset', 'tx_aclk', 'tx_aresetn']) {
+      expect(model).toContain(`<spirit:name>${name}</spirit:name>`);
+    }
+  });
+
+  describe('clock ports of a custom bus definition', () => {
+    // The role decides, not the name: clk is a signal of this bus and pixclk is its clock.
+    const library = normalizeBusLibrary([
+      {
+        sourceFile: '/workspace/video.yml',
+        sourceKind: 'workspace',
+        definitions: {
+          VIDEO: {
+            busType: { vendor: 'acme.com', library: 'interface', name: 'video', version: '1.0' },
+            ports: [
+              { name: 'pixclk', width: 1, role: 'clock' },
+              { name: 'clk', width: 1, direction: 'out', presence: 'required' },
+              { name: 'pixels', width: 8, direction: 'out', presence: 'required', role: 'data' },
+            ],
+          },
+        } as unknown as BusDefinitionFile,
+      },
+    ]);
+    const videoIp = (extra: Record<string, unknown>): IpCoreData =>
+      makeIp({
+        busInterfaces: [
+          {
+            name: 'video',
+            type: 'acme.com:interface:video:1.0',
+            mode: 'master',
+            physicalPrefix: 'vid_',
+            ...extra,
+          },
+        ],
+      });
+    const names = (xml: string, element: string): string[] =>
+      [
+        ...xml.matchAll(
+          new RegExp(`<spirit:${element}>\\s*(?:<spirit:name>)?([^<\\s]+)</spirit:`, 'g')
+        ),
+      ].map((match) => match[1]);
+
+    it('declares every mapped logical port in the abstraction, and not the clock', async () => {
+      const xml = await generateComponentXmlImpl(videoIp({}), {}, { busLibrary: library });
+      const files = generateCustomBusDefsCurrent(videoIp({}), library);
+
+      const mapped = names(xml.slice(xml.indexOf('<spirit:name>video<')), 'logicalPort');
+      expect(mapped.slice(0, 2)).toEqual(['clk', 'pixels']);
+      expect(names(files['busdef/video_rtl.xml'], 'logicalName')).toEqual(['clk', 'pixels']);
+    });
+
+    it('does not map a conduit port that has the name of the clock', async () => {
+      const conduitPorts = ['pixclk', 'pixels'].map((name) => ({
+        name,
+        direction: 'out',
+        width: 1,
+      }));
+      const xml = await generateComponentXmlImpl(
+        videoIp({ conduitPorts }),
+        {},
+        { busLibrary: library }
+      );
+      expect(names(xml, 'logicalPort')).toContain('pixels');
+      expect(names(xml, 'logicalPort')).not.toContain('pixclk');
+      const model = xml.slice(xml.indexOf('<spirit:model>'));
+      expect(model).toContain('<spirit:name>vid_pixclk</spirit:name>');
     });
   });
 
@@ -2374,6 +2462,70 @@ describe('generateCustomBusDefs', () => {
     expect(dataBlock).toContain('<spirit:direction>out</spirit:direction>'); // onMaster
     expect(dataBlock).toContain('<spirit:direction>in</spirit:direction>'); // onSlave
   });
+
+  it.each(['source', 'sink'])(
+    'declares the presence of the producer for onMaster, whatever the mode is (%s)',
+    (mode) => {
+      const polarity = {
+        default: 'activeHigh',
+        roles: { activeHigh: 'enable', activeLow: 'enable_n' },
+      };
+      const library = normalizeBusLibrary([
+        {
+          sourceFile: '/workspace/link.yml',
+          sourceKind: 'workspace',
+          definitions: {
+            LINK: {
+              busType: { vendor: 'acme.com', library: 'interface', name: 'link', version: '1.0' },
+              contract: {
+                version: 1,
+                interfaceKind: 'streaming',
+                modePolicy: { producer: 'source', consumer: 'sink', aliases: {} },
+                interfaceProperties: {},
+                constraints: [],
+              },
+              ports: [
+                { name: 'DATA', presence: 'required' },
+                { name: 'PROT', presence: 'optional', producerPresence: 'required' },
+                { name: 'READY', presence: 'required', producerPresence: 'optional' },
+                { name: 'enable', presence: 'required', producerPresence: 'required', polarity },
+              ],
+            },
+          } as BusDefinitionFile,
+        },
+      ]);
+      const ip = {
+        ...IP_WITH_CUSTOM,
+        busInterfaces: [{ name: 'link', type: 'acme.com:interface:link:1.0', mode }],
+      } as IpCoreData;
+      const files = generateCustomBusDefsCurrent(ip, library);
+      const xml = files['busdef/link_rtl.xml'];
+      const presences = Object.fromEntries(
+        [...xml.matchAll(/<spirit:port>[\s\S]*?<\/spirit:port>/g)].map(([port]) => [
+          /<spirit:logicalName>(.*?)</.exec(port)?.[1],
+          [...port.matchAll(/<spirit:presence>(.*?)</g)].map(([, presence]) => presence),
+        ])
+      );
+      expect(presences).toEqual({
+        DATA: ['required', 'required'],
+        PROT: ['required', 'optional'],
+        READY: ['optional', 'required'],
+        enable: ['optional', 'optional'],
+        enable_n: ['optional', 'optional'],
+      });
+
+      const [imported] = parseVivadoInterfaceFiles(Object.values(files));
+      expect(
+        imported.ports.map((port) => [port.name, port.presence, port.producerPresence])
+      ).toEqual([
+        ['DATA', 'required', undefined],
+        ['PROT', 'optional', 'required'],
+        ['READY', 'required', 'optional'],
+        ['enable', 'optional', undefined],
+        ['enable_n', 'optional', undefined],
+      ]);
+    }
+  );
 
   it('declares every configured polarity role but maps only the selected interface role', async () => {
     const definitions: BusDefinitionFile = {

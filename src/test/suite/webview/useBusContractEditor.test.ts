@@ -53,6 +53,29 @@ describe('bus contract editor model', () => {
     );
   });
 
+  it.each(['master', 'slave'])(
+    'shows an unset property without a default as empty, without an error: Avalon-MM %s',
+    (mode) => {
+      const unset = resolveBusInterface({
+        busInterface: { name: 'mem', type: 'AVMM', mode },
+        busIndex: 0,
+        parameters: [],
+        library: builtinBusLibrary(),
+      });
+
+      expect(unset.diagnostics).toEqual([]);
+      expect(buildBusContractEditModel(0, unset).properties).toEqual(
+        ['maximumPendingReadTransactions', 'maximumPendingWriteTransactions'].map((name) => ({
+          path: ['busInterfaces', 0, 'interfaceProperties', name],
+          name,
+          valueType: 'integer',
+          value: undefined,
+          error: undefined,
+        }))
+      );
+    }
+  );
+
   it('clears affected explicit derived overrides atomically on a root edit', () => {
     expect(buildRootWidthMutations(0, 'TDATA', 64, resolution)).toEqual([
       [['busInterfaces', 0, 'portWidthOverrides', 'TDATA'], 64],
