@@ -99,6 +99,19 @@ describe('checkHdlNames', () => {
     );
   });
 
+  it.each([
+    ['vhdl', 'u : dut_ip port map (force => a, clk => b', ', clk => c', ');'],
+    ['systemverilog', 'dut_ip u (.bit (a), .clk (b)', ', .clk (c)', ');'],
+  ] as const)(
+    '%s: rejects a port connected twice, but not one that another file declares with a reserved word',
+    (lang, start, again, end) => {
+      expect(check(start + end, lang)).toBeUndefined();
+      const message = check(start + again + end, lang);
+      expect(message).toContain("clock 'clk' is declared twice: the generated HDL uses this name");
+      expect(message).not.toContain('reserved word');
+    }
+  );
+
   it('explains a port that only the generated HDL adds', () => {
     const message = check(
       header('vhdl', 'dut_core', ['clk', 'rst', 'clk']),

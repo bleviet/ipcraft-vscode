@@ -1,6 +1,7 @@
 /**
- * The names declared by the module headers and structs of a SystemVerilog file. Unlike the parsers
- * in src/parser it reports every declared name, also one that is a reserved word or occurs twice.
+ * The names declared by the module headers and structs of a SystemVerilog file, and the ports or
+ * parameters that each instance connects by name. Unlike the parsers in src/parser it reports every
+ * name, also one that is a reserved word or occurs twice.
  * What it cannot read safely (macros, conditional compilation) is left out. Pure.
  */
 import type { HdlDeclaration } from './types';
@@ -76,6 +77,7 @@ export function svDeclarations(source: string): HdlDeclaration[] {
   const is = (at: number, text: string) =>
     tokens[at]?.text === text && tokens[at].kind !== 'unsafe';
   const isWord = (at: number) => tokens[at]?.kind === 'word';
+  const isMacro = (at: number) => tokens[at]?.kind === 'unsafe';
 
   /**
    * The elements of the list that the bracket at `open` starts, without what they have in brackets,
@@ -160,12 +162,28 @@ export function svDeclarations(source: string): HdlDeclaration[] {
       : undefined;
   };
 
+  /** The names `a` in `(.a (b), ...)` */
+  const connectionsAt = (at: number): HdlDeclaration | undefined => {
+    const list = readList(at, ',');
+    return (
+      list && {
+        kind: 'connections',
+        name: '',
+        members: list.elements
+          .filter(([dot, name]) => dot?.text === '.' && name?.kind === 'word')
+          .map(([, name]) => name.text),
+      }
+    );
+  };
+
   return tokens.flatMap((_token, at) => {
     const declaration = is(at, 'module')
       ? moduleAt(at)
       : is(at, 'struct') || is(at, 'union')
         ? structAt(at)
-        : undefined;
+        : is(at, '(') && is(at + 1, '.') && !isMacro(at - 1)
+          ? connectionsAt(at)
+          : undefined;
     return declaration ? [declaration] : [];
   });
 }

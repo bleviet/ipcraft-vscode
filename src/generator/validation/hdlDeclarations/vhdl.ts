@@ -1,6 +1,7 @@
 /**
- * The names declared by the entity headers and record types of a VHDL file. Unlike the parsers in
- * src/parser it reports every declared name, also one that is a reserved word or occurs twice.
+ * The names declared by the entity headers and record types of a VHDL file, and the ports that each
+ * port map connects by name. Unlike the parsers in src/parser it reports every name, also one that
+ * is a reserved word or occurs twice.
  * What it cannot read safely is left out. Pure.
  */
 import { lexVhdl, type VhdlToken } from '../../../shared/vhdlSemantic/lexVhdl';
@@ -95,6 +96,24 @@ export function vhdlDeclarations(source: string): HdlDeclaration[] {
     );
   };
 
+  /** The ports `a` in `port map (a => b, ...)`, but not `a(0) => b`, which may occur per element. */
+  const connectionsAt = (at: number): HdlDeclaration => {
+    const members: string[] = [];
+    let depth = 0;
+    for (let i = at + 2; i < tokens.length; i++) {
+      const { kind } = tokens[i];
+      const startsElement = kind === 'lparen' || kind === 'comma';
+      depth += kind === 'lparen' ? 1 : kind === 'rparen' ? -1 : 0;
+      if (depth === 0) {
+        break;
+      }
+      if (depth === 1 && startsElement && tokens[i + 2]?.kind === 'arrow') {
+        members.push(textOf(tokens[i + 1]));
+      }
+    }
+    return { kind: 'connections', name: '', members };
+  };
+
   return tokens.flatMap((_token, at) => {
     const hasName = tokens[at + 1]?.kind === 'ident' && isWord(at + 2, 'is');
     const declaration =
@@ -102,7 +121,9 @@ export function vhdlDeclarations(source: string): HdlDeclaration[] {
         ? entityAt(at)
         : hasName && isWord(at, 'type') && isWord(at + 3, 'record')
           ? recordAt(at)
-          : undefined;
+          : isWord(at, 'port') && isWord(at + 1, 'map')
+            ? connectionsAt(at)
+            : undefined;
     return declaration ? [declaration] : [];
   });
 }

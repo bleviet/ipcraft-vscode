@@ -30,6 +30,7 @@ describe('vhdlDeclarations', () => {
         name: 'dut',
         members: ['WIDTH', 'DEPTH', 'NAME', 'SEP', 'LIMIT', 'signal', 'led', 'a', 'b', 'end'],
       },
+      { kind: 'connections', name: '', members: ['clk', 'clk2'] },
     ]);
   });
 
@@ -56,6 +57,18 @@ describe('vhdlDeclarations', () => {
     expect(vhdlDeclarations(source)).toEqual([
       { kind: 'record', name: 't_reg', members: ['select', 'x', 'y', 'end'] },
       { kind: 'record', name: 't_top', members: ['ctrl'] },
+    ]);
+  });
+
+  it('reads the ports that an instance connects by name', () => {
+    const source = `u : entity work.core generic map (N => 8, N => 8)
+      port map (clk => sys_clk, clk => clk, rst => not rst_n, -- no => a,
+        data(0) => a, data(1) => b, reg.x => c, regs => (x => '0', y => (others => '1')),
+        std_logic_vector(q) => q, last => open);
+      v : other port map (a, b);`;
+    expect(vhdlDeclarations(source)).toEqual([
+      { kind: 'connections', name: '', members: ['clk', 'clk', 'rst', 'regs', 'last'] },
+      { kind: 'connections', name: '', members: [] },
     ]);
   });
 
@@ -112,6 +125,18 @@ describe('svDeclarations', () => {
           'end',
         ]),
       },
+      { kind: 'connections', name: '', members: ['clk', 'clk2'] },
+    ]);
+  });
+
+  it('reads the ports and parameters that an instance connects by name', () => {
+    const source = `core #(.N (8), .T (logic)) u (
+        .clk (sys_clk), .clk (clk), .rst (~rst_n), // .no (a),
+        .data ({a[0], b}), .regs ('{x: 1'b0}), .last, .*);
+      other v (a, b);`;
+    expect(svDeclarations(source)).toEqual([
+      { kind: 'connections', name: '', members: ['N', 'T'] },
+      { kind: 'connections', name: '', members: ['clk', 'clk', 'rst', 'data', 'regs', 'last'] },
     ]);
   });
 
@@ -157,6 +182,7 @@ describe('svDeclarations', () => {
     ['a macro in the port list', 'module m (input logic a, `PORTS(a)); endmodule'],
     ['a macro in a struct', 'typedef struct packed { logic a; `FIELDS } t;'],
     ['a module that is compiled conditionally', '`ifdef X\nmodule m (input a); endmodule\n`endif'],
+    ['connections as the arguments of a macro', '`PAIR(.clk(a), .clk(b))'],
     ['a module in a macro', '`define M(n) module n \\\n (input logic a, input logic a);\n'],
     ['other keywords', '`begin_keywords "1364-2001"\nmodule m (input logic); endmodule'],
     ['an unfinished port list', 'module m (input logic a, input logic a'],

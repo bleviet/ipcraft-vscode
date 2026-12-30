@@ -1,8 +1,9 @@
 /**
  * Names that make the generated HDL invalid: reserved words, and names declared twice. The check
  * reads the generated text, because only the templates decide which names they declare: the core
- * stub has ports of its own, and a scaffold pack can change every name. Pure; IpCoreScaffolder
- * reports the result.
+ * stub has ports of its own, and a scaffold pack can change every name. The names that an instance
+ * connects count, too: a hand-written core is not among the files, but the top level connects it.
+ * Pure; IpCoreScaffolder reports the result.
  */
 import { hdlLanguageFromPath, isHdlFileOf } from '../../utils/compilationOrder';
 import { hdlIdent, isReservedWord, svFieldIdent } from '../templateFilters';
@@ -45,7 +46,7 @@ function yamlNames(context: Context, ipCore: IpCoreData): Array<{ name: string; 
   ];
 }
 
-/** The problems of one header, record or struct. */
+/** The problems of one header, record or struct, or of the connections of one instance. */
 function problemsOf(
   { kind, name, members }: HdlDeclaration,
   language: HdlLanguage,
@@ -54,7 +55,7 @@ function problemsOf(
   isReserved: (name: string) => boolean
 ): string[] {
   const key = (value: string) => (language === 'vhdl' ? value.toLowerCase() : value);
-  const isHeader = kind === 'entity' || kind === 'module';
+  const isHeader = kind === 'entity' || kind === 'module' || kind === 'connections';
   const labelsOf = (member: string): string[] =>
     known.filter((entry) => key(entry.name) === key(member)).map((entry) => entry.label);
 
@@ -69,7 +70,8 @@ function problemsOf(
     const isDuplicate = seen.has(key(member));
     seen.add(key(member));
     const labels = isHeader ? labelsOf(member) : [];
-    if (isReserved(member)) {
+    // A connection only repeats the name of a port that another file declares.
+    if (kind !== 'connections' && isReserved(member)) {
       problems.push(
         reserved(
           isHeader ? (labels[0] ?? `'${member}'`) : `member '${member}' of ${kind} '${name}'`

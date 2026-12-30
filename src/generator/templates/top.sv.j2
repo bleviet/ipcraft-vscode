@@ -159,7 +159,14 @@ module {{ entity_name }}{% if has_memory_mapped_slave or has_endian_swap %} impo
 {% endfor %}
   ){% endif %} u_core (
     .clk ({{ clock_port }}),
-    .rst ({% if reset_active_high %}{{ reset_port }}{% else %}~{{ reset_port }}{% endif %}){{ "," if sw_registers | length > 0 or has_regs_in or core_bus_ports | length > 0 or user_ports | length > 0 or interrupt_ports | length > 0 else "" }}
+{% set has_more_ports = sw_registers | length > 0 or has_regs_in or core_bus_ports | length > 0 or user_ports | length > 0 or interrupt_ports | length > 0 %}
+    .rst ({% if reset_active_high %}{{ reset_port }}{% else %}~{{ reset_port }}{% endif %}){{ "," if secondary_clocks | length or secondary_resets | length or has_more_ports else "" }}
+{% for clk in secondary_clocks %}
+    .{{ clk.name }} ({{ clk.name }}){{ "," if not loop.last or secondary_resets | length or has_more_ports else "" }}
+{% endfor %}
+{% for rst in secondary_resets %}
+    .{{ rst.name }} ({{ rst.name }}){{ "," if not loop.last or has_more_ports else "" }}
+{% endfor %}
 {% if sw_registers | length > 0 %}
     .regs_in  (regs_sw2hw){{ "," if has_regs_in or core_bus_ports | length > 0 or user_ports | length > 0 or interrupt_ports | length > 0 else "" }}
 {% endif %}

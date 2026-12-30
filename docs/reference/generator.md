@@ -218,6 +218,37 @@ A wrapper of your own that sets `G_REG_WRITE => true` must hold `wr_addr`,
 `wr_data` and `wr_strb` stable until the register write and must account for
 the extra cycle.
 
+## Clocks and resets
+
+The top level has a port for every clock and reset of the `.ip.yml`, with its
+name and polarity. The core (`<name>_core`) gets all of them:
+
+| In the `.ip.yml` | Port of the core |
+|---|---|
+| First clock | `clk` |
+| First reset | `rst`, always active-high: the top level inverts an active-low reset |
+| Every further clock | Its own name |
+| Every further reset | Its own name and polarity: an active-low reset stays active-low |
+
+The first clock and the first reset also drive the bus wrapper and the
+registers. Signals between the registers and logic with another clock need a
+clock domain crossing, which you write in the core.
+
+A further clock must not be named `clk`, and a further reset must not be named
+`rst`, because the core has these ports already. In VHDL this includes `CLK` and
+`Rst`. Generation stops with an error then, also if the core is a file of your
+own (see [Reserved words](#reserved-words)).
+
+In VHDL, the top level has no core at all if the IP core has a memory-mapped
+slave and ports of its own, but no registers. So further clocks and resets are
+not connected either. The ports are connected to the bus wrapper instead. With
+AXI4-Lite, the wrapper only sets the outputs to 0 until you write its logic. With
+Avalon-MM, this VHDL does not compile yet.
+
+If you add a clock or a reset to a core whose `<name>_core` file is your own
+(`managed: false`), add the port there, too. Otherwise the generated top level
+does not compile.
+
 ## Reserved words
 
 Names from the YAML that are reserved words of the generated language (VHDL-2008
@@ -258,9 +289,11 @@ a conduit without a prefix.
 IPCraft reads these names from the HDL files it generates for the selected
 language, so a scaffold pack whose templates change a name decides what is valid.
 Hand-written HDL, also a file marked `managed: false` in `fileSets`, is not
-checked and can still be packaged. In a template of your own, a SystemVerilog
-port list or struct with macros or `ifdef` is not checked either, and in a
-Verilog file (`.v`, `.vh`) only names declared twice are reported.
+checked and can still be packaged. But a generated top level that connects two
+signals to the same port of a hand-written core is an error. In a template of
+your own, a SystemVerilog port list or struct with macros or `ifdef` is not
+checked either, and in a Verilog file (`.v`, `.vh`) only names declared twice
+are reported.
 
 ## Register arrays
 
@@ -458,6 +491,7 @@ Common template values:
 | `xgui_pages` | Parameter `uiPage`/`uiGroup` layout as a page-group-parameter tree, for the Vivado xGUI |
 | `display_items` | The same layout flattened into Platform Designer `add_display_item` records |
 | `clock_port`, `reset_port` | Primary clock and reset names |
+| `secondary_clocks`, `secondary_resets` | All further clocks and resets, which are ports of the top level and of the core |
 
 A scaffold pack can declare the template-data version it needs with
 `apiVersion` in `scaffold.yml`, for example `^1.0`. IPCraft checks that range
