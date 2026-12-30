@@ -26,7 +26,6 @@ entity {{ entity_name }}_core is
 {% endfor %}
   );
 {% endif %}
-  port (
 {% if has_memory_mapped_slave %}
 {% set core_bus_interfaces = secondary_bus_interfaces %}
 {% set core_bus_ports = secondary_bus_ports %}
@@ -34,11 +33,20 @@ entity {{ entity_name }}_core is
 {% set core_bus_interfaces = expanded_bus_interfaces %}
 {% set core_bus_ports = bus_ports %}
 {% endif %}
-    -- Clock and reset
-    clk : in std_logic;
 {% set has_regs_in = hw_registers | length > 0 or w1c_registers | length > 0 or sc_registers | length > 0 or cos_registers | length > 0 or mixed_registers | length > 0 %}
 {% set has_more_ports = sw_registers | length > 0 or has_regs_in or core_bus_interfaces | length or user_ports | length or interrupt_ports | length %}
+{# VHDL does not allow an empty port list -#}
+{% if has_clock or has_reset or has_more_ports %}
+  port (
+{% if has_clock or has_reset %}
+    -- Clock and reset
+{% endif %}
+{% if has_clock %}
+    clk : in std_logic{{ ";" if has_reset or secondary_clocks | length or has_more_ports else "" }}
+{% endif %}
+{% if has_reset %}
     rst : in std_logic{{ ";" if secondary_clocks | length or secondary_resets | length or has_more_ports else "" }}
+{% endif %}
 {% for clk in secondary_clocks %}
     {{ clk.name }} : in std_logic{{ ";" if not loop.last or secondary_resets | length or has_more_ports else "" }}
 {% endfor %}
@@ -48,7 +56,9 @@ entity {{ entity_name }}_core is
     {{ rst.name }} : in std_logic{{ ";" if not loop.last or has_more_ports else "" }}
 {% endfor %}
 {% endif %}
+{% if has_clock or has_reset %}
 
+{% endif %}
 {% if sw_registers | length > 0 or has_regs_in %}
     -- Register interface (record-based)
 {% if sw_registers | length > 0 %}
@@ -82,6 +92,7 @@ entity {{ entity_name }}_core is
 {% endfor %}
 {% endif %}
     );
+{% endif %}
 end entity {{ entity_name }}_core;
 
 architecture rtl of {{ entity_name }}_core is
@@ -92,6 +103,7 @@ architecture rtl of {{ entity_name }}_core is
   -- Add your internal signals here
 
 begin
+{% if has_clock %}
 
   ----------------------------------------------------------------------------
   -- Main Process
@@ -99,6 +111,7 @@ begin
   p_main : process(clk)
   begin
     if rising_edge(clk) then
+{% if has_reset %}
       if rst = '1' then
         -- Reset logic
 {% if has_regs_in %}
@@ -116,7 +129,12 @@ begin
         -- regs_out.status.busy <= '1';
         null;
       end if;
+{% else %}
+      -- Add your clocked logic here
+      null;
+{% endif %}
     end if;
   end process;
+{% endif %}
 
 end architecture rtl;

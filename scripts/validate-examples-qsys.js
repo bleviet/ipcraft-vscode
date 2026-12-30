@@ -131,12 +131,12 @@ if (!fs.existsSync(generatorPath)) {
   process.exit(1);
 }
 
-const { generateFixtures, alteraFixtures, hwTclFiles } = require(generatorPath);
+const { generateFixtures, platformDesignerFixtures, hwTclFiles } = require(generatorPath);
 
 async function run() {
   console.log('Generating IP fixtures for examples and templates...');
   const allFixtures = await generateFixtures();
-  const alteraTargets = alteraFixtures(allFixtures);
+  const alteraTargets = platformDesignerFixtures(allFixtures);
 
   console.log(`Found ${alteraTargets.length} Altera target fixtures to validate.`);
 

@@ -6,6 +6,7 @@
 {% endfor %}
 {% set reset_assert = 1 if reset_active_high else 0 %}
 {% set reset_deassert = 0 if reset_active_high else 1 %}
+{% set start_dut = "_reset_dut" if has_reset else "_start_dut" %}
 {#- A word-addressed Avalon-MM address port reaches only 2^(port width + address_shift) bytes; the
     unmapped and boundary reads must stay inside that, or the value does not fit the port. -#}
 {% set address_limit_bits = addr_width %}
@@ -15,13 +16,14 @@
 {% set address_limit_bits = address_reach_bits %}
 {% endif %}
 {% endif %}
-{% if has_memory_mapped_slave %}
+{# The register tests need the clock of the bus: without one there is only the smoke test. -#}
+{% if has_memory_mapped_slave and has_clock %}
 import os
 import random
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import RisingEdge, Timer
+from cocotb.triggers import RisingEdge{{ ", Timer" if has_reset else "" }}
 {% if banked_arrays | length %}
 from register_model import BankedArrays, RegisterModel, load_manifest
 {% else %}
@@ -161,6 +163,7 @@ class AvalonTransport:
 {% endif %}
 
 
+{% if has_reset %}
 async def _reset_dut(dut):
     dut.{{ reset_port }}.value = {{ reset_assert }}
     await Timer(100, unit="ns")
@@ -170,6 +173,12 @@ async def _reset_dut(dut):
     model.reset()
 {% if banked_arrays | length %}
     banked.reset()
+{% endif %}
+{% else %}
+async def _start_dut(dut):
+    """The core has no reset: its registers and the model keep their values."""
+    await RisingEdge(dut.{{ clock_port }})
+    await RisingEdge(dut.{{ clock_port }})
 {% endif %}
 
 
@@ -242,7 +251,7 @@ async def test_register_semantics(dut):
 {% endif %}
 
     # Reset and RO/reserved-bit behaviour.
-    await _reset_dut(dut)
+    await {{ start_dut }}(dut)
     await _check_all_readable(transport, "reset")
 
     # One pass covers RW, observable RO preservation, WO transactions, W1C,
@@ -264,7 +273,7 @@ async def test_register_semantics(dut):
     if transport.supports_byte_enable and _LANE_COUNT > 1:
         candidates = model.observable_writable_registers()
         if candidates:
-            await _reset_dut(dut)
+            await {{ start_dut }}(dut)
             reg = candidates[0]
             byte_enable = 0x1
             partial_value = 0x5A
@@ -283,7 +292,7 @@ async def test_register_semantics(dut):
         _assert_readback(actual, 0, f"unmapped/0x{address:X}")
 
     # Reproducible randomized traffic. The seed is included in every failure.
-    await _reset_dut(dut)
+    await {{ start_dut }}(dut)
     rng = random.Random(_RANDOM_SEED)
     writable = model.writable_registers()
     for step in range(max(16, len(writable) * 2)):
@@ -358,7 +367,7 @@ async def test_banked_register_arrays(dut):
         selector_values = 1 << window["banked"]["selectorBitWidth"]
 
         # Every instance shows its reset values through the window.
-        await _reset_dut(dut)
+        await {{ start_dut }}(dut)
         for instance in range(instances):
             await _select_instance(transport, array, instance)
             await _check_window(transport, array, f"reset/instance {instance}")
@@ -398,8 +407,15 @@ async def test_banked_register_arrays(dut):
 
 {% else %}
 import cocotb
+{% if has_clock %}
 from cocotb.clock import Clock
+{% endif %}
+{% if has_clock and has_reset %}
 from cocotb.triggers import RisingEdge, Timer
+{% else %}
+from cocotb.triggers import {{ "RisingEdge" if has_clock else "Timer" }}
+{% endif %}
+{% if has_reset %}
 
 
 async def reset_dut(dut):
@@ -407,21 +423,38 @@ async def reset_dut(dut):
     dut.{{ reset_port }}.value = {{ reset_assert }}
     await Timer(100, unit="ns")
     dut.{{ reset_port }}.value = {{ reset_deassert }}
+{% if has_clock %}
     await RisingEdge(dut.{{ clock_port }})
     await RisingEdge(dut.{{ clock_port }})
+{% endif %}
     dut._log.info("Reset complete")
+{% endif %}
 
 
 @cocotb.test()
 async def test_basic_smoke(dut):
     """
+{% if has_clock and has_reset %}
     Basic smoke test: verify clock and reset behaviour for {{ entity_name }}.
+{% else %}
+    Basic smoke test for {{ entity_name }}.
+{% endif %}
     Extend this test with stimulus specific to your design.
     """
+{% if has_clock %}
     cocotb.start_soon(Clock(dut.{{ clock_port }}, 10, unit="ns").start())
+{% endif %}
+{% if has_reset %}
     await reset_dut(dut)
+{% endif %}
+{% if has_clock %}
 
     for _ in range(20):
         await RisingEdge(dut.{{ clock_port }})
+{% else %}
+
+    # There is no clock to wait for.
+    await Timer(200, unit="ns")
+{% endif %}
 
 {% endif %}

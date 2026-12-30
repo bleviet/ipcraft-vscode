@@ -29,6 +29,14 @@ function loadOriginalYaml(yamlPath: string): Record<string, unknown> {
   return (jsYaml.load(raw) as Record<string, unknown>) ?? {};
 }
 
+/** False for the template `minimal`, whose top level has no ports. */
+function declaresPorts(fixture: Fixture): boolean {
+  const original = loadOriginalYaml(fixture.yamlPath);
+  return ['clocks', 'resets', 'ports', 'busInterfaces', 'interrupts'].some(
+    (key) => ((original[key] as unknown[]) ?? []).length > 0
+  );
+}
+
 function findTopHdlFile(fixture: Fixture, ext: 'vhd' | 'sv' | 'v'): string | null {
   const files = Object.keys(fixture.files);
   const baseFilter = (f: string) =>
@@ -103,8 +111,8 @@ describe('VHDL parser round-trip', () => {
       const parsedResets = ((parsed.resets as unknown[]) ?? []).length;
       const totalParsed = parsedPorts + parsedClocks + parsedResets;
 
-      if (totalParsed === 0) {
-        failures.push(`${fixture.name}: parsed 0 total ports (expected > 0)`);
+      if (totalParsed > 0 !== declaresPorts(fixture)) {
+        failures.push(`${fixture.name}: parsed ${totalParsed} total ports`);
       }
     }
 
@@ -215,8 +223,8 @@ describe('Verilog/SystemVerilog parser round-trip', () => {
       const parsedResets = ((parsed.resets as unknown[]) ?? []).length;
       const totalParsed = parsedPorts + parsedClocks + parsedResets;
 
-      if (totalParsed === 0) {
-        failures.push(`${fixture.name}: parsed 0 total ports (expected > 0)`);
+      if (totalParsed > 0 !== declaresPorts(fixture)) {
+        failures.push(`${fixture.name}: parsed ${totalParsed} total ports`);
       }
     }
 

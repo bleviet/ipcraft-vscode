@@ -96,8 +96,8 @@
 
 | | |
 |---|---|
-| **Clock** | `{{ clock_port }}` |
-| **Reset** | `{{ reset_port }}` ({{ "active-high" if reset_active_high else "active-low" }}) |
+| **Clock** | {% if has_clock %}`{{ clock_port }}`{% else %}—{% endif %} |
+| **Reset** | {% if has_reset %}`{{ reset_port }}` ({{ "active-high" if reset_active_high else "active-low" }}){% else %}—{% endif %} |
 
 {% if clocks_with_period | length > 0 %}
 | Name | Frequency | Period (ns) |
@@ -118,7 +118,7 @@
 | Name | Polarity | Associated Clock |
 |------|----------|-------------------|
 {% for rst in secondary_resets %}
-| `{{ rst.name }}` | {{ "active-high" if rst.active_high else "active-low" }} | {{ rst.associated_clock if rst.associated_clock else "—" }} |
+| `{{ rst.name }}` | {{ "active-high" if rst.active_high else "active-low" }} | {{ rst.associated_clock if has_clock and rst.associated_clock else "—" }} |
 {% endfor %}
 
 {% endif %}

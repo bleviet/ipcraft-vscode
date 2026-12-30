@@ -543,15 +543,10 @@ describe('audit of bugs 1 and 3: only names that the generated HDL declares are 
   it.each(LANGS)('%s: only the names of files that are generated count', async (lang) => {
     const ext = EXT[lang];
     const ipYamlPath = writeCore({ register, ports: '{ name: rst, direction: out, width: 1 }' });
-    const yaml = fs.readFileSync(ipYamlPath, 'utf8');
     const files = ['dut', 'dut_core'].map(
       (unit) => `{ path: rtl/${unit}.${ext}, type: ${lang}, managed: false }`
     );
-    fs.writeFileSync(
-      ipYamlPath,
-      yaml.replace(/^resets:.*\n/m, '').replace(/^ *associatedReset:.*\n/m, '') +
-        `fileSets: [{ name: RTL, files: [${files.join(', ')}] }]\n`
-    );
+    fs.appendFileSync(ipYamlPath, `fileSets: [{ name: RTL, files: [${files.join(', ')}] }]\n`);
     for (const unit of ['dut', 'dut_core']) {
       const file = path.join(outDir(ipYamlPath), 'rtl', `${unit}.${ext}`);
       fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -562,13 +557,13 @@ describe('audit of bugs 1 and 3: only names that the generated HDL declares are 
     expect(result.files).toContain(`rtl/dut_regs.${ext}`);
   });
 
-  it('a port with the name of the reset that a core without a reset gets is an error', async () => {
+  it('a port named rst is only an error if a reset has this name', async () => {
     const ipYamlPath = writeCore({ ports: '{ name: rst, direction: out, width: 1 }' });
+    const result = await generate(ipYamlPath, 'vhdl');
+    expect(result.error).toContain("reset 'rst' and port 'rst' have the same name");
     const yaml = fs.readFileSync(ipYamlPath, 'utf8');
     fs.writeFileSync(ipYamlPath, yaml.replace(/^resets:.*\n/m, ''));
-    const result = await generate(ipYamlPath, 'vhdl');
-    expect(result.error).toContain("port 'rst' is declared twice");
-    expect(result.error).not.toContain("reset 'rst'");
+    expect((await generate(ipYamlPath, 'vhdl')).error).toBeUndefined();
   });
 
   // The struct of a register has all its fields, whatever their access is.

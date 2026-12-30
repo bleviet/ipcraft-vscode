@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <system name="test">
   <module name="{{ entity_name }}_0" kind="{{ entity_name }}" version="{{ version | default('1.0') }}" enabled="1" />
+{% if has_clock %}
   <interface name="{{ entity_name }}_0_{{ clock_port }}" internal="{{ entity_name }}_0.{{ clock_port }}" type="clock" dir="end" />
+{% endif %}
+{% if has_reset %}
   <interface name="{{ entity_name }}_0_{{ reset_port }}" internal="{{ entity_name }}_0.{{ reset_port }}" type="reset" dir="end" />
+{% endif %}
 {% for clk in secondary_clocks %}
   <interface name="{{ entity_name }}_0_{{ clk.name }}" internal="{{ entity_name }}_0.{{ clk.name }}" type="clock" dir="end" />
 {% endfor %}

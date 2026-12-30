@@ -17,6 +17,7 @@ function makeInput(raw: Record<string, unknown>): ResolverInput {
 describe('clockResetResolver', () => {
   it('uses defaults when no clocks/resets defined', () => {
     const result = clockResetResolver.resolve(makeInput({}));
+    expect(result).toMatchObject({ has_clock: false, has_reset: false });
     expect(result.clock_port).toBe('clk');
     expect(result.reset_port).toBe('rst');
     expect(result.reset_active_high).toBe(true);
@@ -30,6 +31,7 @@ describe('clockResetResolver', () => {
         resets: [{ name: 'i_rstn', polarity: 'activeLow' }],
       })
     );
+    expect(result).toMatchObject({ has_clock: true, has_reset: true });
     expect(result.clock_port).toBe('i_clk');
     expect(result.reset_port).toBe('i_rstn');
     expect(result.reset_active_high).toBe(false);

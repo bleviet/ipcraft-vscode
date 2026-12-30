@@ -10,7 +10,7 @@ Use a different simulator: SIM=icarus pytest tb/
 The HDL is compiled once by the ``sim_runner`` fixture in conftest.py.
 """
 
-{% if has_memory_mapped_slave %}
+{% if has_memory_mapped_slave and has_clock %}
 def test_register_semantics(sim_runner):
     """Read/write all registers via the {{ bus_type | upper }} bus interface."""
     sim_runner("test_register_semantics")
@@ -18,7 +18,7 @@ def test_register_semantics(sim_runner):
 {% else %}
 
 def test_basic_smoke(sim_runner):
-    """Verify the DUT clocks and resets cleanly for 20 cycles."""
+    """{{ "Verify the DUT clocks and resets cleanly for 20 cycles." if has_clock and has_reset else "Run the basic smoke test." }}"""
     sim_runner("test_basic_smoke")
 
 {% endif %}

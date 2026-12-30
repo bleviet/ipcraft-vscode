@@ -32,13 +32,15 @@ import * as fs from 'fs';
 import { spawnSync, SpawnSyncReturns } from 'child_process';
 import {
   generateFixtures,
-  alteraFixtures,
+  platformDesignerFixtures,
   hwTclFiles,
   withAxiProtectionPorts,
   Fixture,
   FIXTURE_BASE,
 } from './generator';
 import { guardTier2 } from './tier';
+import { runCliGenerate } from '../../cli/generate';
+import { devResourceRoots } from '../../services/ResourceRoots';
 
 const REPO_ROOT = path.resolve(__dirname, '../../..');
 const DOCKER_IMAGE = process.env.QUARTUS_DOCKER_IMAGE ?? 'cvsoc/quartus:23.1';
@@ -114,7 +116,7 @@ let alteras: Fixture[] = [];
 
 beforeAll(async () => {
   const all = await generateFixtures();
-  alteras = alteraFixtures(all);
+  alteras = platformDesignerFixtures(all);
 }, 300_000);
 
 it('generates at least one Altera fixture with _hw.tcl', () => {
@@ -318,6 +320,89 @@ it('all Altera _hw.tcl files pass Platform Designer BFM testbench validation', a
   console.log(`  PASS: ${tclPaths.length} hw.tcl file(s) validated via BFM testbench`);
 });
 
+// Up to 1.8.0 the _hw.tcl got the inputs `clk` and `rst` if the .ip.yml declared none: Quartus found
+// no such port in hand-written HDL, and Platform Designer got the interface of an output twice.
+it.each([
+  ['reset', 'clocks', 'clk', 'led'],
+  ['clock', 'resets', 'rst', 'clk'],
+])(
+  'Quartus compiles a system with a hand-written core that declares no %s',
+  async (missing, list, input, outputPort) => {
+    if (guardQuartusToolset()) {
+      return;
+    }
+    if (
+      guardTier2(
+        'qsys_generate',
+        () => resolveRunMode() === 'docker',
+        'qsys-generate is not available in native (lite) Quartus install'
+      )
+    ) {
+      return;
+    }
+    const dir = path.join(FIXTURE_BASE, `no_${missing}`);
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(path.join(dir, 'rtl'), { recursive: true });
+    const ipYamlPath = path.join(dir, 'dut.ip.yml');
+    fs.writeFileSync(
+      ipYamlPath,
+      `apiVersion: "1.4"
+vlnv: { vendor: ipcraft, library: test, name: dut, version: 1.0.0 }
+${list}: [{ name: ${input}, direction: in }]
+ports: [{ name: ${outputPort}, direction: out, width: 1 }]
+fileSets: [{ name: RTL, files: [{ path: rtl/dut.vhd, type: vhdl, managed: false }] }]
+`
+    );
+    fs.writeFileSync(
+      path.join(dir, 'rtl/dut.vhd'),
+      `library ieee;
+use ieee.std_logic_1164.all;
+entity dut is
+  port (${input} : in std_logic; ${outputPort} : out std_logic);
+end entity;
+architecture rtl of dut is
+begin
+  ${outputPort} <= ${input};
+end architecture;
+`
+    );
+    const generated = await runCliGenerate(
+      { ipYamlPath, targets: ['quartus'], hdlLanguage: 'vhdl' },
+      devResourceRoots(REPO_ROOT)
+    );
+    expect(generated.error).toBeUndefined();
+    fs.writeFileSync(
+      path.join(dir, 'system.qsf'),
+      `set_global_assignment -name DEVICE 5CSEBA6U23I7
+set_global_assignment -name TOP_LEVEL_ENTITY test
+set_global_assignment -name QIP_FILE system/synthesis/test.qip
+`
+    );
+    const result = spawnSync(
+      'docker',
+      [
+        'run',
+        '--rm',
+        ...DOCKER_HOST_USER,
+        '-v',
+        `${FIXTURE_BASE}:${FIXTURE_BASE}`,
+        '-w',
+        dir,
+        DOCKER_IMAGE,
+        'bash',
+        '-c',
+        `export PATH=/opt/intelFPGA/quartus/bin:/opt/intelFPGA/quartus/sopc_builder/bin:$PATH
+qsys-generate altera/test.qsys --search-path='${dir}/altera,$' --synthesis=VHDL --output-directory=system &&
+quartus_map system`,
+      ],
+      { encoding: 'utf8', timeout: 170_000 }
+    );
+    const log = (result.stdout ?? '') + (result.stderr ?? '');
+    expect(log).not.toMatch(/\bError\b.*:/);
+    expect(log).toContain('Analysis & Synthesis was successful');
+  }
+);
+
 it('all Altera Quartus project creation scripts run successfully', () => {
   if (guardQuartusToolset()) {
     return;
@@ -396,8 +481,6 @@ it('all Altera Quartus project creation scripts run successfully', () => {
 });
 
 const compileTargetNames = new Set([
-  'minimal_vhdl',
-  'minimal_sv',
   'avalon_peripheral_vhdl',
   'avalon_peripheral_sv',
   'basic_vhdl',

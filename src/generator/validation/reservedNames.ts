@@ -23,9 +23,9 @@ const LANGUAGE_NAMES: Record<HdlLanguage, string> = {
 /** Ports that the built-in templates declare themselves. */
 const OWN_PORTS = new Set(['clk', 'rst', 'regs_in', 'regs_out']);
 const OWN_PORT_ADVICE =
-  'the generated HDL uses this name itself (the core always has the ports clk and rst, and ' +
-  'regs_in and regs_out for its registers; the top level has clk or rst if the .ip.yml declares ' +
-  'no clock or reset), so give the signal a prefix or another name';
+  'the generated HDL uses this name itself (in the core, clk is always the first clock, rst the ' +
+  'first reset, and regs_in and regs_out are for its registers), so give the signal a prefix or ' +
+  'another name';
 
 const listOf = (value: unknown): Named[] => (Array.isArray(value) ? (value as Named[]) : []);
 
