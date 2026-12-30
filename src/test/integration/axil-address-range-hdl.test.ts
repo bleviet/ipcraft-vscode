@@ -87,7 +87,7 @@ function svTestbench(accesses: Access[], width: number): string {
       : `    wr(32'h${hex(a.address, 8)}, 32'h${hex(a.data, 8)}); $display("%s ${label(a)} got %b", bresp === 2'b${code(a)} ? "PASS" : "FAIL", bresp);`
   );
   return `\`timescale 1ns/1ps
-module tb;
+module bench;
   logic clk = 0, rst_n = 0, awvalid = 0, awready, wvalid = 0, wready, bvalid, arvalid = 0, arready, rvalid, rready = 0;
   logic [${width - 1}:0] awaddr = 0, araddr = 0;
   logic [31:0] wdata = 0, rdata;
@@ -131,8 +131,8 @@ function vhdlTestbench(accesses: Access[], width: number): string {
   );
   return `library ieee;
 use ieee.std_logic_1164.all;
-entity tb is end entity;
-architecture sim of tb is
+entity bench is end entity;
+architecture sim of bench is
   signal clk, rst_n, awvalid, wvalid, arvalid, rready : std_logic := '0';
   signal awready, wready, bvalid, arready, rvalid : std_logic;
   signal awaddr, araddr : std_logic_vector(${width - 1} downto 0) := (others => '0');
@@ -221,15 +221,16 @@ async function simulate(
     const ext = language === 'vhdl' ? 'vhd' : 'sv';
     const rtl = ['_pkg', '_regs', '_core', '_axil', ''].map((part) => `rtl/${NAME}${part}.${ext}`);
     const testbench = language === 'vhdl' ? vhdlTestbench : svTestbench;
-    fs.writeFileSync(path.join(dir, `tb.${ext}`), testbench(accesses, width));
+    // Not `tb`: GHDL can write a program with this name, and the core has a folder tb.
+    fs.writeFileSync(path.join(dir, `bench.${ext}`), testbench(accesses, width));
     let output: string;
     if (language === 'vhdl') {
-      run('ghdl', ['-a', '--std=08', ...rtl, 'tb.vhd'], dir);
-      run('ghdl', ['-e', '--std=08', 'tb'], dir);
-      output = run('ghdl', ['-r', '--std=08', 'tb', '--stop-time=100us'], dir);
+      run('ghdl', ['-a', '--std=08', ...rtl, 'bench.vhd'], dir);
+      run('ghdl', ['-e', '--std=08', 'bench'], dir);
+      output = run('ghdl', ['-r', '--std=08', 'bench', '--stop-time=100us'], dir);
     } else {
-      run('iverilog', ['-g2012', '-s', 'tb', '-o', 'tb.vvp', ...rtl, 'tb.sv'], dir);
-      output = run('vvp', ['tb.vvp'], dir);
+      run('iverilog', ['-g2012', '-s', 'bench', '-o', 'bench.vvp', ...rtl, 'bench.sv'], dir);
+      output = run('vvp', ['bench.vvp'], dir);
     }
     return [...output.matchAll(/\b(?:PASS|FAIL) [^\r\n]*/g)].map((match) => match[0].trim());
   } finally {

@@ -191,7 +191,7 @@ function svTestbench(): string {
   });
   const inputs = [...CLOCKS, ...RESETS];
   return `\`timescale 1ns/1ps
-module tb;
+module bench;
   logic ${inputs.map((name) => `${name} = 0`).join(', ')};
   logic [1:0] toggles;
   ${NAME} dut (${inputs.map((name) => `.${name}(${name})`).join(', ')},
@@ -217,8 +217,8 @@ function vhdlTestbench(): string {
   const inputs = [...CLOCKS, ...RESETS];
   return `library ieee;
 use ieee.std_logic_1164.all;
-entity tb is end entity;
-architecture sim of tb is
+entity bench is end entity;
+architecture sim of bench is
   signal ${inputs.join(', ')} : std_logic := '0';
   signal toggles : std_logic_vector(1 downto 0);
 begin
@@ -250,11 +250,12 @@ describe.each([
     }
     const files = await generate(language, { ports: [TOGGLES] });
     addToggles(language);
-    const testbench = path.join(dir, language === 'vhdl' ? 'tb.vhd' : 'tb.sv');
+    // Not `tb`: GHDL can write a program with this name, and the core has a folder tb.
+    const testbench = path.join(dir, language === 'vhdl' ? 'bench.vhd' : 'bench.sv');
     fs.writeFileSync(testbench, language === 'vhdl' ? vhdlTestbench() : svTestbench());
-    compile(language, [...files, testbench], 'tb');
+    compile(language, [...files, testbench], 'bench');
     const output =
-      language === 'vhdl' ? run('ghdl', ['-r', '--std=08', 'tb']) : run('vvp', ['sim.vvp']);
+      language === 'vhdl' ? run('ghdl', ['-r', '--std=08', 'bench']) : run('vvp', ['sim.vvp']);
     const lines = [...output.matchAll(/\b(?:PASS|FAIL) [^\r\n]*/g)].map((match) => match[0]);
     expect(lines.filter((line) => !line.startsWith('PASS'))).toEqual([]);
     expect(lines).toHaveLength(CHECKS);

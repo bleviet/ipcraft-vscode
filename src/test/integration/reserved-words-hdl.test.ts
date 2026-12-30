@@ -217,7 +217,9 @@ describe.each(['flat', 'indexed'] as const)('reserved words as names (%s arrays)
     const analyze = spawnSync('ghdl', ['-a', ...flags, ...files], { cwd: dir, encoding: 'utf8' });
     expect(analyze.stderr).toBe('');
     const elaborate = spawnSync('ghdl', ['-e', ...flags, NAME], { cwd: dir, encoding: 'utf8' });
-    expect(elaborate.stderr).toBe('');
+    // On macOS, the linker that GHDL calls can warn about the version of the system.
+    expect(elaborate.stderr.replace(/^ld: warning: .*\n/gm, '')).toBe('');
+    expect(elaborate.status).toBe(0);
   });
 
   it('SystemVerilog: no field has the name of a method, and Verilator accepts the core', async () => {
