@@ -75,6 +75,7 @@ add_display_item "{{ item.parent_tcl }}" "{{ item.id_tcl }}" PARAMETER
 {%- endfor %}
 
 {% endif %}
+{% if has_clock %}
 # -----------------------------------------------------------------------------
 # Clock Interface
 # -----------------------------------------------------------------------------
@@ -88,12 +89,16 @@ set_interface_property {{ clock_port }} SVD_ADDRESS_GROUP ""
 
 add_interface_port {{ clock_port }} {{ clock_port }} clk Input 1
 
+{% endif %}
+{% if has_reset %}
 # -----------------------------------------------------------------------------
 # Reset Interface
 # -----------------------------------------------------------------------------
 add_interface {{ reset_port }} reset end
+{% if has_clock %}
 set_interface_property {{ reset_port }} associatedClock {{ reset_associated_clock }}
-set_interface_property {{ reset_port }} synchronousEdges DEASSERT
+{% endif %}
+set_interface_property {{ reset_port }} synchronousEdges {{ "DEASSERT" if has_clock else "NONE" }}
 set_interface_property {{ reset_port }} ENABLED true
 set_interface_property {{ reset_port }} EXPORT_OF ""
 set_interface_property {{ reset_port }} PORT_NAME_MAP ""
@@ -102,6 +107,7 @@ set_interface_property {{ reset_port }} SVD_ADDRESS_GROUP ""
 
 add_interface_port {{ reset_port }} {{ reset_port }} {% if reset_active_high %}reset{% else %}reset_n{% endif %} Input 1
 
+{% endif %}
 {% for clk in secondary_clocks %}
 # Secondary clock: {{ clk.name }}
 add_interface {{ clk.name }} clock end
@@ -113,8 +119,10 @@ add_interface_port {{ clk.name }} {{ clk.name }} clk Input 1
 {% for rst in secondary_resets %}
 # Secondary reset: {{ rst.name }}
 add_interface {{ rst.name }} reset end
+{% if has_clock %}
 set_interface_property {{ rst.name }} associatedClock {{ rst.associated_clock }}
-set_interface_property {{ rst.name }} synchronousEdges DEASSERT
+{% endif %}
+set_interface_property {{ rst.name }} synchronousEdges {{ "DEASSERT" if has_clock else "NONE" }}
 set_interface_property {{ rst.name }} ENABLED true
 add_interface_port {{ rst.name }} {{ rst.name }} {% if rst.active_high %}reset{% else %}reset_n{% endif %} Input 1
 
@@ -128,8 +136,12 @@ add_interface_port {{ rst.name }} {{ rst.name }} {% if rst.active_high %}reset{%
 
 # Interface: {{ iface.name }} ({{ iface.type }})
 add_interface {{ iface.name }} {{ altera_type }} {{ end_type }}
+{% if has_clock %}
 set_interface_property {{ iface.name }} associatedClock {{ clock_port }}
+{% endif %}
+{% if has_reset %}
 set_interface_property {{ iface.name }} associatedReset {{ reset_port }}
+{% endif %}
 set_interface_property {{ iface.name }} ENABLED true
 set_interface_property {{ iface.name }} EXPORT_OF ""
 set_interface_property {{ iface.name }} PORT_NAME_MAP ""
@@ -175,8 +187,12 @@ else 'Output' }} {{ port.width }}
 {% for port in user_ports %}
 # Conduit interface for user port: {{ port.name }}
 add_interface {{ port.name }} conduit end
+{% if has_clock %}
 set_interface_property {{ port.name }} associatedClock {{ clock_port }}
+{% endif %}
+{% if has_reset %}
 set_interface_property {{ port.name }} associatedReset {{ reset_port }}
+{% endif %}
 set_interface_property {{ port.name }} ENABLED true
 set_interface_property {{ port.name }} EXPORT_OF ""
 set_interface_property {{ port.name }} PORT_NAME_MAP ""
@@ -197,7 +213,9 @@ add_interface_port {{ port.name }} {{ port.name }} {{ port.name }} {{ 'Output' i
 # {{ intr.name }}: interrupt {{ 'receiver (in)' if intr.direction == 'in' else 'sender (out)' }}
 add_interface {{ intr.name }} interrupt {{ 'start' if intr.direction == 'in' else 'end' }}
 set_interface_property {{ intr.name }} associatedAddressablePoint {{ intr.associated_bus_interface if intr.associated_bus_interface else '""' }}
+{% if has_clock %}
 set_interface_property {{ intr.name }} associatedClock {{ intr.associated_clock }}
+{% endif %}
 set_interface_property {{ intr.name }} ENABLED true
 
 add_interface_port {{ intr.name }} {{ intr.name }} irq {{ 'Input' if intr.direction == 'in' else 'Output' }} 1

@@ -249,6 +249,31 @@ If you add a clock or a reset to a core whose `<name>_core` file is your own
 (`managed: false`), add the port there, too. Otherwise the generated top level
 does not compile.
 
+### Cores without a clock or a reset
+
+The built-in templates write a clock or reset only if the `.ip.yml` declares it.
+Otherwise the top level, the core, `_hw.tcl` and the tests have no port or
+interface for it. Without a clock, the generated test only waits for some time.
+Templates of your own in a scaffold pack have to check `has_clock` and
+`has_reset` for this (see [Template data](#template-data)).
+
+IPCraft's bus wrapper, registers and core for a memory-mapped slave need a clock
+and a reset. If one of them is missing, generation stops with an error that shows
+the lines to add, for example:
+
+```yaml
+resets: [{ name: rst, direction: in, polarity: activeHigh }]
+```
+
+There is no error if IPCraft generates no HDL for the core except test benches:
+if all its files are your own (`managed: false`), or with the pack
+`builtin-minimal`, which generates only a top level without logic.
+
+Platform Designer has rules of its own. It rejects an Avalon-MM, AXI4-Lite or
+AXI4-Stream interface without a clock or a reset, and gives a warning for
+Avalon-ST. So declare both for a core with such an interface, also if your HDL
+does not use the reset.
+
 ## Reserved words
 
 Names from the YAML that are reserved words of the generated language (VHDL-2008
@@ -278,10 +303,9 @@ A name that one entity, module, record or struct declares twice also stops
 generation. VHDL ignores the case of names, SystemVerilog does not. The
 generated HDL has ports of its own, which count, too:
 
-- The core (`<name>_core`) always has `clk` and `rst`, and `regs_in` and
-  `regs_out` for its registers, whatever the clock and reset are named in the
-  `.ip.yml`.
-- The top level has `clk` or `rst` if the `.ip.yml` declares no clock or reset.
+- In the core (`<name>_core`), the first clock is `clk` and the first reset is
+  `rst`, whatever they are named in the `.ip.yml`. The core also has `regs_in`
+  and `regs_out` for its registers.
 
 Give a signal with such a name a prefix or another name, for example the `clk` of
 a conduit without a prefix.
@@ -490,7 +514,8 @@ Common template values:
 | `generics` | Core parameters |
 | `xgui_pages` | Parameter `uiPage`/`uiGroup` layout as a page-group-parameter tree, for the Vivado xGUI |
 | `display_items` | The same layout flattened into Platform Designer `add_display_item` records |
-| `clock_port`, `reset_port` | Primary clock and reset names |
+| `has_clock`, `has_reset` | Whether the `.ip.yml` declares at least one clock or reset |
+| `clock_port`, `reset_port` | Primary clock and reset names. Without a declared one they are `clk` and `rst`, so check `has_clock` and `has_reset` before you use them |
 | `secondary_clocks`, `secondary_resets` | All further clocks and resets, which are ports of the top level and of the core |
 
 A scaffold pack can declare the template-data version it needs with
@@ -504,7 +529,9 @@ before publishing a pack.
 The versioned template-data schema is
 `src/generator/contract/template_context.schema.json`. Template variables use
 snake case by design; TypeScript and IPCraft schema properties use camel case.
-The current contract version is 1.9.0. Version 1.9.0 adds `register_array_style`,
+The current contract version is 1.10.0. Version 1.10.0 adds `has_clock` and
+`has_reset`. A pack pinned to `~1.9` is rejected and must update its range.
+Version 1.9.0 adds `register_array_style`,
 `register_arrays` and `indexed` for register arrays rendered with array types (the
 indexed style, and banked arrays). The existing register
 lists are unchanged, but a pack pinned to `~1.8` is rejected and must update its range.

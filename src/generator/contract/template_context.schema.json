@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://ipcraft.dev/schemas/template_context/1.9.0",
+  "$id": "https://ipcraft.dev/schemas/template_context/1.10.0",
   "title": "TemplateContext",
   "description": "Versioned template context passed to all Nunjucks/Jinja2 templates during IP core generation. This is the public API for third-party scaffold packs.",
   "type": "object",
@@ -39,6 +39,8 @@
     "expanded_bus_interfaces",
     "elaborate_port_widths",
     "memory_maps",
+    "has_clock",
+    "has_reset",
     "clock_port",
     "reset_port",
     "reset_active_high",
@@ -55,7 +57,7 @@
   "properties": {
     "contract_version": {
       "type": "string",
-      "const": "1.9.0",
+      "const": "1.10.0",
       "description": "Semantic version of the template context contract."
     },
     "name": { "type": "string" },
@@ -138,8 +140,22 @@
 
     "memory_maps": { "type": "array", "items": { "$ref": "#/definitions/MemoryMap" } },
 
-    "clock_port": { "type": "string" },
-    "reset_port": { "type": "string" },
+    "has_clock": {
+      "type": "boolean",
+      "description": "True when the .ip.yml declares at least one clock. Without one the generated HDL must not have a clock port."
+    },
+    "has_reset": {
+      "type": "boolean",
+      "description": "True when the .ip.yml declares at least one reset. Without one the generated HDL must not have a reset port."
+    },
+    "clock_port": {
+      "type": "string",
+      "description": "Name of the first clock, or `clk` when none is declared (see has_clock)."
+    },
+    "reset_port": {
+      "type": "string",
+      "description": "Name of the first reset, or `rst` when none is declared (see has_reset)."
+    },
     "reset_active_high": { "type": "boolean" },
     "reset_associated_clock": { "type": ["string", "null"] },
     "clocks_with_period": {
@@ -1047,7 +1063,7 @@
         "description": { "type": "string" },
         "monitorChangeOf": { "type": ["string", "null"] },
         "version_ref": { "type": ["string", "null"], "description": "$version reference of a constant; resetValue is resolved." },
-        "extensions": { "type": "object", "description": "Vendor extension keys (x-...) of the .mm.yml entry, verbatim; IPCraft does not interpret them." }
+        "extensions": { "type": "object", "additionalProperties": true, "description": "Vendor extension keys (x-...) of the .mm.yml entry, verbatim; IPCraft does not interpret them." }
       }
     },
     "MemoryMapRegister": {
@@ -1069,7 +1085,7 @@
         "selector": { "type": "string", "description": "REGISTER.FIELD that makes a register array banked; absent otherwise." },
         "registers": { "type": "array", "items": { "$ref": "#/definitions/MemoryMapRegister" } },
         "version_ref": { "type": ["string", "null"], "description": "$version reference of a constant; resetValue is resolved." },
-        "extensions": { "type": "object", "description": "Vendor extension keys (x-...) of the .mm.yml entry, verbatim; IPCraft does not interpret them." }
+        "extensions": { "type": "object", "additionalProperties": true, "description": "Vendor extension keys (x-...) of the .mm.yml entry, verbatim; IPCraft does not interpret them." }
       }
     },
     "MemoryMapAddressBlock": {

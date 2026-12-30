@@ -27,6 +27,8 @@ function makeCtx(overrides: Partial<TestbenchContext> = {}): TestbenchContext {
     hasMmSlave: false,
     templateContext: {
       entity_name: 'my_core',
+      has_clock: true,
+      has_reset: true,
       clock_port: 'clk',
       reset_port: 'rst_n',
       reset_active_high: false,
@@ -66,6 +68,8 @@ describe('VUnitFramework', () => {
       hasMmSlave: true,
       templateContext: {
         entity_name: 'my_core',
+        has_clock: true,
+        has_reset: true,
         clock_port: 'clk',
         reset_port: 'rst_n',
         reset_active_high: false,
@@ -133,6 +137,8 @@ describe('VUnitFramework — SystemVerilog variant', () => {
       isSv: true,
       templateContext: {
         entity_name: 'my_core',
+        has_clock: true,
+        has_reset: true,
         clock_port: 'clk',
         reset_port: 'rst_n',
         reset_active_high: false,

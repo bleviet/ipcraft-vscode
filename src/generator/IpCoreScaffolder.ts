@@ -30,6 +30,7 @@ import {
 } from './validation/versionDiagnostics';
 import { checkSelectorsForGeneration } from './validation/selectorDiagnostics';
 import { missingBusWrapperError } from './missingBusWrapper';
+import { missingClockResetError } from './missingClockReset';
 import { checkHdlNames } from './validation/reservedNames';
 import { buildVersionTemplateContext, ipCoreVersionInfo } from './versionContext';
 import { IpCoreSchemaValidationError, loadIpCoreData } from './loadIpCore';
@@ -306,14 +307,17 @@ export class IpCoreScaffolder {
           }
         }
       }
-      const nameError = checkHdlNames(
-        Object.fromEntries(
-          Object.entries(files).filter(([relativePath]) => !userManagedPaths.has(relativePath))
-        ),
-        hdlLanguage,
-        rtlCtx,
-        ipCoreData
+      const ownFiles = Object.fromEntries(
+        Object.entries(files).filter(([relativePath]) => !userManagedPaths.has(relativePath))
       );
+      const clockResetError = missingClockResetError(
+        rtlCtx,
+        Object.keys(ownFiles).filter((relativePath) => !isSimulationPath(relativePath))
+      );
+      if (clockResetError) {
+        return { success: false, error: clockResetError };
+      }
+      const nameError = checkHdlNames(ownFiles, hdlLanguage, rtlCtx, ipCoreData);
       if (nameError) {
         return { success: false, error: nameError };
       }

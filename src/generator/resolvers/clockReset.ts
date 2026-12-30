@@ -30,6 +30,8 @@ export const clockResetResolver: ContextResolver = {
     const clocks = ipCore?.clocks ?? [];
     const resets = ipCore?.resets ?? [];
 
+    // Without a clock or reset these are only names for the templates of scaffold packs, which may
+    // use them without checking has_clock and has_reset.
     const clockPort = clocks[0]?.name ?? 'clk';
     const resetPort = resets[0]?.name ?? 'rst';
     const resetPolarity = String(resets[0]?.polarity ?? 'activeHigh');
@@ -56,6 +58,8 @@ export const clockResetResolver: ContextResolver = {
     }));
 
     return {
+      has_clock: clocks.length > 0,
+      has_reset: resets.length > 0,
       clock_port: clockPort,
       reset_port: resetPort,
       reset_active_high: resetActiveHigh,

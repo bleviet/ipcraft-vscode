@@ -281,6 +281,16 @@ export function alteraFixtures(fixtures: Fixture[]): Fixture[] {
   });
 }
 
+/**
+ * The Altera fixtures without those that have no ports, such as the template `minimal`: Platform
+ * Designer finds no interface to check in them, and Quartus nothing to compile.
+ */
+export function platformDesignerFixtures(fixtures: Fixture[]): Fixture[] {
+  return alteraFixtures(fixtures).filter((fixture) =>
+    hwTclFiles(fixture).some((file) => /^add_interface /m.test(nodefs.readFileSync(file, 'utf8')))
+  );
+}
+
 /** Return the full path to the generated hw.tcl files for a fixture. */
 export function hwTclFiles(fixture: Fixture): string[] {
   const alteraDir = path.join(fixture.outputDir, 'altera');

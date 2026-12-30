@@ -152,7 +152,9 @@ fileSets: [{ name: RTL, files: [${files.join(', ')}] }]
   ] as const)('a further %s named %s, like a port of the core, is an error', async (kind, name) => {
     const result = await clash(kind, name);
     expect(result.error).toContain(`${kind} '${name}' is declared twice`);
-    expect(result.error).toContain('the core always has the ports clk and rst');
+    expect(result.error).toContain(
+      'in the core, clk is always the first clock, rst the first reset'
+    );
     expect(result.error).toContain('give the signal a prefix or another name');
     expect(result.error).toContain(`rtl/${NAME}_core.${ending}`);
     expect(fs.existsSync(path.join(dir, 'rtl'))).toBe(false);

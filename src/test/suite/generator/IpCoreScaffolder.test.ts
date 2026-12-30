@@ -200,6 +200,8 @@ describe('IpCoreScaffolder', () => {
       '  library: ip',
       '  name: wide_regs',
       "  version: '1.0'",
+      'clocks: [{ name: clk, direction: in }]',
+      'resets: [{ name: rst, direction: in, polarity: activeHigh }]',
       'busInterfaces:',
       '  - name: s_axi',
       '    type: AXI4L',

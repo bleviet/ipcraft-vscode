@@ -24,6 +24,8 @@ parameters:
 - name: DATA_WIDTH
   dataType: integer
   value: 32
+clocks: [{ name: clk, direction: in }]
+resets: [{ name: rst, direction: in, polarity: activeHigh }]
 busInterfaces:
 - name: slave_avmm
   type: ipcraft:busif:avalon_mm:1.0

@@ -28,6 +28,8 @@ function makeCtx(overrides: Partial<TestbenchContext> = {}): TestbenchContext {
     hasMmSlave: false,
     templateContext: {
       entity_name: 'test_core',
+      has_clock: true,
+      has_reset: true,
       clock_port: 'clk',
       reset_port: 'rst_n',
       reset_active_high: false,
@@ -63,6 +65,8 @@ describe('CocotbFramework', () => {
         hasMmSlave: true,
         templateContext: {
           entity_name: 'test_core',
+          has_clock: true,
+          has_reset: true,
           clock_port: 'clk',
           reset_port: 'rst_n',
           reset_active_high: false,
@@ -106,6 +110,8 @@ describe('CocotbFramework', () => {
           hasMmSlave,
           templateContext: {
             entity_name: 'test_core',
+            has_clock: true,
+            has_reset: true,
             clock_port: 'clk',
             reset_port: 'rst_n',
             reset_active_high: false,
@@ -136,6 +142,8 @@ describe('CocotbFramework', () => {
         isSv: true,
         templateContext: {
           entity_name: 'test_core',
+          has_clock: true,
+          has_reset: true,
           clock_port: 'clk',
           reset_port: 'rst_n',
           reset_active_high: false,
@@ -198,6 +206,8 @@ describe('CocotbFramework', () => {
       isSv: true,
       templateContext: {
         entity_name: 'test_core',
+        has_clock: true,
+        has_reset: true,
         clock_port: 'clk',
         reset_port: 'rst_n',
         reset_active_high: false,
@@ -217,6 +227,8 @@ describe('CocotbFramework', () => {
         isSv: true,
         templateContext: {
           entity_name: 'test_core',
+          has_clock: true,
+          has_reset: true,
           clock_port: 'clk',
           reset_port: 'rst_n',
           reset_active_high: false,
@@ -251,6 +263,8 @@ describe('CocotbFramework', () => {
         topLevel: 'de10_nano_top',
         templateContext: {
           entity_name: 'test_core',
+          has_clock: true,
+          has_reset: true,
           clock_port: 'clk',
           reset_port: 'rst_n',
           reset_active_high: false,
@@ -316,6 +330,8 @@ describe('CocotbFramework — rtlSourceFiles-driven sources', () => {
       rtlSourceFiles: ['rtl/test_core.sv'],
       templateContext: {
         entity_name: 'test_core',
+        has_clock: true,
+        has_reset: true,
         clock_port: 'clk',
         reset_port: 'rst_n',
         reset_active_high: false,
@@ -382,6 +398,8 @@ describe('CocotbFramework — rtlSourceFiles-driven sources', () => {
       hasMmSlave: true,
       templateContext: {
         entity_name: 'test_core',
+        has_clock: true,
+        has_reset: true,
         clock_port: 'clk',
         reset_port: 'rst_n',
         reset_active_high: false,
@@ -407,6 +425,8 @@ describe('CocotbFramework — rtlSourceFiles-driven sources', () => {
       hasMmSlave: true,
       templateContext: {
         entity_name: 'test_core',
+        has_clock: true,
+        has_reset: true,
         clock_port: 'clk',
         reset_port: 'rst_n',
         reset_active_high: false,
@@ -436,6 +456,8 @@ describe('CocotbFramework — rtlSourceFiles-driven sources', () => {
           hasMmSlave: true,
           templateContext: {
             entity_name: 'test_core',
+            has_clock: true,
+            has_reset: true,
             clock_port: 'clk',
             reset_port: 'rst_n',
             reset_active_high: false,
@@ -469,6 +491,8 @@ describe('CocotbFramework — rtlSourceFiles-driven sources', () => {
       hasMmSlave: true,
       templateContext: {
         entity_name: 'test_core',
+        has_clock: true,
+        has_reset: true,
         clock_port: 'clk',
         reset_port: 'rst_n',
         reset_active_high: false,
@@ -498,6 +522,8 @@ describe('CocotbFramework — rtlSourceFiles-driven sources', () => {
       hasMmSlave: true,
       templateContext: {
         entity_name: 'test_core',
+        has_clock: true,
+        has_reset: true,
         clock_port: 'clk',
         reset_port: 'rst_n',
         reset_active_high: false,
@@ -557,6 +583,8 @@ describe('CocotbFramework — rtlSourceFiles-driven sources', () => {
       hasMmSlave: true,
       templateContext: {
         entity_name: 'test_core',
+        has_clock: true,
+        has_reset: true,
         clock_port: 'clk',
         reset_port: 'rst_n',
         reset_active_high: false,
@@ -603,6 +631,8 @@ describe('CocotbFramework — rtlSourceFiles-driven sources', () => {
       rtlSourceFiles: [],
       templateContext: {
         entity_name: 'test_core',
+        has_clock: true,
+        has_reset: true,
         clock_port: 'clk',
         reset_port: 'rst_n',
         reset_active_high: false,

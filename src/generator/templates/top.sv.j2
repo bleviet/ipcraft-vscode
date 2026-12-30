@@ -17,9 +17,16 @@ module {{ entity_name }}{% if has_memory_mapped_slave or has_endian_swap %} impo
   parameter {{ generic.sv_type ~ " " if generic.sv_type }}{{ generic.name }} = {{ generic.sv_default }}{{ "," if not loop.last else "" }}
 {% endfor %}
 ){% endif %} (
+{% set has_other_ports = secondary_clocks | length or secondary_resets | length or bus_ports | length or secondary_bus_ports | length or user_ports | length or interrupt_ports | length %}
+{% if has_clock or has_reset %}
   // Clock and reset
-  input  logic {{ clock_port }},
-  input  logic {{ reset_port }}{{ "," if secondary_clocks | length or secondary_resets | length or bus_ports | length or secondary_bus_ports | length or user_ports | length or interrupt_ports | length else "" }}
+{% endif %}
+{% if has_clock %}
+  input  logic {{ clock_port }}{{ "," if has_reset or has_other_ports else "" }}
+{% endif %}
+{% if has_reset %}
+  input  logic {{ reset_port }}{{ "," if has_other_ports else "" }}
+{% endif %}
 {% for clk in secondary_clocks %}
   input  logic {{ clk.name }}{{ "," if not loop.last or secondary_resets | length or bus_ports | length or secondary_bus_ports | length or user_ports | length or interrupt_ports | length else "" }}
 {% endfor %}
@@ -134,9 +141,13 @@ module {{ entity_name }}{% if has_memory_mapped_slave or has_endian_swap %} impo
     .{{ generic.name }}({{ generic.name }}){{ "," if not loop.last else "" }}
 {% endfor %}
   ){% endif %} u_{{ bus_type }} (
+{% if has_clock %}
     .clk ({{ clock_port }}),
+{% endif %}
+{% if has_reset %}
     .rst ({% if reset_active_high %}{{ reset_port }}{% else %}~{{ reset_port }}{% endif %}){% if bus_ports | length or sw_registers | length > 0 or has_regs_in %},{% endif %}
 
+{% endif %}
 {% for port in bus_ports %}
     .{{ "%-14s"|format(port.name) }}({{ port.internal_name if port.needs_swap or port.needs_polarity_inversion else port.name }}){{ "," if not loop.last or sw_registers | length > 0 or has_regs_in else "" }}
 {% endfor %}
@@ -158,9 +169,13 @@ module {{ entity_name }}{% if has_memory_mapped_slave or has_endian_swap %} impo
     .{{ generic.name }}({{ generic.name }}){{ "," if not loop.last else "" }}
 {% endfor %}
   ){% endif %} u_core (
-    .clk ({{ clock_port }}),
 {% set has_more_ports = sw_registers | length > 0 or has_regs_in or core_bus_ports | length > 0 or user_ports | length > 0 or interrupt_ports | length > 0 %}
+{% if has_clock %}
+    .clk ({{ clock_port }}){{ "," if has_reset or secondary_clocks | length or has_more_ports else "" }}
+{% endif %}
+{% if has_reset %}
     .rst ({% if reset_active_high %}{{ reset_port }}{% else %}~{{ reset_port }}{% endif %}){{ "," if secondary_clocks | length or secondary_resets | length or has_more_ports else "" }}
+{% endif %}
 {% for clk in secondary_clocks %}
     .{{ clk.name }} ({{ clk.name }}){{ "," if not loop.last or secondary_resets | length or has_more_ports else "" }}
 {% endfor %}

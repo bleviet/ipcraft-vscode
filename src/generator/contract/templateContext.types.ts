@@ -11,7 +11,7 @@ export interface TemplateContext {
   /**
    * Semantic version of the template context contract.
    */
-  contract_version: '1.9.0';
+  contract_version: '1.10.0';
   name: string;
   entity_name: string;
   has_memory_mapped_slave: boolean;
@@ -65,7 +65,21 @@ export interface TemplateContext {
   expanded_bus_interfaces: ExpandedBusInterface[];
   elaborate_port_widths: ElaboratePortWidth[];
   memory_maps: MemoryMap[];
+  /**
+   * True when the .ip.yml declares at least one clock. Without one the generated HDL must not have a clock port.
+   */
+  has_clock: boolean;
+  /**
+   * True when the .ip.yml declares at least one reset. Without one the generated HDL must not have a reset port.
+   */
+  has_reset: boolean;
+  /**
+   * Name of the first clock, or `clk` when none is declared (see has_clock).
+   */
   clock_port: string;
+  /**
+   * Name of the first reset, or `rst` when none is declared (see has_reset).
+   */
   reset_port: string;
   reset_active_high: boolean;
   reset_associated_clock?: string | null;
@@ -535,6 +549,16 @@ export interface MemoryMap {
   name?: string;
   description?: string;
   address_blocks?: MemoryMapAddressBlock[];
+  /**
+   * Versions recorded in the map's versionHistory, oldest first, each with the layout it shipped with ($version references resolved for that version). Empty for an unversioned map.
+   */
+  versions?: {
+    version: string;
+    register_set: string;
+    crc8: number | null;
+    crc16: number | null;
+    address_blocks: MemoryMapAddressBlock[];
+  }[];
   [k: string]: unknown;
 }
 export interface MemoryMapAddressBlock {
@@ -564,6 +588,16 @@ export interface MemoryMapRegister {
    */
   selector?: string;
   registers?: MemoryMapRegister[];
+  /**
+   * $version reference of a constant; resetValue is resolved.
+   */
+  version_ref?: string | null;
+  /**
+   * Vendor extension keys (x-...) of the .mm.yml entry, verbatim; IPCraft does not interpret them.
+   */
+  extensions?: {
+    [k: string]: unknown;
+  };
   [k: string]: unknown;
 }
 export interface MemoryMapField {
@@ -580,6 +614,16 @@ export interface MemoryMapField {
   reset_value?: number;
   description?: string;
   monitorChangeOf?: string | null;
+  /**
+   * $version reference of a constant; resetValue is resolved.
+   */
+  version_ref?: string | null;
+  /**
+   * Vendor extension keys (x-...) of the .mm.yml entry, verbatim; IPCraft does not interpret them.
+   */
+  extensions?: {
+    [k: string]: unknown;
+  };
   [k: string]: unknown;
 }
 export interface ClockWithPeriod {
