@@ -16,8 +16,7 @@ and in the generator. AXI was not tested on the board.
 | F   | [Bus masters with several reads on the way](#f-bus-masters-with-several-reads-on-the-way)                                   | both      | with several slaves, read data can arrive out of order | –              |
 | D   | [Smaller points](#d-smaller-points)                                                                                         |           |                                                        | –              |
 
-**Status:** A, B, C and F are fixed, tests first. The sections below describe the state before. **Open:** E, which breaks existing
-projects and needs a decision first, and D.
+**Status:** A, B, C, E and F are fixed, tests first. The sections below describe the state before. **Open:** D.
 
 ## Tested versions
 
@@ -165,35 +164,21 @@ used only for the ports of `top.*.j2`. Logic in the second clock domain cannot b
 `temporal_denoise`, `sensor_correction` and `image_enhance` need `pix_clk` in the core. So `cvsoc-ipcraft` keeps their top level
 with `managed: false`, in both languages. It is the generated file with one more line, `.pix_clk (pix_clk)`.
 
-**A solution that works** (tried in a copy, not committed): in `core.sv.j2` and `core.vhdl.j2` add the ports after `clk`, and in
-`top.sv.j2` and `top.vhdl.j2` connect them after `.clk` or `clk =>`. For example in `top.sv.j2`:
+**Fixed** for any number of clocks and resets, in both languages: the core has a port for each of them, and the top level
+connects it by name. The first ones are still `clk` and `rst`, always active-high. The others keep their name and polarity.
 
-```diff
-     .clk ({{ clock_port }}),
-+{% for clk in secondary_clocks %}
-+    .{{ clk.name }} ({{ clk.name }}),
-+{% endfor %}
-+{% for rst in secondary_resets %}
-+    .{{ rst.name }} ({{ rst.name }}),
-+{% endfor %}
-```
+**Two effects on existing projects**, accepted and listed in the changelog under "Before you upgrade":
 
-With that the 12 tests pass, and so do the 1,046 tests in `src/test/suite/generator`.
+- A `<core>_core` written by hand needs the new ports. Until then the generated top level does not compile. The three cores above
+  are not affected: they have the port already.
+- A further clock called `clk`, or a further reset called `rst`, stops `ipcraft generate` with "declared twice", because the core
+  has these ports already. This is also checked if the core is written by hand.
 
-**Two effects on existing projects:**
+With the fix, the generated top levels of the three cores have the same ports and connections as the ones in `cvsoc-ipcraft`, and
+the simulations of the three cores pass with them. `cvsoc-ipcraft` can therefore stop keeping these files by hand.
 
-- They have a `<core>_core` without these ports, written by hand. Their generated top level no longer compiles until the core
-  has the port. The three cores above are not affected: they have the port already.
-- The core always calls its first clock `clk` and its first reset `rst`. If the **second** clock is called `clk`, or the second reset
-  `rst`, `ipcraft generate` stops with "declared twice". Such a core generates and compiles today. The 12 tests do not cover this.
-
-**To decide:** accept both and list them in the changelog under "Before you upgrade" (recommended), or add an option. For the
-names there is another way: give these ports a different name in the core.
-
-The first reset arrives at the core active-high, also if the port is active-low. The solution above passes the other
-resets on as they are.
-
-The 12 tests are in `secondClock.node.test.ts`. They come with the fix, because 8 of them fail until then.
+The tests are in `furtherClocks.node.test.ts` and `further-clocks-hdl.test.ts`. The second one simulates a core with four clocks,
+where the third and fourth have their own resets.
 
 ## F. Bus masters with several reads on the way
 
